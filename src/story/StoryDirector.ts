@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
-import { getSkinTexture, getWeaponTexture, WEAPONS } from '../game/Skins';
+import { getSkinTexture, getWeaponTexture, getZombieTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
@@ -20,7 +20,7 @@ export interface StoryCallbacks {
   /** True while the player is steering the hero (UI shows joystick, hides letterbox bars). */
   onControl?: (controlling: boolean) => void;
   onTitle?: (t: { text: string; sub?: string } | null) => void;
-  onToast?: (text: string) => void;
+  onToast?: (text: string, icon?: string) => void;
   /** Time-of-day label such as "8:00 AM" (null hides the clock). */
   onClock?: (label: string | null) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
@@ -135,7 +135,8 @@ export class StoryDirector {
       if (isQuadMob(kind)) {
         ch = createMob(kind);
       } else if (kind === 'zombie' || kind === 'skeleton') {
-        const pc = new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
+        const zt = kind === 'zombie' ? getZombieTexture() : null;
+        const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
         if (kind === 'skeleton') this.applyWeapon(pc, 3);
         else pc.setWeapon(null);
         if (kind === 'zombie') pc.sword.visible = false;
@@ -438,7 +439,7 @@ export class StoryDirector {
         return () => true;
       }
       case 'toast':
-        this.cb.onToast?.(beat.text);
+        this.cb.onToast?.(beat.text, beat.icon);
         return () => true;
       case 'hold': {
         const a = this.actors.get(beat.who);
@@ -476,7 +477,7 @@ export class StoryDirector {
       case 'give': {
         const a = this.actors.get(beat.who);
         if (a) this.applyWeapon(a.ch, beat.weapon);
-        this.cb.onToast?.(beat.toast);
+        this.cb.onToast?.(beat.toast, beat.icon);
         let t = 0;
         return (dt) => {
           t += this.skipping ? 9 : dt;

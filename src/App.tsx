@@ -11,6 +11,7 @@ import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { SettingsModal } from './components/SettingsModal';
 import { getEpisode } from './story/episodes';
+import { SKIN_COUNT, WEAPON_COUNT } from './game/Skins';
 
 const DEFAULT_SETTINGS: GameSettings = {
   lookSensitivity: 1.0,
@@ -46,8 +47,8 @@ export default function App() {
           musicVolume: typeof parsed.musicVolume === 'number' ? parsed.musicVolume : DEFAULT_SETTINGS.musicVolume,
           quality: ['low', 'medium', 'high'].includes(parsed.quality) ? parsed.quality : 'medium',
           isMuted: !!parsed.isMuted,
-          characterSkin: [0, 1, 2, 3, 4, 5].includes(parsed.characterSkin) ? parsed.characterSkin : 0,
-          characterWeapon: [0, 1, 2, 3].includes(parsed.characterWeapon) ? parsed.characterWeapon : 0,
+          characterSkin: Number.isInteger(parsed.characterSkin) && parsed.characterSkin >= 0 && parsed.characterSkin < SKIN_COUNT ? parsed.characterSkin : 0,
+          characterWeapon: Number.isInteger(parsed.characterWeapon) && parsed.characterWeapon >= 0 && parsed.characterWeapon < WEAPON_COUNT ? parsed.characterWeapon : 0,
         };
       }
     } catch {
@@ -108,8 +109,8 @@ export default function App() {
       onObjective: (objective) => setStoryUi((u) => ({ ...u, objective })),
       onControl: (controlling) => setStoryUi((u) => ({ ...u, controlling })),
       onTitle: (title) => setStoryUi((u) => ({ ...u, title })),
-      onToast: (toast) => {
-        setStoryUi((u) => ({ ...u, toast }));
+      onToast: (text, icon) => {
+        setStoryUi((u) => ({ ...u, toast: { text, icon } }));
         if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = window.setTimeout(() => setStoryUi((u) => ({ ...u, toast: null })), 2800);
       },

@@ -5,7 +5,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, tiledBox, rng, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, imageTile, tiledBox, rng, TexKind, AabbCollider, Village } from './VillageBuilder';
+import craftFrontUrl from '../assets/blocks/crafting_front.png';
+import craftSideUrl from '../assets/blocks/crafting_side.png';
+import craftTopUrl from '../assets/blocks/crafting_top.png';
+import planksUrl from '../assets/blocks/planks.png';
 
 /**
  * The Minecraft wilderness for "Day 1": grass, oak trees, a river, a rocky mountain with coal, and a build
@@ -47,7 +51,6 @@ export function buildWild(): Village {
   materials.push(white);
   const flameMat = plain(0xffb347, 0xff9a2e, 1.6);
   const bedRed = plain(0xc0392b);
-  const metal = plain(0x4a4a4a);
 
   /** world-fixed box that is merged with all others of the same texture */
   const block = (k: TexKind, w: number, h: number, d: number, x: number, y: number, z: number) => {
@@ -64,6 +67,23 @@ export function buildWild(): Village {
     m.receiveShadow = true;
     g.add(m);
     return m;
+  };
+  // crafting table: front/side/top/bottom tiles on a unit cube (+x -x +y -y +z -z)
+  const craftTiles = [craftSideUrl, craftTopUrl, planksUrl, craftFrontUrl].map((u) => imageTile(u));
+  craftTiles.forEach((t) => t && textures.push(t));
+  const craftMat = (t: THREE.Texture | null) => {
+    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? 0xffffff : 0xb08548, roughness: 1, metalness: 0 });
+    materials.push(m);
+    return m;
+  };
+  const craftMats = [craftMat(craftTiles[0]), craftMat(craftTiles[0]), craftMat(craftTiles[1]), craftMat(craftTiles[2]), craftMat(craftTiles[3]), craftMat(craftTiles[3])];
+  const craftingTable = (g: THREE.Group, x: number, y: number, z: number) => {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geometries.push(geo);
+    const m = new THREE.Mesh(geo, craftMats);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    g.add(m);
   };
   const newProp = (name: string, visible: boolean, x = 0, z = 0) => {
     const g = new THREE.Group();
@@ -134,9 +154,7 @@ export function buildWild(): Village {
 
   // ---- crafting table (by the oak) ----
   const table = newProp('table', false, -9.2, 12);
-  pbox(table, 'plank', 1, 1, 1, 0, 0.5, 0);
-  pbox(table, 'roof', 1.02, 0.12, 1.02, 0, 1.03, 0);
-  pbox(table, metal, 0.5, 0.12, 0.3, 0.1, 1.12, 0.1);
+  craftingTable(table, 0, 0.5, 0);
   gated.push({ c: { minX: -9.8, maxX: -8.6, minZ: 11.4, maxZ: 12.6 }, prop: 'table' });
 
   // ---- the first house: a 7x7 shell at (2, 2), door in the south wall ----
@@ -175,8 +193,7 @@ export function buildWild(): Village {
   pbox(furnace, 'cobble', 1, 1, 1, 2.4, 0.7, -2.6);
   pbox(furnace, plain(0x1a1a1a), 0.6, 0.35, 0.05, 2.4, 0.6, -2.08);
   const table2 = newProp('table2', false, hx, hz);
-  pbox(table2, 'plank', 1, 1, 1, 0.9, 0.7, -2.6);
-  pbox(table2, 'roof', 1.02, 0.12, 1.02, 0.9, 1.23, -2.6);
+  craftingTable(table2, 0.9, 0.7, -2.6);
   const bed = newProp('bed', false, hx, hz);
   pbox(bed, 'wool', 1.1, 0.35, 2.0, -2.2, 0.5, -1.8);
   pbox(bed, bedRed, 1.1, 0.2, 1.1, -2.2, 0.75, -1.3);

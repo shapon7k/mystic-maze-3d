@@ -6,13 +6,14 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
+import { ITEM_ICONS } from '../game/Skins';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
   objective: string | null;
   controlling: boolean;
   title: { text: string; sub?: string } | null;
-  toast: string | null;
+  toast: { text: string; icon?: string } | null;
   clock: string | null;
   end: { text: string; sub?: string } | null;
 }
@@ -133,8 +134,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
 
       {/* Toast */}
       {ui.toast && (
-        <div className="absolute top-[18%] left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-emerald-600/90 text-white font-bold text-sm sm:text-base shadow-lg">
-          {ui.toast}
+        <div className="absolute top-[18%] left-1/2 -translate-x-1/2 px-5 py-2 rounded-full bg-emerald-600/90 text-white font-bold text-sm sm:text-base shadow-lg flex items-center gap-2">
+          {ui.toast.icon && ITEM_ICONS[ui.toast.icon] && (
+            <img src={ITEM_ICONS[ui.toast.icon]} alt="" className="w-7 h-7 object-contain" style={{ imageRendering: 'pixelated' }} />
+          )}
+          <span>{ui.toast.text}</span>
         </div>
       )}
 
