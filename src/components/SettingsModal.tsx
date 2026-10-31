@@ -5,7 +5,7 @@
 
 import { SKIN_URLS, SKIN_NAMES, WEAPONS } from '../game/Skins';
 import React from 'react';
-import { X, Volume2, Sliders, Monitor, Sparkles, Eye, User, Swords } from 'lucide-react';
+import { X, Volume2, Sliders, Monitor, Sparkles, User, Swords } from 'lucide-react';
 import { GameSettings } from '../types/game';
 
 interface SettingsModalProps {
@@ -37,45 +37,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="mt-5 space-y-5 text-sm">
-          {/* Camera Perspective */}
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-300 mb-2 font-medium">
-              <Eye className="w-3.5 h-3.5 text-slate-400" />
-              <span>Camera Perspective</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({ ...settings, cameraMode: 'first-person' })}
-                className={`py-2 text-xs font-semibold uppercase tracking-wider rounded border transition cursor-pointer flex items-center justify-center gap-2 ${
-                  settings.cameraMode === 'first-person'
-                    ? 'bg-cyan-950/80 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.25)]'
-                    : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>First-Person</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({ ...settings, cameraMode: 'third-person' })}
-                className={`py-2 text-xs font-semibold uppercase tracking-wider rounded border transition cursor-pointer flex items-center justify-center gap-2 ${
-                  settings.cameraMode === 'third-person'
-                    ? 'bg-cyan-950/80 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.25)]'
-                    : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Third-Person</span>
-              </button>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500 italic">
-              {settings.cameraMode === 'first-person'
-                ? 'Immersive eye-level view. Character model is hidden.'
-                : 'Behind-character chase camera with wall collision and restricted height.'}
-            </p>
-          </div>
-
           {/* Character Skin */}
           <div>
             <div className="flex items-center gap-1.5 text-xs text-slate-300 mb-2 font-medium">
@@ -159,24 +120,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }
               className="w-full accent-cyan-400 cursor-pointer"
             />
-          </div>
-
-          {/* Invert Y Axis */}
-          <div className="flex items-center justify-between py-1">
-            <span className="text-xs text-slate-300 font-medium">Invert Vertical Look (Y-Axis)</span>
-            <button
-              type="button"
-              onClick={() => onUpdateSettings({ ...settings, invertY: !settings.invertY })}
-              className={`w-12 h-6 rounded-full transition-colors relative cursor-pointer ${
-                settings.invertY ? 'bg-cyan-500' : 'bg-slate-800'
-              }`}
-            >
-              <div
-                className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${
-                  settings.invertY ? 'right-1' : 'left-1'
-                }`}
-              />
-            </button>
           </div>
 
           {/* Sound FX Volume */}

@@ -55,6 +55,8 @@ export class StoryDirector {
   public readonly camera: THREE.PerspectiveCamera;
   public finished = false;
   public controlling = false;
+  /** Multiplier for look drag (settings). */
+  public lookSensitivity = 1;
 
   private readonly episode: Episode;
   private readonly cb: StoryCallbacks;
@@ -135,8 +137,8 @@ export class StoryDirector {
 
   public addLook(dx: number, dy: number) {
     if (!this.controlling) return;
-    this.yaw -= dx * 0.005;
-    this.pitch = Math.max(-0.6, Math.min(0.45, this.pitch + dy * 0.004));
+    this.yaw -= dx * 0.005 * this.lookSensitivity;
+    this.pitch = Math.max(-0.6, Math.min(0.45, this.pitch + dy * 0.004 * this.lookSensitivity));
   }
 
   /** Tap: finish typing the current line, or move on to the next. */

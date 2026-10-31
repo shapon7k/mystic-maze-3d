@@ -4,15 +4,12 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Dices, Info, Play, Settings as SettingsIcon, ShieldAlert, X } from 'lucide-react';
-import { DifficultyLevel, DIFFICULTY_PRESETS } from '../types/game';
+import { ArrowLeft, BookOpen, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
 import { EPISODES } from '../story/episodes';
 
-type MenuScreen = 'splash' | 'menu' | 'setup' | 'story';
+type MenuScreen = 'splash' | 'menu' | 'story';
 
 interface MenuFlowProps {
-  initialDifficulty: DifficultyLevel;
-  onStartGame: (difficulty: DifficultyLevel, seed?: number) => void;
   onStartStory: (episodeId: string) => void;
   onOpenSettings: () => void;
 }
@@ -61,30 +58,25 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
 
 /** Screen 2: main menu */
 const MainMenuScreen: React.FC<{
-  onPlay: () => void;
   onStory: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onPlay, onStory, onSettings, onAbout }) => (
+}> = ({ onStory, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
       <h1 className="mm-title" style={{ marginTop: '1.2cqw' }}>Mystic Maze 3D</h1>
       <p className="mm-tagline">
-        A procedural labyrinth of ancient square stone halls, glowing runes and a hidden sanctum.
+        An animated blocky adventure: watch the story unfold, then take the controls.
       </p>
       <div className="mm-badge">
         <ShieldAlert style={{ width: '1.9cqw', height: '1.9cqw' }} />
-        <span>No minimap · No compass · Trust your memory</span>
+        <span>Story episodes · Cinematic camera · Plays offline</span>
       </div>
     </div>
 
     <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column', gap: '1.3cqw' }}>
-      <button type="button" className="mm-btn mm-primary" onClick={onPlay}>
-        <Play fill="currentColor" />
-        <span>Play</span>
-      </button>
-      <button type="button" className="mm-btn" onClick={onStory}>
+      <button type="button" className="mm-btn mm-primary" onClick={onStory}>
         <BookOpen />
         <span>Story</span>
       </button>
@@ -137,88 +129,6 @@ const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) =>
   </div>
 );
 
-/** Screen 3: pick the labyrinth (difficulty + optional seed) and enter */
-const PlaySetupScreen: React.FC<{
-  initialDifficulty: DifficultyLevel;
-  onBack: () => void;
-  onEnter: (difficulty: DifficultyLevel, seed?: number) => void;
-}> = ({ initialDifficulty, onBack, onEnter }) => {
-  const [difficulty, setDifficulty] = useState<DifficultyLevel>(initialDifficulty);
-  const [seedInput, setSeedInput] = useState('');
-  const keys = Object.keys(DIFFICULTY_PRESETS) as DifficultyLevel[];
-
-  const handleEnter = () => {
-    const parsed = seedInput.trim() !== '' ? parseInt(seedInput, 10) : undefined;
-    onEnter(difficulty, parsed === undefined || isNaN(parsed) ? undefined : parsed);
-  };
-
-  return (
-    <div className="mm-screen" style={{ flexDirection: 'column', justifyContent: 'space-between' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <h1 className="mm-title mm-title-sm">Choose your labyrinth</h1>
-        <button type="button" className="mm-btn mm-ghost" onClick={onBack}>
-          <ArrowLeft />
-          <span>Back</span>
-        </button>
-      </header>
-
-      <div>
-        <div className="mm-label" style={{ marginBottom: '1.2cqw' }}>Difficulty</div>
-        <div style={{ display: 'flex', gap: '2cqw' }}>
-          {keys.map((key, index) => {
-            const preset = DIFFICULTY_PRESETS[key];
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`mm-card${difficulty === key ? ' mm-selected' : ''}`}
-                onClick={() => setDifficulty(key)}
-              >
-                <span className="mm-card-name">{preset.name}</span>
-                <span className="mm-card-grid">{preset.rows} × {preset.cols}</span>
-                <span className="mm-card-sub">{preset.rows * preset.cols} chambers</span>
-                <span className="mm-dots">
-                  {[0, 1, 2].map((d) => (
-                    <i key={d} className={d <= index ? 'mm-on' : ''} />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mm-hint" style={{ margin: '1.2cqw 0 0' }}>{DIFFICULTY_PRESETS[difficulty].description}</p>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '2cqw' }}>
-        <div style={{ display: 'flex', flex: 1, gap: '1cqw' }}>
-          <input
-            type="number"
-            inputMode="numeric"
-            className="mm-input"
-            placeholder="Seed (optional)"
-            value={seedInput}
-            onChange={(e) => setSeedInput(e.target.value)}
-          />
-          <button
-            type="button"
-            className="mm-iconbtn"
-            title="Random seed"
-            onClick={() => setSeedInput(String(Math.floor(Math.random() * 900000 + 100000)))}
-          >
-            <Dices />
-          </button>
-        </div>
-        <div style={{ flex: 1 }}>
-          <button type="button" className="mm-btn mm-primary" onClick={handleEnter}>
-            <Play fill="currentColor" />
-            <span>Enter Labyrinth</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div className="mm-overlay" onClick={onClose}>
     <div className="mm-panel" onClick={(e) => e.stopPropagation()}>
@@ -229,20 +139,20 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         </button>
       </div>
       <p>
-        Find the exit of a new, procedurally generated stone labyrinth every run. There are no maps, arrows or hints:
-        you discover the way by exploring, remembering and backtracking.
+        Story episodes play like an animated film. The camera cuts and glides on its own, and at key moments you
+        take control of the hero.
       </p>
       <ul>
+        <li>Tap the screen to advance dialogue. Skip jumps to the next part you control.</li>
         <li>Left thumb: joystick to move. Drag the right side of the screen to look around.</li>
-        <li>Sprint, Attack, Defend, Emote and view buttons sit on the screen. Friendly wanderers roam the halls. Pause any time from the top bar.</li>
-        <li>Desktop: WASD to move, mouse drag to look, Shift to sprint, Esc to pause.</li>
-        <li>The game works fully offline and collects no data.</li>
+        <li>Desktop: WASD to move, mouse drag to look, Space to advance dialogue.</li>
+        <li>Choose your hero's skin and weapon in Settings. The game works fully offline.</li>
       </ul>
     </div>
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGame, onStartStory, onOpenSettings }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -259,17 +169,9 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGa
         )}
         {screen === 'menu' && (
           <MainMenuScreen
-            onPlay={() => setScreen('setup')}
             onStory={() => setScreen('story')}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
-          />
-        )}
-        {screen === 'setup' && (
-          <PlaySetupScreen
-            initialDifficulty={initialDifficulty}
-            onBack={() => setScreen('menu')}
-            onEnter={onStartGame}
           />
         )}
         {screen === 'story' && <StorySelectScreen onBack={() => setScreen('menu')} onStart={onStartStory} />}
