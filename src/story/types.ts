@@ -21,6 +21,9 @@ export type Shot =
   | { kind: 'crane'; at: Vec2; from: number; to: number; seconds?: number }
   | { kind: 'orbit'; on: string; speed?: number };
 
+export type MobKind = 'human' | 'zombie' | 'skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
+export type SceneKind = 'village' | 'wild';
+
 export interface ActorDef {
   id: string;
   name: string;
@@ -30,6 +33,12 @@ export interface ActorDef {
   /** Facing as a yaw where 0 faces +Z (south) and PI faces -Z (north). */
   yaw?: number;
   hero?: boolean;
+  /** Body type. Default 'human' (blocky skin character). */
+  kind?: MobKind;
+  /** Not shown until an `appear` beat. */
+  hidden?: boolean;
+  /** Idly strolls around its start position (animals). */
+  wander?: boolean;
 }
 
 export type Anim = 'wave' | 'cheer' | 'dance' | 'attack' | 'defend';
@@ -45,6 +54,15 @@ export type Beat =
   /** The player walks the hero until he reaches `target` (within `radius`). */
   | { type: 'control'; objective: string; target: Vec2; radius: number }
   | { type: 'give'; who: string; weapon: number; toast: string }
+  /** Moves the sky to an hour of the day (0-24), blending over `seconds`. Shows the clock. */
+  | { type: 'time'; hour: number; seconds?: number }
+  /** Shows or hides a named scene object (crafting table, house, torches...). */
+  | { type: 'prop'; name: string; show: boolean }
+  | { type: 'toast'; text: string }
+  /** What the character holds in the right hand. */
+  | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' }
+  | { type: 'appear'; who: string; at?: Vec2 }
+  | { type: 'vanish'; who: string }
   | { type: 'end'; text: string; sub?: string };
 
 export interface Episode {
@@ -52,6 +70,10 @@ export interface Episode {
   number: number;
   title: string;
   summary: string;
+  /** Which world to play in. Default 'village'. */
+  scene?: SceneKind;
+  /** Hour of day (0-24) the episode starts at; omit to keep the scene's default sky. */
+  startHour?: number;
   actors: ActorDef[];
   beats: Beat[];
 }

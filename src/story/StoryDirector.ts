@@ -4,10 +4,13 @@
  */
 
 import * as THREE from 'three';
-import { PlayerCharacter } from '../game/PlayerCharacter';
+import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
+import { buildWild } from './WildBuilder';
+import { Body, createMob, isQuadMob } from './Mobs';
+import { skyAtHour, clockLabel } from './Atmosphere';
 import { Beat, Episode, Shot, Vec2 } from './types';
 
 export interface StoryCallbacks {
@@ -18,6 +21,8 @@ export interface StoryCallbacks {
   onControl?: (controlling: boolean) => void;
   onTitle?: (t: { text: string; sub?: string } | null) => void;
   onToast?: (text: string) => void;
+  /** Time-of-day label such as "8:00 AM" (null hides the clock). */
+  onClock?: (label: string | null) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
 }
 
@@ -31,7 +36,10 @@ export interface StoryOptions {
 interface Actor {
   id: string;
   name: string;
-  ch: PlayerCharacter;
+  ch: Body;
+  wander: boolean;
+  home: Vec2;
+  wanderTimer: number;
   x: number;
   z: number;
   walk: { to: Vec2; speed: number } | null;
@@ -42,6 +50,8 @@ interface Actor {
 
 type Runner = (dt: number) => boolean;
 
+const ZOMBIE: CharacterPalette = { skin: 0x5f9e4c, hair: 0x3d6b2f, shirt: 0x2a7ab0, pants: 0x3a3a8a, shoe: 0x2b2b2b };
+const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcfcfc4, pants: 0xbdbdb2, shoe: 0xa8a89e };
 const HERO_RADIUS = 0.45;
 const CAM_DIST = 4.2;
 const TYPE_CPS = 40;
@@ -65,6 +75,12 @@ export class StoryDirector {
   private readonly actors = new Map<string, Actor>();
   private readonly marker: THREE.Mesh;
   private readonly sun: THREE.DirectionalLight;
+  private readonly hemi: THREE.HemisphereLight;
+  private hour: number | null = null;
+  private hourFrom = 0;
+  private hourTo = 0;
+  private hourT = 1;
+  private hourDur = 1;
 
   private beatIndex = 0;
   private cur: Runner | null = null;
@@ -94,7 +110,8 @@ export class StoryDirector {
 
     this.scene.background = new THREE.Color(0x87c9f5);
     this.scene.fog = new THREE.FogExp2(0xbfe4f8, 0.011);
-    this.scene.add(new THREE.HemisphereLight(0xdff1ff, 0x6a8a4a, 1.05));
+    this.hemi = new THREE.HemisphereLight(0xdff1ff, 0x6a8a4a, 1.05);
+    this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff1d0, 1.9);
     this.sun.position.set(24, 40, 16);
     this.sun.castShadow = true;
@@ -104,7 +121,7 @@ export class StoryDirector {
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
 
-    this.village = buildVillage();
+    this.village = episode.scene === 'wild' ? buildWild() : buildVillage();
     this.scene.add(this.village.group);
 
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
@@ -113,17 +130,35 @@ export class StoryDirector {
     this.scene.add(this.marker);
 
     for (const def of episode.actors) {
-      const skinIdx = def.hero ? opts.heroSkin : def.skin;
-      const ch = new PlayerCharacter(undefined, getSkinTexture(skinIdx) ?? undefined);
-      if (def.hero) this.applyWeapon(ch, opts.heroWeapon);
-      else ch.setWeapon(null);
+      let ch: Body;
+      const kind = def.kind ?? 'human';
+      if (isQuadMob(kind)) {
+        ch = createMob(kind);
+      } else if (kind === 'zombie' || kind === 'skeleton') {
+        const pc = new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
+        if (kind === 'skeleton') this.applyWeapon(pc, 3);
+        else pc.setWeapon(null);
+        if (kind === 'zombie') pc.sword.visible = false;
+        ch = pc;
+      } else {
+        const skinIdx = def.hero ? opts.heroSkin : def.skin;
+        const pc = new PlayerCharacter(undefined, getSkinTexture(skinIdx) ?? undefined);
+        if (def.hero) this.applyWeapon(pc, opts.heroWeapon);
+        else pc.setWeapon(null);
+        ch = pc;
+      }
       ch.setFacing(def.yaw ?? 0);
       ch.root.position.set(def.pos[0], 0, def.pos[1]);
+      ch.root.visible = !def.hidden;
       this.scene.add(ch.root);
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
       });
-      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6 });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
+    }
+    if (typeof episode.startHour === 'number') {
+      this.hour = this.hourFrom = this.hourTo = episode.startHour;
+      this.applyHour(episode.startHour);
     }
     this.poseAll(0);
   }
@@ -175,6 +210,7 @@ export class StoryDirector {
     this.advanceRequested = false;
     this.time += dt;
     this.village.update(this.time);
+    this.updateSky(dt);
     this.poseAll(dt);
     this.updateCamera(dt);
   }
@@ -216,8 +252,36 @@ export class StoryDirector {
     }
     // actors that are walking in parallel keep moving
     this.actors.forEach((a) => {
+      if (a.wander && !a.walk && a.ch.root.visible) {
+        a.wanderTimer -= dt;
+        if (a.wanderTimer <= 0) {
+          a.wanderTimer = 3 + Math.random() * 5;
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.random() * 3;
+          a.walk = { to: [a.home[0] + Math.cos(ang) * r, a.home[1] + Math.sin(ang) * r], speed: 0.9 };
+        }
+      }
       if (a.walk && a !== this.waitingWalker) this.stepWalk(a, dt);
     });
+  }
+
+  private applyHour(h: number) {
+    const p = skyAtHour(h);
+    (this.scene.background as THREE.Color).setHex(p.sky);
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.color.setHex(p.fog);
+    fog.density = p.fogDensity;
+    this.hemi.intensity = p.hemi;
+    this.sun.intensity = p.sun;
+    this.sun.color.setHex(p.sunColor);
+  }
+
+  private updateSky(dt: number) {
+    if (this.hour === null || this.hourT >= 1) return;
+    this.hourT = Math.min(1, this.hourT + dt / this.hourDur);
+    const k = this.hourT * this.hourT * (3 - 2 * this.hourT);
+    this.hour = this.hourFrom + (this.hourTo - this.hourFrom) * k;
+    this.applyHour(this.hour);
   }
 
   private begin(beat: Beat): Runner {
@@ -354,6 +418,61 @@ export class StoryDirector {
       }
       case 'control':
         return this.beginControl(beat);
+      case 'time': {
+        const dur = beat.seconds ?? 2;
+        if (this.hour === null) this.hour = beat.hour;
+        this.hourFrom = this.hour;
+        this.hourTo = beat.hour;
+        this.hourDur = Math.max(0.01, dur);
+        this.hourT = this.skipping ? 1 : 0;
+        if (this.skipping) {
+          this.hour = beat.hour;
+          this.applyHour(beat.hour);
+        }
+        this.cb.onClock?.(clockLabel(beat.hour));
+        return () => true;
+      }
+      case 'prop': {
+        const o = this.village.props[beat.name];
+        if (o) o.visible = beat.show;
+        return () => true;
+      }
+      case 'toast':
+        this.cb.onToast?.(beat.text);
+        return () => true;
+      case 'hold': {
+        const a = this.actors.get(beat.who);
+        const sw = a?.ch.sword;
+        if (sw) {
+          sw.visible = beat.item !== 'none';
+          if (beat.item === 'stone-sword') {
+            sw.traverse((o) => {
+              const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+              if (m && m.color && m.color.b >= m.color.r) {
+                m.color.setHex(0x9a9a9a);
+                if (m.emissive) m.emissive.setHex(0x000000);
+              }
+            });
+          }
+        }
+        return () => true;
+      }
+      case 'appear': {
+        const a = this.actors.get(beat.who);
+        if (a) {
+          if (beat.at) {
+            a.x = beat.at[0];
+            a.z = beat.at[1];
+          }
+          a.ch.root.visible = true;
+        }
+        return () => true;
+      }
+      case 'vanish': {
+        const a = this.actors.get(beat.who);
+        if (a) a.ch.root.visible = false;
+        return () => true;
+      }
       case 'give': {
         const a = this.actors.get(beat.who);
         if (a) this.applyWeapon(a.ch, beat.weapon);
@@ -407,7 +526,7 @@ export class StoryDirector {
 
   // ---------------------------------------------------------------- movement & poses
 
-  private applyWeapon(ch: PlayerCharacter, index: number) {
+  private applyWeapon(ch: Body, index: number) {
     const def = WEAPONS[index];
     const tex = def ? getWeaponTexture(index) : null;
     ch.setWeapon(def && tex ? { texture: tex, size: def.size, grip: def.grip } : null);

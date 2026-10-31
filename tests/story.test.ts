@@ -9,6 +9,8 @@ import { EPISODES } from '../src/story/episodes';
 import { CameraDirector, ActorPose } from '../src/story/CameraDirector';
 import { buildVillage } from '../src/story/VillageBuilder';
 import { Shot } from '../src/story/types';
+import { buildWild } from '../src/story/WildBuilder';
+import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
 describe('Story episodes', () => {
   it('every episode references only known actors, has one hero, and ends with an end beat', () => {
@@ -85,5 +87,43 @@ describe('Village', () => {
     const blocking = v.colliders.filter((c) => c.minX < -1.6 && c.maxX > 1.6);
     expect(blocking.length).toBe(0);
     expect(() => v.dispose()).not.toThrow();
+  });
+});
+
+describe('Day 1 episode and wilderness', () => {
+  it('uses only props that exist and control targets that are open ground', () => {
+    const ep = EPISODES.find((e) => e.id === 'day1')!;
+    const wild = buildWild();
+    for (const b of ep.beats) {
+      if (b.type === 'prop') expect(wild.props[b.name]).toBeDefined();
+      if (b.type === 'control') {
+        const inside = wild.colliders.some((c) => b.target[0] > c.minX && b.target[0] < c.maxX && b.target[1] > c.minZ && b.target[1] < c.maxZ);
+        expect(inside).toBe(false);
+      }
+    }
+    wild.dispose();
+  });
+
+  it('door and house colliders follow their props', () => {
+    const wild = buildWild();
+    const before = wild.colliders.length;
+    wild.props.house.visible = true;
+    wild.update(0);
+    expect(wild.colliders.length).toBeGreaterThan(before);
+    wild.props.oak.visible = false;
+    wild.update(0);
+    wild.props.door.visible = true;
+    wild.update(0);
+    const door = wild.colliders.filter((c) => c.minX > 1 && c.maxX < 3 && c.minZ > 4.9 && c.maxZ < 5.7);
+    expect(door.length).toBe(1);
+    wild.dispose();
+  });
+
+  it('sky gets darker from noon to night and the clock reads naturally', () => {
+    expect(skyAtHour(22).sun).toBeLessThan(skyAtHour(12).sun);
+    expect(skyAtHour(20).hemi).toBeLessThan(skyAtHour(16).hemi);
+    expect(clockLabel(8)).toBe('8:00 AM');
+    expect(clockLabel(14.5)).toBe('2:30 PM');
+    expect(clockLabel(0)).toBe('12:00 AM');
   });
 });

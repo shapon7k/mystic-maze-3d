@@ -13,7 +13,7 @@ import { Episode } from './types';
  */
 export const episode1: Episode = {
   id: 'ep1',
-  number: 1,
+  number: 2,
   title: 'The Lantern Keeper',
   summary: 'A traveller reaches the dark village of Lanternvale. Its Heart Crystal has vanished into the Labyrinth.',
   actors: [

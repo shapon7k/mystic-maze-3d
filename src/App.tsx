@@ -22,14 +22,14 @@ const DEFAULT_SETTINGS: GameSettings = {
   characterWeapon: 0,
 };
 
-const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, end: null };
+const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null };
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const audioManagerRef = useRef<AudioManager | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const lastEpisodeRef = useRef<string>('ep1');
+  const lastEpisodeRef = useRef<string>('day1');
 
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
@@ -113,6 +113,7 @@ export default function App() {
         if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = window.setTimeout(() => setStoryUi((u) => ({ ...u, toast: null })), 2800);
       },
+      onClock: (clock) => setStoryUi((u) => ({ ...u, clock })),
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
     });
     setGameState('STORY');

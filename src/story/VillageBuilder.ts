@@ -18,11 +18,13 @@ export interface Village {
   colliders: AabbCollider[];
   /** Half extent of the walkable square (metres). */
   bounds: number;
+  /** Named objects an episode can show or hide (`prop` beat). */
+  props: Record<string, THREE.Object3D>;
   update(time: number): void;
   dispose(): void;
 }
 
-type TexKind = 'grass' | 'dirt' | 'plank' | 'bark' | 'leaves' | 'stone' | 'roof';
+export type TexKind = 'grass' | 'dirt' | 'plank' | 'bark' | 'leaves' | 'stone' | 'roof' | 'coal' | 'wool' | 'cobble';
 
 const PALETTES: Record<TexKind, string[]> = {
   grass: ['#5aa13a', '#4f9033', '#63ad43', '#468a2e'],
@@ -32,12 +34,15 @@ const PALETTES: Record<TexKind, string[]> = {
   leaves: ['#3f8f2f', '#357a27', '#4aa036', '#2c6a20'],
   stone: ['#8b8b8b', '#7e7e7e', '#999999', '#6f6f6f'],
   roof: ['#7a4b2a', '#6c4124', '#85542f', '#613a20'],
+  coal: ['#8b8b8b', '#7e7e7e', '#999999', '#222222'],
+  wool: ['#f2f2f2', '#e6e6e6', '#fafafa', '#dcdcdc'],
+  cobble: ['#8b8b8b', '#7e7e7e', '#999999', '#6f6f6f'],
 };
 const FALLBACK: Record<TexKind, number> = {
-  grass: 0x55a038, dirt: 0x846440, plank: 0xb08548, bark: 0x58401f, leaves: 0x3a8a2c, stone: 0x888888, roof: 0x754828,
+  grass: 0x55a038, dirt: 0x846440, plank: 0xb08548, bark: 0x58401f, leaves: 0x3a8a2c, stone: 0x888888, roof: 0x754828, coal: 0x6a6a6a, wool: 0xf0f0f0, cobble: 0x808080,
 };
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -48,7 +53,7 @@ function rng(seed: number) {
 }
 
 /** 16x16 pixel-art tile painted at runtime (no image files needed). Returns null when no canvas is available. */
-function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
+export function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   try {
     const c = document.createElement('canvas');
@@ -62,7 +67,7 @@ function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
         let col = pal[Math.floor(r() * pal.length)];
         if (kind === 'plank' && y % 4 === 3) col = '#76562c';
         if (kind === 'roof' && y % 4 === 0) col = '#4c2e18';
-        if (kind === 'stone' && (x % 8 === 0 || y % 8 === 0)) col = '#5e5e5e';
+        if ((kind === 'stone' || kind === 'cobble') && (x % 8 === 0 || y % 8 === 0)) col = '#5e5e5e';
         if (kind === 'bark') col = pal[(x * 3 + Math.floor(r() * 2)) % pal.length];
         g.fillStyle = col;
         g.fillRect(x, y, 1, 1);
@@ -81,7 +86,7 @@ function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
 }
 
 /** Box whose UVs tile one texture repeat per metre, so the pixel size stays constant on every block. */
-function tiledBox(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
+export function tiledBox(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   const uv = g.getAttribute('uv');
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -300,6 +305,7 @@ export function buildVillage(): Village {
     group,
     colliders,
     bounds: 42,
+    props: {},
     update(time: number) {
       flameA.scale.y = 1 + Math.sin(time * 9) * 0.12;
       flameB.scale.y = 1 + Math.sin(time * 13 + 1) * 0.18;

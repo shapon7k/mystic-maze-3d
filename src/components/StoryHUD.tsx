@@ -13,6 +13,7 @@ export interface StoryUiState {
   controlling: boolean;
   title: { text: string; sub?: string } | null;
   toast: string | null;
+  clock: string | null;
   end: { text: string; sub?: string } | null;
 }
 
@@ -108,9 +109,16 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
         )}
       </div>
 
+      {/* Time of day */}
+      {ui.clock && (
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 px-3 py-1.5 rounded bg-slate-900/80 border border-amber-300/50 text-amber-200 font-mono text-xs sm:text-sm">
+          🕗 {ui.clock}
+        </div>
+      )}
+
       {/* Objective banner */}
       {ui.objective && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-slate-900/80 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-semibold tracking-wide text-center max-w-[70%]">
+        <div className="absolute top-12 sm:top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-slate-900/80 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-semibold tracking-wide text-center max-w-[70%]">
           ★ {ui.objective}
         </div>
       )}
@@ -134,7 +142,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       {ui.dialogue && (
         <div className="absolute left-1/2 -translate-x-1/2 bottom-[13%] w-[88%] max-w-3xl rounded-lg bg-slate-950/85 border border-slate-500/60 px-4 py-3 sm:px-6 sm:py-4 shadow-xl">
           <div className="text-cyan-300 font-bold text-xs sm:text-sm tracking-widest uppercase mb-1">{ui.dialogue.name}</div>
-          <div className="text-slate-100 text-sm sm:text-xl leading-snug min-h-[2.6em]">{ui.dialogue.text}</div>
+          <div className="text-slate-100 text-sm sm:text-xl leading-snug min-h-[2.6em] whitespace-pre-line">{ui.dialogue.text}</div>
           {ui.dialogue.done && <div className="text-right text-slate-400 text-xs animate-pulse">tap ▶</div>}
         </div>
       )}
