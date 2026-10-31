@@ -6,6 +6,15 @@
 
 ---
 
+## Design rules
+
+1. **Not a Minecraft-style world.** No infinite or procedurally streamed terrain; the game stays light.
+2. **One episode = one chunk.** Each episode builds a single small, bounded scene (about 84 m square), loaded when it starts and freed when it ends.
+3. **No block-breaking system.** Anything that gets "broken", built or collected (a tree, a house, torches) is a scripted prop that a beat shows or hides.
+4. **Everything is scripted.** The goal is story mode: cutscenes, dialogue and short player-controlled sections.
+
+---
+
 ## Features
 
 - **Story episodes**: data-driven, so a new episode is just a new file. Episode 1, *The Lantern Keeper*, takes place in the village of Lanternvale.
