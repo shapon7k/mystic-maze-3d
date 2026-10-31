@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { StoryDirector, StoryCallbacks } from '../story/StoryDirector';
+import { Episode } from '../story/types';
 import { MazeData, GameState, GameSettings, DIFFICULTY_PRESETS, DifficultyLevel } from '../types/game';
 import { MazeGenerator } from './MazeGenerator';
 import { MazeBuilder } from './MazeBuilder';
@@ -36,6 +38,7 @@ export class GameEngine {
   private lastDamageAt = 0;
   /** Reports health changes (0-100) and defeats; used by the HUD in the Playground. */
   public onHealthChange?: (health: number, defeated: boolean) => void;
+  private story: StoryDirector | null = null;
   private playerSkin = 0;
   private playerWeapon = 0;
 
@@ -321,6 +324,31 @@ export class GameEngine {
     }
   }
 
+  /** Plays a story episode in its own scene (the maze is left untouched). */
+  public startStory(episode: Episode, callbacks: StoryCallbacks) {
+    this.endStory();
+    const size = this.renderer.getSize(new THREE.Vector2());
+    this.story = new StoryDirector(episode, {
+      heroSkin: this.playerSkin,
+      heroWeapon: this.playerWeapon,
+      aspect: size.y > 0 ? size.x / size.y : this.camera.aspect,
+      callbacks,
+    });
+    this.setGameState('STORY');
+    this.clock.getDelta();
+  }
+
+  public get storyDirector(): StoryDirector | null {
+    return this.story;
+  }
+
+  public endStory() {
+    if (this.story) {
+      this.story.dispose();
+      this.story = null;
+    }
+  }
+
   public setGameState(state: GameState) {
     const previousState = this.gameState;
     this.gameState = state;
@@ -342,7 +370,7 @@ export class GameEngine {
       this.clock.getDelta();
 
       // Only reset player transform if starting fresh from Title screen
-      if (previousState === 'TITLE') {
+      if (previousState === 'TITLE' || previousState === 'STORY') {
         this.playerController.resetTo(
           this.mazeData.startWorldPos.x,
           this.mazeData.startWorldPos.z,
@@ -414,6 +442,7 @@ export class GameEngine {
 
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.story?.resize(width / height);
     this.renderer.setSize(width, height, false);
   };
 
@@ -453,7 +482,11 @@ export class GameEngine {
 
       this.update(elapsedTime, delta);
 
-      this.renderer.render(this.scene, this.camera);
+      if (this.gameState === 'STORY' && this.story) {
+        this.story.render(this.renderer);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
 
       if (this.isSoftwareGl) {
         afterDraw(tick);
@@ -466,6 +499,10 @@ export class GameEngine {
   }
 
   private update(elapsedTime: number, delta: number) {
+    if (this.gameState === 'STORY') {
+      this.story?.update(delta);
+      return;
+    }
     // 1. Update animated objects in maze (portal monolith, braziers)
     this.mazeBuilder.update(elapsedTime, delta);
 
@@ -758,6 +795,7 @@ export class GameEngine {
       cancelAnimationFrame(this.animFrameId);
     }
 
+    this.endStory();
     if (this.npcManager) {
       this.npcManager.dispose();
     }

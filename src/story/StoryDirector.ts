@@ -1,0 +1,547 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import { PlayerCharacter } from '../game/PlayerCharacter';
+import { getSkinTexture, getWeaponTexture, WEAPONS } from '../game/Skins';
+import { CameraDirector, ActorPose } from './CameraDirector';
+import { buildVillage, Village } from './VillageBuilder';
+import { Beat, Episode, Shot, Vec2 } from './types';
+
+export interface StoryCallbacks {
+  /** Dialogue line (typed out progressively). `null` hides the box. */
+  onDialogue?: (d: { name: string; text: string; done: boolean } | null) => void;
+  onObjective?: (text: string | null) => void;
+  /** True while the player is steering the hero (UI shows joystick, hides letterbox bars). */
+  onControl?: (controlling: boolean) => void;
+  onTitle?: (t: { text: string; sub?: string } | null) => void;
+  onToast?: (text: string) => void;
+  onEnd?: (e: { text: string; sub?: string }) => void;
+}
+
+export interface StoryOptions {
+  heroSkin: number;
+  heroWeapon: number;
+  aspect: number;
+  callbacks?: StoryCallbacks;
+}
+
+interface Actor {
+  id: string;
+  name: string;
+  ch: PlayerCharacter;
+  x: number;
+  z: number;
+  walk: { to: Vec2; speed: number } | null;
+  turnDir: Vec2 | null;
+  turnTimer: number;
+  moveSpeed: number;
+}
+
+type Runner = (dt: number) => boolean;
+
+const HERO_RADIUS = 0.45;
+const CAM_DIST = 4.2;
+const TYPE_CPS = 40;
+
+/**
+ * Runs an Episode: owns its own scene + camera, plays the beats in order (cutscene, dialogue, walking,
+ * emotes) and hands the hero to the player during `control` beats.
+ */
+export class StoryDirector {
+  public readonly scene = new THREE.Scene();
+  public readonly camera: THREE.PerspectiveCamera;
+  public finished = false;
+  public controlling = false;
+
+  private readonly episode: Episode;
+  private readonly cb: StoryCallbacks;
+  private readonly village: Village;
+  private readonly director = new CameraDirector();
+  private readonly actors = new Map<string, Actor>();
+  private readonly marker: THREE.Mesh;
+  private readonly sun: THREE.DirectionalLight;
+
+  private beatIndex = 0;
+  private cur: Runner | null = null;
+  private time = 0;
+  private skipping = false;
+  private lastSpeaker: string | null = null;
+  private advanceRequested = false;
+  private waitingWalker: Actor | null = null;
+
+  // control state
+  private moveX = 0;
+  private moveY = 0;
+  private yaw = 0;
+  private pitch = 0.18;
+  private blend = 1;
+  private readonly tmpPos = new THREE.Vector3();
+  private readonly tmpLook = new THREE.Vector3();
+  private readonly orbitPos = new THREE.Vector3();
+  private readonly orbitLook = new THREE.Vector3();
+  private readonly camPos = new THREE.Vector3(0, 8, 50);
+  private readonly camLook = new THREE.Vector3(0, 1.5, 30);
+
+  constructor(episode: Episode, opts: StoryOptions) {
+    this.episode = episode;
+    this.cb = opts.callbacks ?? {};
+    this.camera = new THREE.PerspectiveCamera(60, opts.aspect, 0.1, 400);
+
+    this.scene.background = new THREE.Color(0x87c9f5);
+    this.scene.fog = new THREE.FogExp2(0xbfe4f8, 0.011);
+    this.scene.add(new THREE.HemisphereLight(0xdff1ff, 0x6a8a4a, 1.05));
+    this.sun = new THREE.DirectionalLight(0xfff1d0, 1.9);
+    this.sun.position.set(24, 40, 16);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 120;
+    this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun);
+
+    this.village = buildVillage();
+    this.scene.add(this.village.group);
+
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
+    this.marker = new THREE.Mesh(new THREE.BoxGeometry(0.5, 14, 0.5), markerMat);
+    this.marker.visible = false;
+    this.scene.add(this.marker);
+
+    for (const def of episode.actors) {
+      const skinIdx = def.hero ? opts.heroSkin : def.skin;
+      const ch = new PlayerCharacter(undefined, getSkinTexture(skinIdx) ?? undefined);
+      if (def.hero) this.applyWeapon(ch, opts.heroWeapon);
+      else ch.setWeapon(null);
+      ch.setFacing(def.yaw ?? 0);
+      ch.root.position.set(def.pos[0], 0, def.pos[1]);
+      this.scene.add(ch.root);
+      ch.root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+      });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6 });
+    }
+    this.poseAll(0);
+  }
+
+  // ---------------------------------------------------------------- public API
+
+  public setMove(x: number, y: number) {
+    this.moveX = Math.max(-1, Math.min(1, x));
+    this.moveY = Math.max(-1, Math.min(1, y));
+  }
+
+  public addLook(dx: number, dy: number) {
+    if (!this.controlling) return;
+    this.yaw -= dx * 0.005;
+    this.pitch = Math.max(-0.6, Math.min(0.45, this.pitch + dy * 0.004));
+  }
+
+  /** Tap: finish typing the current line, or move on to the next. */
+  public advance() {
+    this.advanceRequested = true;
+  }
+
+  /** Fast-forwards to the next player-controlled section (or the end). */
+  public skip() {
+    if (!this.controlling && !this.finished) this.skipping = true;
+  }
+
+  public resize(aspect: number) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  public get heroPosition(): { x: number; z: number } {
+    const h = this.actors.get('hero');
+    return h ? { x: h.x, z: h.z } : { x: 0, z: 0 };
+  }
+
+  public update(delta: number) {
+    const dt = Math.min(delta, 0.05);
+    if (!this.finished) {
+      if (this.skipping) {
+        let guard = 0;
+        while (this.skipping && !this.finished && guard++ < 400) this.step(0.1);
+        this.skipping = false;
+      } else {
+        this.step(dt);
+      }
+    }
+    this.advanceRequested = false;
+    this.time += dt;
+    this.village.update(this.time);
+    this.poseAll(dt);
+    this.updateCamera(dt);
+  }
+
+  public render(renderer: THREE.WebGLRenderer) {
+    renderer.render(this.scene, this.camera);
+  }
+
+  public dispose() {
+    this.actors.forEach((a) => a.ch.dispose());
+    this.village.dispose();
+    this.marker.geometry.dispose();
+    (this.marker.material as THREE.Material).dispose();
+    this.sun.shadow.map?.dispose();
+    this.cb.onDialogue?.(null);
+    this.cb.onObjective?.(null);
+    this.cb.onTitle?.(null);
+  }
+
+  // ---------------------------------------------------------------- beat runner
+
+  private step(dt: number) {
+    let guard = 0;
+    while (!this.finished && guard++ < 24) {
+      if (!this.cur) {
+        const beat = this.episode.beats[this.beatIndex++];
+        if (!beat) {
+          this.finished = true;
+          return;
+        }
+        this.cur = this.begin(beat);
+      }
+      if (this.cur(dt)) {
+        this.cur = null;
+        dt = 0;
+        continue;
+      }
+      break;
+    }
+    // actors that are walking in parallel keep moving
+    this.actors.forEach((a) => {
+      if (a.walk && a !== this.waitingWalker) this.stepWalk(a, dt);
+    });
+  }
+
+  private begin(beat: Beat): Runner {
+    switch (beat.type) {
+      case 'title': {
+        let t = 0;
+        const total = beat.seconds ?? 3;
+        this.cb.onTitle?.({ text: beat.text, sub: beat.sub });
+        return (dt) => {
+          t += this.skipping ? total : dt;
+          if (t >= total) {
+            this.cb.onTitle?.(null);
+            return true;
+          }
+          return false;
+        };
+      }
+      case 'cam':
+        this.director.setShot(beat.shot);
+        return () => true;
+      case 'say': {
+        const actor = this.actors.get(beat.who);
+        const name = actor?.name ?? beat.who;
+        const shot: Shot | null = beat.shot ?? (this.lastSpeaker === beat.who ? null : { kind: 'close', on: beat.who });
+        if (shot) this.director.setShot(shot);
+        this.lastSpeaker = beat.who;
+        let chars = 0;
+        let hold = 0;
+        let lastShown = -1;
+        const hold0 = Math.max(1.0, beat.text.length * 0.03);
+        return (dt) => {
+          if (this.skipping) {
+            this.cb.onDialogue?.(null);
+            return true;
+          }
+          chars = Math.min(beat.text.length, chars + dt * TYPE_CPS);
+          const n = Math.floor(chars);
+          const done = n >= beat.text.length;
+          if (this.advanceRequested) {
+            if (!done) {
+              chars = beat.text.length;
+            } else {
+              this.cb.onDialogue?.(null);
+              return true;
+            }
+          }
+          if (Math.floor(chars) !== lastShown) {
+            lastShown = Math.floor(chars);
+            this.cb.onDialogue?.({ name, text: beat.text.slice(0, lastShown), done: lastShown >= beat.text.length });
+          }
+          if (lastShown >= beat.text.length) {
+            hold += dt;
+            if (hold >= hold0) {
+              this.cb.onDialogue?.(null);
+              return true;
+            }
+          }
+          return false;
+        };
+      }
+      case 'walk': {
+        const a = this.actors.get(beat.who);
+        if (!a) return () => true;
+        const speed = beat.speed ?? 3;
+        if (beat.shot) this.director.setShot(beat.shot);
+        else if (beat.wait !== false) this.director.setShot({ kind: 'follow', on: beat.who });
+        if (this.skipping) {
+          a.x = beat.to[0];
+          a.z = beat.to[1];
+          return () => true;
+        }
+        a.walk = { to: beat.to, speed };
+        if (beat.wait === false) return () => true;
+        this.waitingWalker = a;
+        return (dt) => {
+          this.stepWalk(a, dt);
+          if (a.walk === null) {
+            this.waitingWalker = null;
+            return true;
+          }
+          return false;
+        };
+      }
+      case 'face': {
+        const a = this.actors.get(beat.who);
+        if (a) {
+          let tx: number;
+          let tz: number;
+          if (typeof beat.toward === 'string') {
+            const o = this.actors.get(beat.toward);
+            tx = o ? o.x : a.x;
+            tz = o ? o.z : a.z + 1;
+          } else {
+            [tx, tz] = beat.toward;
+          }
+          const dx = tx - a.x;
+          const dz = tz - a.z;
+          if (Math.abs(dx) + Math.abs(dz) > 1e-3) {
+            if (this.skipping) a.ch.setFacing(Math.atan2(dx, dz));
+            a.turnDir = [dx, dz];
+            a.turnTimer = 0.6;
+          }
+        }
+        return () => true;
+      }
+      case 'anim': {
+        const a = this.actors.get(beat.who);
+        let t = 0;
+        const total = beat.seconds ?? 1.2;
+        if (a && !this.skipping) {
+          switch (beat.anim) {
+            case 'wave': a.ch.triggerEmote(0); break;
+            case 'cheer': a.ch.triggerEmote(1); break;
+            case 'dance': a.ch.triggerEmote(2); break;
+            case 'attack': a.ch.triggerAttack(); break;
+            case 'defend': a.ch.setDefending(true); break;
+          }
+        }
+        return (dt) => {
+          t += this.skipping ? total : dt;
+          if (t >= total) {
+            if (a && beat.anim === 'defend') a.ch.setDefending(false);
+            return true;
+          }
+          return false;
+        };
+      }
+      case 'wait': {
+        let t = 0;
+        return (dt) => {
+          t += this.skipping ? beat.seconds : dt;
+          return t >= beat.seconds;
+        };
+      }
+      case 'control':
+        return this.beginControl(beat);
+      case 'give': {
+        const a = this.actors.get(beat.who);
+        if (a) this.applyWeapon(a.ch, beat.weapon);
+        this.cb.onToast?.(beat.toast);
+        let t = 0;
+        return (dt) => {
+          t += this.skipping ? 9 : dt;
+          return t >= 1.6;
+        };
+      }
+      case 'end': {
+        this.skipping = false;
+        this.cb.onDialogue?.(null);
+        this.cb.onEnd?.({ text: beat.text, sub: beat.sub });
+        return () => false;
+      }
+    }
+  }
+
+  private beginControl(beat: Extract<Beat, { type: 'control' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    if (!hero) return () => true;
+    this.cb.onDialogue?.(null);
+    // start with the camera behind the hero looking toward the goal
+    const dx = beat.target[0] - hero.x;
+    const dz = beat.target[1] - hero.z;
+    this.yaw = Math.atan2(-dx, -dz);
+    this.pitch = 0.2;
+    this.blend = 0;
+    this.controlling = true;
+    this.cb.onControl?.(true);
+    this.cb.onObjective?.(beat.objective);
+    this.marker.position.set(beat.target[0], 7, beat.target[1]);
+    this.marker.visible = true;
+    return (dt) => {
+      this.moveHero(hero, dt);
+      if (Math.hypot(hero.x - beat.target[0], hero.z - beat.target[1]) <= beat.radius) {
+        this.controlling = false;
+        this.moveX = this.moveY = 0;
+        this.marker.visible = false;
+        this.cb.onControl?.(false);
+        this.cb.onObjective?.(null);
+        // hand the camera back to the director from where it currently is
+        this.director.snapTo(this.camPos, this.camLook);
+        return true;
+      }
+      return false;
+    };
+  }
+
+  // ---------------------------------------------------------------- movement & poses
+
+  private applyWeapon(ch: PlayerCharacter, index: number) {
+    const def = WEAPONS[index];
+    const tex = def ? getWeaponTexture(index) : null;
+    ch.setWeapon(def && tex ? { texture: tex, size: def.size, grip: def.grip } : null);
+  }
+
+  private stepWalk(a: Actor, dt: number) {
+    if (!a.walk) return;
+    const dx = a.walk.to[0] - a.x;
+    const dz = a.walk.to[1] - a.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.06) {
+      a.walk = null;
+      return;
+    }
+    const step = Math.min(a.walk.speed * dt, dist);
+    a.x += (dx / dist) * step;
+    a.z += (dz / dist) * step;
+    a.turnDir = [dx, dz];
+    a.turnTimer = 0.2;
+    if (step >= dist - 1e-6) a.walk = null;
+  }
+
+  private moveHero(hero: Actor, dt: number) {
+    const mx = this.moveX;
+    const my = this.moveY;
+    const mag = Math.hypot(mx, my);
+    if (mag < 0.05) {
+      hero.walk = null;
+      return;
+    }
+    const speed = 3.6 * Math.min(1, mag);
+    // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)
+    const fx = -Math.sin(this.yaw);
+    const fz = -Math.cos(this.yaw);
+    const rx = Math.cos(this.yaw);
+    const rz = -Math.sin(this.yaw);
+    const dirX = (fx * my + rx * mx) / mag;
+    const dirZ = (fz * my + rz * mx) / mag;
+    hero.x += dirX * speed * dt;
+    hero.z += dirZ * speed * dt;
+    this.resolveHero(hero);
+    hero.turnDir = [dirX, dirZ];
+    hero.turnTimer = 0.2;
+    hero.walk = null;
+    hero.moveSpeed = speed;
+  }
+
+  private resolveHero(hero: Actor) {
+    const b = this.village.bounds;
+    hero.x = Math.max(-b, Math.min(b, hero.x));
+    hero.z = Math.max(-b, Math.min(b, hero.z));
+    for (const c of this.village.colliders) {
+      const nx = Math.max(c.minX, Math.min(hero.x, c.maxX));
+      const nz = Math.max(c.minZ, Math.min(hero.z, c.maxZ));
+      const ddx = hero.x - nx;
+      const ddz = hero.z - nz;
+      const d2 = ddx * ddx + ddz * ddz;
+      if (d2 < HERO_RADIUS * HERO_RADIUS) {
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          hero.x = nx + (ddx / d) * HERO_RADIUS;
+          hero.z = nz + (ddz / d) * HERO_RADIUS;
+        } else {
+          // centre inside the box: push out along the shallowest axis
+          const left = hero.x - c.minX;
+          const right = c.maxX - hero.x;
+          const up = hero.z - c.minZ;
+          const down = c.maxZ - hero.z;
+          const m = Math.min(left, right, up, down);
+          if (m === left) hero.x = c.minX - HERO_RADIUS;
+          else if (m === right) hero.x = c.maxX + HERO_RADIUS;
+          else if (m === up) hero.z = c.minZ - HERO_RADIUS;
+          else hero.z = c.maxZ + HERO_RADIUS;
+        }
+      }
+    }
+    this.actors.forEach((o) => {
+      if (o === hero) return;
+      const ox = hero.x - o.x;
+      const oz = hero.z - o.z;
+      const d = Math.hypot(ox, oz);
+      if (d < 0.9 && d > 1e-6) {
+        hero.x = o.x + (ox / d) * 0.9;
+        hero.z = o.z + (oz / d) * 0.9;
+      }
+    });
+  }
+
+  private poseAll(dt: number) {
+    this.actors.forEach((a) => {
+      const walking = a.walk !== null || (a.id === 'hero' && this.controlling && Math.hypot(this.moveX, this.moveY) > 0.05);
+      const speed = a.walk ? a.walk.speed : a.moveSpeed;
+      if (a.turnTimer > 0 && a.turnDir) {
+        a.turnTimer -= dt;
+        const len = Math.hypot(a.turnDir[0], a.turnDir[1]) || 1;
+        // isMoving with speed 0 turns the body toward the direction while keeping the idle pose
+        a.ch.update(dt, a.x, a.z, 0, walking ? speed : 0, true, false, a.turnDir[0] / len, a.turnDir[1] / len, false);
+      } else {
+        a.ch.update(dt, a.x, a.z, 0, 0, false, false, 0, 0, false);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- camera
+
+  private poseOf = (id: string): ActorPose | undefined => {
+    const a = this.actors.get(id);
+    return a ? { x: a.x, z: a.z, yaw: a.ch.root.rotation.y } : undefined;
+  };
+
+  private updateCamera(dt: number) {
+    this.director.update(dt, this.poseOf);
+    this.tmpPos.copy(this.director.position);
+    this.tmpLook.copy(this.director.lookAt);
+
+    if (this.controlling) {
+      const hero = this.actors.get('hero');
+      if (hero) {
+        const cp = Math.cos(this.pitch);
+        this.orbitLook.set(hero.x, 1.35, hero.z);
+        this.orbitPos.set(
+          hero.x + Math.sin(this.yaw) * cp * CAM_DIST,
+          Math.max(0.5, 1.35 + Math.sin(this.pitch) * CAM_DIST),
+          hero.z + Math.cos(this.yaw) * cp * CAM_DIST
+        );
+        this.blend = Math.min(1, this.blend + dt / 0.8);
+        const k = this.blend * this.blend * (3 - 2 * this.blend);
+        this.tmpPos.lerp(this.orbitPos, k);
+        this.tmpLook.lerp(this.orbitLook, k);
+      }
+    }
+    this.camPos.copy(this.tmpPos);
+    this.camLook.copy(this.tmpLook);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+
+    if (this.marker.visible) this.marker.position.y = 7 + Math.sin(this.time * 2.4) * 0.3;
+  }
+}

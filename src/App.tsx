@@ -9,6 +9,8 @@ import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings, DifficultyLevel, RunStatistics } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
 import { GameHUD } from './components/GameHUD';
+import { StoryHUD, StoryUiState } from './components/StoryHUD';
+import { getEpisode } from './story/episodes';
 import { PauseModal } from './components/PauseModal';
 import { VictoryModal } from './components/VictoryModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -157,6 +159,45 @@ export default function App() {
       engineRef.current.applySettings(newSettings);
     }
   }, [cameraMode]);
+
+  // Story mode
+  const emptyStoryUi: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, end: null };
+  const [storyUi, setStoryUi] = useState<StoryUiState>(emptyStoryUi);
+  const toastTimerRef = useRef<number | null>(null);
+  const handleStartStory = useCallback((episodeId: string) => {
+    const episode = getEpisode(episodeId);
+    if (!engineRef.current || !audioManagerRef.current || !episode) return;
+    audioManagerRef.current.ensureContext();
+    audioManagerRef.current.playUIClick();
+    setStoryUi(emptyStoryUi);
+    engineRef.current.startStory(episode, {
+      onDialogue: (dialogue) => setStoryUi((u) => ({ ...u, dialogue })),
+      onObjective: (objective) => setStoryUi((u) => ({ ...u, objective })),
+      onControl: (controlling) => setStoryUi((u) => ({ ...u, controlling })),
+      onTitle: (title) => setStoryUi((u) => ({ ...u, title })),
+      onToast: (toast) => {
+        setStoryUi((u) => ({ ...u, toast }));
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => setStoryUi((u) => ({ ...u, toast: null })), 2800);
+      },
+      onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
+    });
+    setGameState('STORY');
+  }, []);
+
+  const handleExitStory = useCallback(() => {
+    audioManagerRef.current?.playUIClick();
+    engineRef.current?.endStory();
+    engineRef.current?.setGameState('TITLE');
+    setStoryUi(emptyStoryUi);
+    setGameState('TITLE');
+  }, []);
+
+  const handleStoryToLabyrinth = useCallback(() => {
+    engineRef.current?.endStory();
+    setStoryUi(emptyStoryUi);
+    handleStartGame('novice');
+  }, [handleStartGame]);
 
   // Start new run
   const playgroundRef = useRef(false);
@@ -485,7 +526,20 @@ export default function App() {
           initialDifficulty={difficulty}
           onStartGame={handleStartGame}
           onStartPlayground={() => handleStartGame('novice', undefined, true)}
+          onStartStory={handleStartStory}
           onOpenSettings={() => setIsSettingsOpen(true)}
+        />
+      )}
+
+      {gameState === 'STORY' && (
+        <StoryHUD
+          ui={storyUi}
+          onMove={(x, y) => engineRef.current?.storyDirector?.setMove(x, y)}
+          onLook={(dx, dy) => engineRef.current?.storyDirector?.addLook(dx, dy)}
+          onAdvance={() => engineRef.current?.storyDirector?.advance()}
+          onSkip={() => engineRef.current?.storyDirector?.skip()}
+          onExit={handleExitStory}
+          onEnterLabyrinth={handleStoryToLabyrinth}
         />
       )}
 

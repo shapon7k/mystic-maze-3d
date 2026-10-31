@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type GameState = 'TITLE' | 'PLAYING' | 'PAUSED' | 'VICTORY';
+export type GameState = 'TITLE' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'STORY';
 
 export type DifficultyLevel = 'novice' | 'explorer' | 'master';
 

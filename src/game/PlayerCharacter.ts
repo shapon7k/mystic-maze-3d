@@ -551,6 +551,13 @@ export class PlayerCharacter {
     this.applyActions(delta, isMoving && speed > 0.1);
   }
 
+  /** Instantly turns the body to `yaw` (model rotation: 0 faces +Z). Used to place story actors. */
+  public setFacing(yaw: number) {
+    this.currentYaw = yaw;
+    this.targetYaw = yaw;
+    this.root.rotation.y = yaw;
+  }
+
   /** Direction the player is facing, as a yaw in the camera-yaw convention (forward = (-sin, -cos)). */
   public get facingYaw(): number {
     return this.root.rotation.y - Math.PI;
@@ -614,8 +621,8 @@ export class PlayerCharacter {
   }
 
   /** Plays the next emote in the cycle: wave -> cheer -> dance. Cancelled by walking. */
-  public triggerEmote() {
-    this.emoteIndex = (this.emoteIndex + 1) % EMOTE_COUNT;
+  public triggerEmote(index?: number) {
+    this.emoteIndex = index !== undefined ? ((index % EMOTE_COUNT) + EMOTE_COUNT) % EMOTE_COUNT : (this.emoteIndex + 1) % EMOTE_COUNT;
     this.emoteT = 0;
   }
 

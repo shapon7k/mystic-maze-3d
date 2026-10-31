@@ -4,15 +4,17 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Dices, Info, Play, Settings as SettingsIcon, ShieldAlert, Swords, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Dices, Info, Play, Settings as SettingsIcon, ShieldAlert, Swords, X } from 'lucide-react';
 import { DifficultyLevel, DIFFICULTY_PRESETS } from '../types/game';
+import { EPISODES } from '../story/episodes';
 
-type MenuScreen = 'splash' | 'menu' | 'setup';
+type MenuScreen = 'splash' | 'menu' | 'setup' | 'story';
 
 interface MenuFlowProps {
   initialDifficulty: DifficultyLevel;
   onStartGame: (difficulty: DifficultyLevel, seed?: number) => void;
   onStartPlayground: () => void;
+  onStartStory: (episodeId: string) => void;
   onOpenSettings: () => void;
 }
 
@@ -62,9 +64,10 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
 const MainMenuScreen: React.FC<{
   onPlay: () => void;
   onPlayground: () => void;
+  onStory: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onPlay, onPlayground, onSettings, onAbout }) => (
+}> = ({ onPlay, onPlayground, onStory, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -78,10 +81,14 @@ const MainMenuScreen: React.FC<{
       </div>
     </div>
 
-    <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column', gap: '1.8cqw' }}>
+    <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column', gap: '1.3cqw' }}>
       <button type="button" className="mm-btn mm-primary" onClick={onPlay}>
         <Play fill="currentColor" />
         <span>Play</span>
+      </button>
+      <button type="button" className="mm-btn" onClick={onStory}>
+        <BookOpen />
+        <span>Story</span>
       </button>
       <button type="button" className="mm-btn" onClick={onPlayground}>
         <Swords />
@@ -99,6 +106,39 @@ const MainMenuScreen: React.FC<{
 
     <div className="mm-footer" style={{ position: 'absolute', left: '5.5cqw', bottom: '2.2cqw' }}>
       v1.0 · Plays fully offline
+    </div>
+  </div>
+);
+
+/** Story: pick an episode */
+const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) => void }> = ({ onBack, onStart }) => (
+  <div className="mm-screen" style={{ flexDirection: 'column', justifyContent: 'flex-start', gap: '2cqw' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '2cqw' }}>
+      <button type="button" className="mm-btn mm-ghost" onClick={onBack}>
+        <ArrowLeft />
+        <span>Back</span>
+      </button>
+      <h2 className="mm-title" style={{ fontSize: '3.6cqw', margin: 0 }}>Story</h2>
+    </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4cqw', overflowY: 'auto' }}>
+      {EPISODES.map((ep) => (
+        <div
+          key={ep.id}
+          className="mm-card"
+          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: '2cqw', textAlign: 'left', padding: '2cqw 2.6cqw', cursor: 'default' }}
+        >
+          <div>
+            <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>EPISODE {ep.number}</div>
+            <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{ep.title}</div>
+            <div style={{ fontSize: '1.7cqw', marginTop: '0.5cqw' }}>{ep.summary}</div>
+          </div>
+          <button type="button" className="mm-btn mm-primary" style={{ width: 'auto', flexShrink: 0 }} onClick={() => onStart(ep.id)}>
+            <Play fill="currentColor" />
+            <span>Start</span>
+          </button>
+        </div>
+      ))}
+      <div className="mm-footer" style={{ textAlign: 'center' }}>More episodes coming soon</div>
     </div>
   </div>
 );
@@ -208,7 +248,7 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGame, onStartPlayground, onOpenSettings }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGame, onStartPlayground, onStartStory, onOpenSettings }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -227,6 +267,7 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGa
           <MainMenuScreen
             onPlay={() => setScreen('setup')}
             onPlayground={onStartPlayground}
+            onStory={() => setScreen('story')}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
           />
@@ -238,6 +279,7 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGa
             onEnter={onStartGame}
           />
         )}
+        {screen === 'story' && <StorySelectScreen onBack={() => setScreen('menu')} onStart={onStartStory} />}
         {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
       </div>
     </div>
