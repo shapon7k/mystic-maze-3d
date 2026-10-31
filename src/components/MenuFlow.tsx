@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Dices, Info, Play, Settings as SettingsIcon, ShieldAlert, Swords, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Dices, Info, Play, Settings as SettingsIcon, ShieldAlert, X } from 'lucide-react';
 import { DifficultyLevel, DIFFICULTY_PRESETS } from '../types/game';
 import { EPISODES } from '../story/episodes';
 
@@ -13,7 +13,6 @@ type MenuScreen = 'splash' | 'menu' | 'setup' | 'story';
 interface MenuFlowProps {
   initialDifficulty: DifficultyLevel;
   onStartGame: (difficulty: DifficultyLevel, seed?: number) => void;
-  onStartPlayground: () => void;
   onStartStory: (episodeId: string) => void;
   onOpenSettings: () => void;
 }
@@ -63,11 +62,10 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
 /** Screen 2: main menu */
 const MainMenuScreen: React.FC<{
   onPlay: () => void;
-  onPlayground: () => void;
   onStory: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onPlay, onPlayground, onStory, onSettings, onAbout }) => (
+}> = ({ onPlay, onStory, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -89,10 +87,6 @@ const MainMenuScreen: React.FC<{
       <button type="button" className="mm-btn" onClick={onStory}>
         <BookOpen />
         <span>Story</span>
-      </button>
-      <button type="button" className="mm-btn" onClick={onPlayground}>
-        <Swords />
-        <span>Playground</span>
       </button>
       <button type="button" className="mm-btn" onClick={onSettings}>
         <SettingsIcon />
@@ -248,7 +242,7 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGame, onStartPlayground, onStartStory, onOpenSettings }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGame, onStartStory, onOpenSettings }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -266,7 +260,6 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ initialDifficulty, onStartGa
         {screen === 'menu' && (
           <MainMenuScreen
             onPlay={() => setScreen('setup')}
-            onPlayground={onStartPlayground}
             onStory={() => setScreen('story')}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}

@@ -189,15 +189,13 @@ export default function App() {
   }, [handleStartGame]);
 
   // Start new run
-  const playgroundRef = useRef(false);
-  const handleStartGame = useCallback((diff: DifficultyLevel, seed?: number, playground = false) => {
-    playgroundRef.current = playground;
+  const handleStartGame = useCallback((diff: DifficultyLevel, seed?: number) => {
     if (!engineRef.current || !audioManagerRef.current) return;
     audioManagerRef.current.ensureContext();
     audioManagerRef.current.playUIClick();
 
     setDifficulty(diff);
-    engineRef.current.initMaze(diff, seed, playground);
+    engineRef.current.initMaze(diff, seed);
     setCurrentSeed(engineRef.current.mazeData.seed);
 
     engineRef.current.setGameState('PLAYING');
@@ -263,7 +261,7 @@ export default function App() {
     if (!engineRef.current || !audioManagerRef.current) return;
     audioManagerRef.current.playUIClick();
 
-    handleStartGame(difficulty, currentSeed, playgroundRef.current);
+    handleStartGame(difficulty, currentSeed);
   }, [difficulty, currentSeed, handleStartGame]);
 
   // New Maze (fresh random seed)
@@ -272,7 +270,7 @@ export default function App() {
     audioManagerRef.current.playUIClick();
 
     const freshSeed = Math.floor(Math.random() * 900000 + 100000);
-    handleStartGame(difficulty, freshSeed, playgroundRef.current);
+    handleStartGame(difficulty, freshSeed);
   }, [difficulty, handleStartGame]);
 
   // Return to Main Menu
@@ -512,7 +510,6 @@ export default function App() {
         <MenuFlow
           initialDifficulty={difficulty}
           onStartGame={handleStartGame}
-          onStartPlayground={() => handleStartGame('novice', undefined, true)}
           onStartStory={handleStartStory}
           onOpenSettings={() => setIsSettingsOpen(true)}
         />

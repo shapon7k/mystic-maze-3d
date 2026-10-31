@@ -231,9 +231,9 @@ export class GameEngine {
   /**
    * Initializes or regenerates the procedural maze
    */
-  public initMaze(difficulty: DifficultyLevel, seed?: number, playground = false) {
+  public initMaze(difficulty: DifficultyLevel, seed?: number) {
     const config = DIFFICULTY_PRESETS[difficulty];
-    this.mazeData = playground ? MazeGenerator.generatePlayground() : MazeGenerator.generate(config, seed);
+    this.mazeData = MazeGenerator.generate(config, seed);
     const wallSegments = buildWallSegments(this.mazeData);
 
     if (!this.collisionSystem) {
@@ -681,7 +681,7 @@ export class GameEngine {
       this.audioManager.setPortalActive(isPortalAudible);
 
       // Check exit trigger
-      if (!this.mazeData.playground && distToExit < this.mazeBuilder.portalTriggerRadius) {
+      if (distToExit < this.mazeBuilder.portalTriggerRadius) {
         this.audioManager.setPortalActive(false);
         this.audioManager.playVictoryFanfare();
         this.setGameState('VICTORY');
