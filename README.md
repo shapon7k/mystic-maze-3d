@@ -47,6 +47,7 @@ An episode lists its **actors** (id, name, skin, start position) and its **beats
 | `wait` | Pause |
 | `control` | The player walks the hero to a target area |
 | `give` | Give the hero a weapon and show a toast |
+| `pearl` | An actor throws an Ender Pearl in an arc and teleports to the landing point |
 | `end` | End card |
 
 Shots: `close`, `medium`, `two`, `wide`, `follow`, `fixed`, `crane`, `orbit` (see `src/story/types.ts`). Village layout: dirt path along `x = 0` from `z = +34` to the gate at `z = -34`, campfire at the centre.

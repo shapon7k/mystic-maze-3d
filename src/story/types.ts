@@ -71,6 +71,8 @@ export type Beat =
   | { type: 'music'; name: string | null; volume?: number; loop?: boolean }
   /** An arrow flies from `who` (who should hold a bow) to an actor or a ground point. */
   | { type: 'shoot'; who: string; at: string | Vec2; seconds?: number }
+  /** `who` throws an Ender Pearl in an arc to `to` and teleports there when it lands (scripted, no physics). */
+  | { type: 'pearl'; who: string; to: Vec2; seconds?: number }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
   | { type: 'end'; text: string; sub?: string };

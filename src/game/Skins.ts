@@ -55,6 +55,23 @@ export function getArrowTexture(): THREE.Texture | null {
   }
 }
 
+let pearlTex: THREE.Texture | null = null;
+/** Pixel-crisp Ender Pearl sprite used by the `pearl` beat. */
+export function getPearlTexture(): THREE.Texture | null {
+  if (pearlTex) return pearlTex;
+  try {
+    const tex = new THREE.TextureLoader().load(enderPearlUrl);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    pearlTex = tex;
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
 export interface WeaponDef {
   name: string;
   /** Sprite image; null = the built-in blocky diamond sword. */

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
-import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, WEAPONS } from '../game/Skins';
+import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
@@ -530,6 +530,93 @@ export class StoryDirector {
             this.scene.remove(arrow);
             geo.dispose();
             mat.dispose();
+            return true;
+          }
+          return false;
+        };
+      }
+      case 'pearl': {
+        const a = this.actors.get(beat.who);
+        if (!a) return () => true;
+        const [tx, tz] = beat.to;
+        if (this.skipping) {
+          a.x = tx;
+          a.z = tz;
+          a.walk = null;
+          return () => true;
+        }
+        const sx = a.x;
+        const sz = a.z;
+        const dx = tx - sx;
+        const dz = tz - sz;
+        const dist = Math.hypot(dx, dz) || 1;
+        a.walk = null;
+        a.ch.setFacing(Math.atan2(dx, dz));
+        a.ch.triggerAttack();
+        const tex = getPearlTexture();
+        const pearlMat = new THREE.SpriteMaterial({ map: tex ?? undefined, color: tex ? 0xffffff : 0x3aa89a, transparent: true, alphaTest: 0.3 });
+        const pearl = new THREE.Sprite(pearlMat);
+        pearl.scale.set(0.45, 0.45, 0.45);
+        pearl.position.set(sx, 1.5, sz);
+        this.scene.add(pearl);
+        this.cb.onSfx?.('sword-swing', 0.6);
+        // purple burst particles, shown when the pearl lands
+        const burstMat = new THREE.MeshBasicMaterial({ color: 0xb06cff, transparent: true, opacity: 0.9 });
+        const burstGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+        const burst: THREE.Mesh[] = [];
+        for (let i = 0; i < 10; i++) {
+          const m = new THREE.Mesh(burstGeo, burstMat);
+          m.visible = false;
+          this.scene.add(m);
+          burst.push(m);
+        }
+        const total = beat.seconds ?? Math.max(0.7, dist / 13);
+        const arc = Math.min(5, 1.2 + dist * 0.18);
+        let t = 0;
+        let landed = false;
+        let bt = 0;
+        const cleanup = () => {
+          this.scene.remove(pearl);
+          pearlMat.dispose();
+          burst.forEach((m) => this.scene.remove(m));
+          burstGeo.dispose();
+          burstMat.dispose();
+        };
+        return (dt) => {
+          if (this.skipping) {
+            a.x = tx;
+            a.z = tz;
+            cleanup();
+            return true;
+          }
+          if (!landed) {
+            t += dt;
+            const k = Math.min(1, t / total);
+            pearl.position.set(sx + dx * k, 1.5 + Math.sin(k * Math.PI) * arc - 1.4 * k, sz + dz * k);
+            if (k >= 1) {
+              landed = true;
+              this.scene.remove(pearl);
+              a.x = tx;
+              a.z = tz;
+              burst.forEach((m, i) => {
+                m.visible = true;
+                m.position.set(tx, 1, tz);
+                m.userData.v = [Math.cos(i * 0.63) * 2.4, 1.5 + (i % 3), Math.sin(i * 0.63) * 2.4];
+              });
+              this.cb.onSfx?.('fire-ball', 0.5);
+            }
+            return false;
+          }
+          bt += dt;
+          burst.forEach((m) => {
+            const v = m.userData.v as [number, number, number];
+            m.position.x += v[0] * dt;
+            m.position.y += (v[1] - bt * 4) * dt;
+            m.position.z += v[2] * dt;
+          });
+          burstMat.opacity = Math.max(0, 0.9 - bt * 1.8);
+          if (bt >= 0.5) {
+            cleanup();
             return true;
           }
           return false;
