@@ -100,7 +100,7 @@ export const episodeLP1: Episode = {
     ...fight('guardian', 4),
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'music', name: 'BG1', volume: 0.3 },
-    { type: 'give', who: 'hero', weapon: 0, toast: 'Reward: Ancient Key', icon: 'diamond' },
+    { type: 'give', who: 'hero', weapon: 0, toast: 'Reward: Ancient Key', icon: 'key' },
     { type: 'hold', who: 'hero', item: 'wood-sword' },
     { type: 'say', who: 'hero', text: 'The Ancient Key. It will open the outer gate of the Castle.', shot: { kind: 'close', on: 'hero' } },
     { type: 'cam', shot: { kind: 'crane', at: [-36, -4], from: 2, to: 12, seconds: 6 } },

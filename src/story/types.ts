@@ -57,12 +57,12 @@ export type Beat =
   | { type: 'wait'; seconds: number }
   /** The player walks the hero until he reaches `target` (within `radius`). */
   | { type: 'control'; objective: string; target: Vec2; radius: number }
-  | { type: 'give'; who: string; weapon: number; toast: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' }
+  | { type: 'give'; who: string; weapon: number; toast: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' }
   /** Moves the sky to an hour of the day (0-24), blending over `seconds`. Shows the clock. */
   | { type: 'time'; hour: number; seconds?: number }
   /** Shows or hides a named scene object (crafting table, house, torches...). */
   | { type: 'prop'; name: string; show: boolean }
-  | { type: 'toast'; text: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' }
+  | { type: 'toast'; text: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' }
   /** What the character holds in the right hand. */
   | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' | 'wood-sword' }
   /** One-shot sound effect (names in src/game/Sounds.ts). */
