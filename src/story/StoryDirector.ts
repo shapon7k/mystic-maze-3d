@@ -50,6 +50,10 @@ interface Actor {
   turnDir: Vec2 | null;
   turnTimer: number;
   moveSpeed: number;
+  /** Height above the ground and forward lean (radians): only non-zero while flying. */
+  y: number;
+  pitch: number;
+  wings: THREE.Group | null;
 }
 
 type Runner = (dt: number) => boolean;
@@ -94,6 +98,7 @@ export class StoryDirector {
   private advanceRequested = false;
   private waitingWalker: Actor | null = null;
   private stepsOn = false;
+  private readonly flyDisposables: { dispose(): void }[] = [];
 
   // control state
   private moveX = 0;
@@ -155,6 +160,7 @@ export class StoryDirector {
         else pc.setWeapon(null);
         ch = pc;
       }
+      ch.root.rotation.order = 'YXZ'; // yaw first, then lean forward (flying)
       ch.setFacing(def.yaw ?? 0);
       ch.root.position.set(def.pos[0], 0, def.pos[1]);
       ch.root.visible = !def.hidden;
@@ -163,7 +169,7 @@ export class StoryDirector {
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
       });
-      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
     }
     if (typeof episode.startHour === 'number') {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
@@ -230,6 +236,7 @@ export class StoryDirector {
   }
 
   public dispose() {
+    this.flyDisposables.forEach((x) => x.dispose());
     this.actors.forEach((a) => a.ch.dispose());
     this.village.dispose();
     this.marker.geometry.dispose();
@@ -622,6 +629,64 @@ export class StoryDirector {
           return false;
         };
       }
+      case 'fly': {
+        const a = this.actors.get(beat.who);
+        if (!a) return () => true;
+        const [tx, tz] = beat.to;
+        const land = () => {
+          a.x = tx;
+          a.z = tz;
+          a.y = 0;
+          a.pitch = 0;
+          if (a.wings) a.wings.visible = false;
+        };
+        if (this.skipping) {
+          land();
+          return () => true;
+        }
+        this.director.setShot(beat.shot ?? { kind: 'follow', on: beat.who });
+        if (!a.wings) {
+          a.wings = this.buildWings();
+          a.ch.root.add(a.wings);
+        }
+        const wings = a.wings;
+        const sx = a.x;
+        const sz = a.z;
+        const dx = tx - sx;
+        const dz = tz - sz;
+        const dist = Math.hypot(dx, dz) || 1;
+        const peak = Math.min(beat.height ?? 14, Math.max(4, dist * 0.6));
+        const total = Math.max(2, dist / (beat.speed ?? 7));
+        a.walk = null;
+        this.cb.onSfx?.('sword-swing', 0.6);
+        let t = 0;
+        return (dt) => {
+          if (this.skipping) {
+            land();
+            return true;
+          }
+          t += dt;
+          const k = Math.min(1, t / total);
+          const s = Math.sin(Math.PI * k);
+          a.x = sx + dx * k;
+          a.z = sz + dz * k;
+          a.y = peak * s;
+          a.pitch = 1.15 * Math.min(1, s * 4);
+          a.turnDir = [dx, dz];
+          a.turnTimer = 0.2;
+          const open = Math.min(1, s * 5);
+          wings.visible = k > 0 && k < 1;
+          wings.scale.setScalar(Math.max(0.05, open));
+          const flap = 0.12 * Math.sin(t * 7);
+          (wings.children[0] as THREE.Object3D).rotation.z = -(0.15 + flap);
+          (wings.children[1] as THREE.Object3D).rotation.z = 0.15 + flap;
+          if (k >= 1) {
+            land();
+            return true;
+          }
+          return false;
+        };
+      }
       case 'appear': {
         const a = this.actors.get(beat.who);
         if (a) {
@@ -690,6 +755,32 @@ export class StoryDirector {
   }
 
   // ---------------------------------------------------------------- movement & poses
+
+  /** Elytra: two swept-back grey wings on the actor's back (opened and closed by the `fly` beat). */
+  private buildWings(): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(0, 1.38, -0.17);
+    const main = new THREE.MeshStandardMaterial({ color: 0xbab4c8, roughness: 0.9, side: THREE.DoubleSide });
+    const edge = new THREE.MeshStandardMaterial({ color: 0x4d4863, roughness: 0.9, side: THREE.DoubleSide });
+    const wingGeo = new THREE.BoxGeometry(1.4, 0.04, 0.85);
+    const tipGeo = new THREE.BoxGeometry(0.5, 0.05, 0.6);
+    const edgeGeo = new THREE.BoxGeometry(1.4, 0.05, 0.08);
+    this.flyDisposables.push(main, edge, wingGeo, tipGeo, edgeGeo);
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.15, 0, 0);
+      const w = new THREE.Mesh(wingGeo, main);
+      w.position.set(side * 0.7, 0, -0.3);
+      const tip = new THREE.Mesh(tipGeo, main);
+      tip.position.set(side * 1.65, 0, -0.55);
+      const rim = new THREE.Mesh(edgeGeo, edge);
+      rim.position.set(side * 0.7, 0.01, -0.72);
+      pivot.add(w, tip, rim);
+      g.add(pivot);
+    }
+    g.visible = false;
+    return g;
+  }
 
   private applyWeapon(ch: Body, index: number) {
     const def = WEAPONS[index];
@@ -792,6 +883,9 @@ export class StoryDirector {
       } else {
         a.ch.update(dt, a.x, a.z, 0, 0, false, false, 0, 0, false);
       }
+      // flying actors hover above the ground and lean forward
+      a.ch.root.position.y = a.y + (a.pitch > 0 ? 0.55 * Math.sin(a.pitch) : 0);
+      a.ch.root.rotation.x = a.pitch;
     });
   }
 
@@ -799,7 +893,7 @@ export class StoryDirector {
 
   private poseOf = (id: string): ActorPose | undefined => {
     const a = this.actors.get(id);
-    return a ? { x: a.x, z: a.z, yaw: a.ch.root.rotation.y } : undefined;
+    return a ? { x: a.x, z: a.z, y: a.y, yaw: a.ch.root.rotation.y } : undefined;
   };
 
   private updateCamera(dt: number) {

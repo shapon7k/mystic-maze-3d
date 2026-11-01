@@ -28,6 +28,7 @@ import arrowUrl from '../assets/items/arrow.png';
 import keyUrl from '../assets/items/key.png';
 import carrotUrl from '../assets/items/carrot.png';
 import enderPearlUrl from '../assets/items/ender_pearl.png';
+import elytraUrl from '../assets/items/elytra.png';
 import arrow2Url from '../assets/items/arrow2.png';
 
 /** The bundled Minecraft-layout (64x64) character skins. Bundled in the app: works offline. */
@@ -36,7 +37,7 @@ export const SKIN_COUNT = SKIN_URLS.length;
 export const SKIN_NAMES = ['Neo', 'Luna', 'Herobrine', 'Rex', 'Finn', 'Steve', 'Wandering Trader', 'Zane'];
 
 /** Item icons shown in story toasts (and reusable in later episodes). */
-export const ITEM_ICONS: Record<string, string> = { apple: appleUrl, diamond: diamondUrl, potion: potionUrl, arrow: arrowUrl, key: keyUrl, carrot: carrotUrl, 'ender-pearl': enderPearlUrl };
+export const ITEM_ICONS: Record<string, string> = { apple: appleUrl, diamond: diamondUrl, potion: potionUrl, arrow: arrowUrl, key: keyUrl, carrot: carrotUrl, 'ender-pearl': enderPearlUrl, elytra: elytraUrl };
 
 let arrowTex: THREE.Texture | null = null;
 /** Pixel-crisp arrow sprite (diagonal, tip at the top-right) used by the `shoot` beat. */

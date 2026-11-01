@@ -9,6 +9,8 @@ import { Shot } from './types';
 export interface ActorPose {
   x: number;
   z: number;
+  /** Height above the ground (flying actors). Default 0. */
+  y?: number;
   /** Model rotation about Y: 0 faces +Z, so the actor's front is (sin yaw, cos yaw). */
   yaw: number;
 }
@@ -79,8 +81,8 @@ export class CameraDirector {
         const fx = Math.sin(a.yaw);
         const fz = Math.cos(a.yaw);
         const dist = 1.95 - Math.min(t, 6) * 0.05; // slow push-in
-        outPos.set(a.x + fx * dist + fz * 0.5, 1.62, a.z + fz * dist - fx * 0.5); // 3/4 view
-        outLook.set(a.x, HEAD_Y, a.z);
+        outPos.set(a.x + fx * dist + fz * 0.5, 1.62 + (a.y ?? 0), a.z + fz * dist - fx * 0.5); // 3/4 view
+        outLook.set(a.x, HEAD_Y + (a.y ?? 0), a.z);
         return true;
       }
       case 'medium': {
@@ -88,8 +90,8 @@ export class CameraDirector {
         if (!a) return false;
         const fx = Math.sin(a.yaw);
         const fz = Math.cos(a.yaw);
-        outPos.set(a.x + fx * 3.5 + fz * 1.0, 1.5, a.z + fz * 3.5 - fx * 1.0);
-        outLook.set(a.x, 1.25, a.z);
+        outPos.set(a.x + fx * 3.5 + fz * 1.0, 1.5 + (a.y ?? 0), a.z + fz * 3.5 - fx * 1.0);
+        outLook.set(a.x, 1.25 + (a.y ?? 0), a.z);
         return true;
       }
       case 'two': {
@@ -118,8 +120,8 @@ export class CameraDirector {
         if (!a) return false;
         const fx = Math.sin(a.yaw);
         const fz = Math.cos(a.yaw);
-        outPos.set(a.x - fx * 3.8, 2.1, a.z - fz * 3.8);
-        outLook.set(a.x + fx * 1.6, 1.3, a.z + fz * 1.6);
+        outPos.set(a.x - fx * 3.8, 2.1 + (a.y ?? 0), a.z - fz * 3.8);
+        outLook.set(a.x + fx * 1.6, 1.3 + (a.y ?? 0), a.z + fz * 1.6);
         return true;
       }
       case 'fixed': {
@@ -144,8 +146,8 @@ export class CameraDirector {
         const a = poses(shot.on);
         if (!a) return false;
         const ang = (shot.speed ?? 0.35) * t + a.yaw;
-        outPos.set(a.x + Math.sin(ang) * 4.5, 2.0, a.z + Math.cos(ang) * 4.5);
-        outLook.set(a.x, 1.4, a.z);
+        outPos.set(a.x + Math.sin(ang) * 4.5, 2.0 + (a.y ?? 0), a.z + Math.cos(ang) * 4.5);
+        outLook.set(a.x, 1.4 + (a.y ?? 0), a.z);
         return true;
       }
     }

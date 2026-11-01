@@ -47,6 +47,7 @@ An episode lists its **actors** (id, name, skin, start position) and its **beats
 | `wait` | Pause |
 | `control` | The player walks the hero to a target area |
 | `give` | Give the hero a weapon and show a toast |
+| `fly` | An actor opens Elytra wings, glides in an arc (`height`, `speed`) and lands at the target |
 | `pearl` | An actor throws an Ender Pearl in an arc and teleports to the landing point |
 | `end` | End card |
 

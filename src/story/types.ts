@@ -21,6 +21,9 @@ export type Shot =
   | { kind: 'crane'; at: Vec2; from: number; to: number; seconds?: number }
   | { kind: 'orbit'; on: string; speed?: number };
 
+/** Item icons usable in `give` and `toast` beats (images in src/assets/items, registered in Skins.ts). */
+export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
+
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom';
 
@@ -57,12 +60,12 @@ export type Beat =
   | { type: 'wait'; seconds: number }
   /** The player walks the hero until he reaches `target` (within `radius`). */
   | { type: 'control'; objective: string; target: Vec2; radius: number }
-  | { type: 'give'; who: string; weapon: number; toast: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' }
+  | { type: 'give'; who: string; weapon: number; toast: string; icon?: ItemIcon }
   /** Moves the sky to an hour of the day (0-24), blending over `seconds`. Shows the clock. */
   | { type: 'time'; hour: number; seconds?: number }
   /** Shows or hides a named scene object (crafting table, house, torches...). */
   | { type: 'prop'; name: string; show: boolean }
-  | { type: 'toast'; text: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' }
+  | { type: 'toast'; text: string; icon?: ItemIcon }
   /** What the character holds in the right hand. */
   | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' | 'wood-sword' }
   /** One-shot sound effect (names in src/game/Sounds.ts). */
@@ -73,6 +76,8 @@ export type Beat =
   | { type: 'shoot'; who: string; at: string | Vec2; seconds?: number }
   /** `who` throws an Ender Pearl in an arc to `to` and teleports there when it lands (scripted, no physics). */
   | { type: 'pearl'; who: string; to: Vec2; seconds?: number }
+  /** `who` puts on Elytra wings, glides in an arc up to `height` metres and lands at `to` (scripted flight). */
+  | { type: 'fly'; who: string; to: Vec2; height?: number; speed?: number; shot?: Shot }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
   | { type: 'end'; text: string; sub?: string };
