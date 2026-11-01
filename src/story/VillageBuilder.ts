@@ -11,6 +11,7 @@ import dirtUrl from '../assets/blocks/dirt.png';
 import logSideUrl from '../assets/blocks/log_side.png';
 import planksUrl from '../assets/blocks/planks.png';
 import coalOreUrl from '../assets/blocks/coal_ore.png';
+import cobbleUrl from '../assets/blocks/cobblestone2.png';
 
 /** Real Minecraft-style 16x16 tiles for some block kinds; the others stay procedural. */
 const TILE_URLS: Partial<Record<string, string>> = {
@@ -19,6 +20,7 @@ const TILE_URLS: Partial<Record<string, string>> = {
   bark: logSideUrl,
   plank: planksUrl,
   coal: coalOreUrl,
+  cobble: cobbleUrl,
 };
 
 export interface AabbCollider {
