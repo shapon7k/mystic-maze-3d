@@ -11,7 +11,6 @@ import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { SettingsModal } from './components/SettingsModal';
 import { getEpisode } from './story/episodes';
-import { SKIN_COUNT, WEAPON_COUNT } from './game/Skins';
 
 const DEFAULT_SETTINGS: GameSettings = {
   lookSensitivity: 1.0,
@@ -19,8 +18,6 @@ const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.6,
   quality: 'medium',
   isMuted: false,
-  characterSkin: 0,
-  characterWeapon: 0,
 };
 
 const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null };
@@ -47,8 +44,6 @@ export default function App() {
           musicVolume: typeof parsed.musicVolume === 'number' ? parsed.musicVolume : DEFAULT_SETTINGS.musicVolume,
           quality: ['low', 'medium', 'high'].includes(parsed.quality) ? parsed.quality : 'medium',
           isMuted: !!parsed.isMuted,
-          characterSkin: Number.isInteger(parsed.characterSkin) && parsed.characterSkin >= 0 && parsed.characterSkin < SKIN_COUNT ? parsed.characterSkin : 0,
-          characterWeapon: Number.isInteger(parsed.characterWeapon) && parsed.characterWeapon >= 0 && parsed.characterWeapon < WEAPON_COUNT ? parsed.characterWeapon : 0,
         };
       }
     } catch {

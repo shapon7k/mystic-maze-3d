@@ -32,8 +32,6 @@ export interface StoryCallbacks {
 }
 
 export interface StoryOptions {
-  heroSkin: number;
-  heroWeapon: number;
   aspect: number;
   callbacks?: StoryCallbacks;
 }
@@ -148,9 +146,9 @@ export class StoryDirector {
         if (kind === 'zombie') pc.sword.visible = false;
         ch = pc;
       } else {
-        const skinIdx = def.hero ? opts.heroSkin : def.skin;
+        const skinIdx = def.skin;
         const pc = new PlayerCharacter(undefined, getSkinTexture(skinIdx) ?? undefined);
-        if (def.hero) this.applyWeapon(pc, opts.heroWeapon);
+        if (def.hero) this.applyWeapon(pc, def.weapon ?? 0);
         else if (typeof def.weapon === 'number') this.applyWeapon(pc, def.weapon);
         else pc.setWeapon(null);
         ch = pc;

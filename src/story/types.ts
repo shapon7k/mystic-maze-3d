@@ -27,7 +27,7 @@ export type SceneKind = 'village' | 'wild' | 'castle';
 export interface ActorDef {
   id: string;
   name: string;
-  /** Index into the bundled skins (see Skins.ts). The hero ignores it and uses the player's chosen skin. */
+  /** Index into the bundled skins (see Skins.ts). The story chooses the hero's look too (Aron, Steve...). */
   skin: number;
   pos: Vec2;
   /** Facing as a yaw where 0 faces +Z (south) and PI faces -Z (north). */
@@ -41,7 +41,7 @@ export interface ActorDef {
   wander?: boolean;
   /** Body size multiplier (bosses). Default 1. */
   scale?: number;
-  /** Index into WEAPONS for human actors (e.g. a Dark Knight). Default: unarmed. */
+  /** Index into WEAPONS held at the start. The story decides it (hero default 0; set 3 for a Bow story). NPCs default to unarmed. */
   weapon?: number;
 }
 

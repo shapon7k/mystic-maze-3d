@@ -18,7 +18,7 @@ export const episodeDay1: Episode = {
   scene: 'wild',
   startHour: 8,
   actors: [
-    { id: 'hero', name: 'Steve', skin: 0, pos: [0, 36], yaw: Math.PI, hero: true },
+    { id: 'hero', name: 'Steve', skin: 5, pos: [0, 36], yaw: Math.PI, hero: true },
     { id: 'sheep1', name: 'Sheep', skin: 0, kind: 'sheep', pos: [9, 19], yaw: 2.4, wander: true },
     { id: 'sheep2', name: 'Sheep', skin: 0, kind: 'sheep', pos: [11.5, 21], yaw: 1, wander: true },
     { id: 'sheep3', name: 'Sheep', skin: 0, kind: 'sheep', pos: [7, 22.5], yaw: 3.5, wander: true },

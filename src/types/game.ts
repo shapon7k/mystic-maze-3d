@@ -11,8 +11,4 @@ export interface GameSettings {
   musicVolume: number;      // 0 to 1
   quality: 'low' | 'medium' | 'high';
   isMuted: boolean;
-  /** Index (0-5) of the bundled character skin used by the hero. */
-  characterSkin: number;
-  /** Index (0-3) of the weapon held in the hero's hand. */
-  characterWeapon: number;
 }

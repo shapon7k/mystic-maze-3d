@@ -22,7 +22,7 @@
 - **Auto-cinematic camera**: close-ups, two-shots, follow, crane, orbit and fixed shots, chosen automatically for each beat (or set explicitly per beat).
 - **Cutscenes with player-controlled sections**: dialogue, walking, emotes and attacks run as a film; then you steer the hero toward an objective with a free orbit camera.
 - **Blocky village scene**: procedural pixel-art textures (no image files), houses, lanterns, trees, campfire, clouds and the Labyrinth gate.
-- **Minecraft-style characters**: articulated blocky model with 8 selectable player skins (Neo, Luna, Herobrine, Rex, Finn, Steve, Wandering Trader, Zane) plus enemy skins that only the story uses (Zombie, Skeleton, Ice Skeleton) and 7 weapons (diamond sword, frost sword, katana, bow, master sword, dark blade, ice bow).
+- **Minecraft-style characters**: articulated blocky model with 8 player skins (Neo, Luna, Herobrine, Rex, Finn, Steve, Wandering Trader, Zane) plus enemy skins that only the story uses (Zombie, Skeleton, Ice Skeleton) and 7 weapons (diamond sword, frost sword, katana, bow, master sword, dark blade, ice bow). The **story picks the hero's skin and weapon** (hero actor `skin` / `weapon`, plus `give` beats); Settings only holds sensitivity, volumes and graphics. Story documents live in `Story/`.
 - **Skip, tap-to-advance dialogue**, letterbox bars during cutscenes, objective banner and toast messages.
 - **100% procedural Web Audio** and **fully offline**: no external APIs, keys or backend.
 

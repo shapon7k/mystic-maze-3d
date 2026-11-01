@@ -22,8 +22,6 @@ export class GameEngine {
   private audioManager: AudioManager;
   private story: StoryDirector | null = null;
 
-  private playerSkin = 0;
-  private playerWeapon = 0;
   private lookSensitivity = 1;
 
   public gameState: GameState = 'TITLE';
@@ -84,8 +82,6 @@ export class GameEngine {
     this.endStory();
     const size = this.renderer.getSize(new THREE.Vector2());
     this.story = new StoryDirector(episode, {
-      heroSkin: this.playerSkin,
-      heroWeapon: this.playerWeapon,
       aspect: size.y > 0 ? size.x / size.y : 1.7,
       callbacks,
     });
@@ -107,8 +103,6 @@ export class GameEngine {
   }
 
   public applySettings(settings: GameSettings) {
-    this.playerSkin = settings.characterSkin ?? 0;
-    this.playerWeapon = settings.characterWeapon ?? 0;
     this.lookSensitivity = settings.lookSensitivity;
     if (this.story) this.story.lookSensitivity = this.lookSensitivity;
     this.audioManager.setVolumes(settings.soundVolume, settings.musicVolume, settings.isMuted);
