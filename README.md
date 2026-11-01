@@ -29,6 +29,18 @@
 
 ---
 
+## 3D item models
+
+`src/game/ItemModels.ts` builds a 3D model of every item image (`key`, `carrot`, `diamond`, `ender_pearl`, `elytra`, `diamond_sword`: each pixel becomes a small block, like a dropped item in Minecraft) and of the two block textures (`cobblestone`, `stone_bricks` as cubes). They are not placed in any scene yet:
+
+```ts
+const key = createItemModel('key', { size: 0.6 }); // centred, upright, facing +Z
+scene.add(key);
+disposeItemModel(key); // when the scene is torn down
+```
+
+The pixel data in `src/game/itemPixels.ts` is generated: after adding or changing an icon in `src/assets/items`, add its name to `tools/bake-item-models.py` and run `python3 tools/bake-item-models.py`.
+
 ## Writing a new episode
 
 1. Copy `src/story/episode1.ts` to e.g. `src/story/episode2.ts` and edit it.
