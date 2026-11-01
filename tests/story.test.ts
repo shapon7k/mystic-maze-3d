@@ -30,6 +30,7 @@ describe('Story episodes', () => {
       };
       for (const b of ep.beats) {
         if ('who' in b) expect(ids.has(b.who)).toBe(true);
+        if (b.type === 'shoot' && typeof b.at === 'string') expect(ids.has(b.at)).toBe(true);
         if (b.type === 'face' && typeof b.toward === 'string') expect(ids.has(b.toward)).toBe(true);
         if (b.type === 'cam') shotIds(b.shot).forEach((i) => expect(ids.has(i)).toBe(true));
         if ((b.type === 'say' || b.type === 'walk') && b.shot) shotIds(b.shot).forEach((i) => expect(ids.has(i)).toBe(true));

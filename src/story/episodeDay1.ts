@@ -148,6 +148,7 @@ export const episodeDay1: Episode = {
     { type: 'walk', who: 'creeper', to: [12, 5], speed: 1.2, wait: false },
     { type: 'say', who: 'hero', text: "The sun is setting. I hear Zombies in the distance...", shot: { kind: 'close', on: 'hero' } },
     { type: 'sfx', name: 'skeleton-noise' },
+    { type: 'shoot', who: 'skeleton', at: [0, 12] },
     { type: 'say', who: 'hero', text: "A Skeleton with a bow! And a Creeper wandering around!", shot: { kind: 'wide', at: [2, 8] } },
     { type: 'say', who: 'hero', text: "Fight with a stone sword, or go home and shut the door? I won't take unnecessary risks on the first day." },
     { type: 'control', objective: 'Run to your house!', target: [2, 7.6], radius: 1.8 },

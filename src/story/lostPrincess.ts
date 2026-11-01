@@ -11,8 +11,15 @@ export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero
     { type: 'face', who: hero, toward: foe },
     { type: 'face', who: foe, toward: hero },
   ];
+  // skeletons (bow in hand) shoot arrows instead of swinging
+  const archer = foe.startsWith('sk'); // actor ids starting with "sk" are skeletons
   for (let i = 0; i < hits; i++) {
-    out.push({ type: 'anim', who: foe, anim: 'attack', seconds: 0.55 });
+    if (archer) {
+      out.push({ type: 'shoot', who: foe, at: hero });
+      out.push({ type: 'sfx', name: 'character-Taking-damage', volume: 0.6 });
+    } else {
+      out.push({ type: 'anim', who: foe, anim: 'attack', seconds: 0.55 });
+    }
     out.push({ type: 'anim', who: hero, anim: 'defend', seconds: 0.35 });
     out.push({ type: 'anim', who: hero, anim: 'attack', seconds: 0.7, sfx: 'sword-swing' });
     out.push({ type: 'sfx', name: 'hit_sound' });

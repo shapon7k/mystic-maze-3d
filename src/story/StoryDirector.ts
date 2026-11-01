@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
-import { getSkinTexture, getWeaponTexture, getMobTexture, WEAPONS } from '../game/Skins';
+import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
@@ -484,6 +484,54 @@ export class StoryDirector {
           }
         }
         return () => true;
+      }
+      case 'shoot': {
+        const from = this.actors.get(beat.who);
+        let tx: number, tz: number;
+        if (typeof beat.at === 'string') {
+          const o = this.actors.get(beat.at);
+          if (!o) return () => true;
+          tx = o.x;
+          tz = o.z;
+        } else {
+          [tx, tz] = beat.at;
+        }
+        if (!from || this.skipping) return () => true;
+        const dx = tx - from.x;
+        const dz = tz - from.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        from.ch.setFacing(Math.atan2(dx, dz));
+        from.ch.triggerAttack();
+        const tex = getArrowTexture();
+        const mat = new THREE.MeshBasicMaterial({ map: tex ?? undefined, color: tex ? 0xffffff : 0xcaa46a, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+        const geo = new THREE.PlaneGeometry(0.8, 0.8);
+        const arrow = new THREE.Group();
+        const p1 = new THREE.Mesh(geo, mat);
+        p1.rotation.z = -Math.PI / 4; // sprite diagonal -> horizontal, tip toward +x
+        const p2 = new THREE.Mesh(geo, mat);
+        p2.rotation.z = -Math.PI / 4;
+        p2.rotation.x = Math.PI / 2;
+        arrow.add(p1, p2);
+        arrow.rotation.y = Math.atan2(-dz, dx);
+        const sx = from.x + (dx / dist) * 0.6;
+        const sz = from.z + (dz / dist) * 0.6;
+        arrow.position.set(sx, 1.3, sz);
+        this.scene.add(arrow);
+        this.cb.onSfx?.('fire-ball', 0.6);
+        const total = beat.seconds ?? Math.max(0.35, dist / 16);
+        let t = 0;
+        return (dt) => {
+          t += dt;
+          const k = Math.min(1, t / total);
+          arrow.position.set(sx + (tx - sx) * k, 1.3 - 0.3 * k + Math.sin(k * Math.PI) * 0.35, sz + (tz - sz) * k);
+          if (k >= 1) {
+            this.scene.remove(arrow);
+            geo.dispose();
+            mat.dispose();
+            return true;
+          }
+          return false;
+        };
       }
       case 'appear': {
         const a = this.actors.get(beat.who);

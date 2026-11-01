@@ -69,6 +69,8 @@ export type Beat =
   | { type: 'sfx'; name: string; volume?: number }
   /** Background music; `name: null` fades it out. A new track crossfades from the old one. */
   | { type: 'music'; name: string | null; volume?: number; loop?: boolean }
+  /** An arrow flies from `who` (who should hold a bow) to an actor or a ground point. */
+  | { type: 'shoot'; who: string; at: string | Vec2; seconds?: number }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
   | { type: 'end'; text: string; sub?: string };
