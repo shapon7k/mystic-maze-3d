@@ -422,6 +422,7 @@ export class StoryDirector {
         let t = 0;
         const total = beat.seconds ?? 1.2;
         if (a && !this.skipping) {
+          if (beat.anim === 'attack') this.autoActionShot(beat.who);
           if (beat.sfx) this.cb.onSfx?.(beat.sfx);
           switch (beat.anim) {
             case 'wave': a.ch.triggerEmote(0); break;
@@ -513,6 +514,7 @@ export class StoryDirector {
         const dist = Math.hypot(dx, dz) || 1;
         from.ch.setFacing(Math.atan2(dx, dz));
         from.ch.triggerAttack();
+        if (target) this.autoActionShot(from.id, target.id);
         // `miss` sends the arrow past the target into the ground behind it
         const miss = !!beat.miss && !!target;
         if (miss) {
@@ -769,6 +771,38 @@ export class StoryDirector {
         return () => false;
       }
     }
+  }
+
+  /**
+   * Fights and arrow shots get a side-on shot of both actors (instead of the speaker's face close-up that stays
+   * on screen after dialogue). Picks the nearest visible actor in front of the attacker unless a target is given.
+   */
+  private autoActionShot(attackerId: string, targetId?: string) {
+    const a = this.actors.get(attackerId);
+    if (!a) return;
+    let b = targetId ? this.actors.get(targetId) : undefined;
+    if (!b) {
+      const fl = a.turnTimer > 0 && a.turnDir ? Math.hypot(a.turnDir[0], a.turnDir[1]) || 1 : 1;
+      const fx = a.turnTimer > 0 && a.turnDir ? a.turnDir[0] / fl : Math.sin(a.ch.root.rotation.y);
+      const fz = a.turnTimer > 0 && a.turnDir ? a.turnDir[1] / fl : Math.cos(a.ch.root.rotation.y);
+      let best = 8;
+      this.actors.forEach((o) => {
+        if (o === a || !o.ch.root.visible) return;
+        const dx = o.x - a.x;
+        const dz = o.z - a.z;
+        const d = Math.hypot(dx, dz);
+        if (d < best && d > 0.01 && (dx * fx + dz * fz) / d > 0.25) {
+          best = d;
+          b = o;
+        }
+      });
+    }
+    if (!b) return;
+    const cur = this.director.currentShot;
+    // keep the same angle while two fighters trade blows
+    if (cur && cur.kind === 'action' && ((cur.a === a.id && cur.b === b.id) || (cur.a === b.id && cur.b === a.id))) return;
+    this.director.setShot({ kind: 'action', a: a.id, b: b.id });
+    this.lastSpeaker = null;
   }
 
   private beginControl(beat: Extract<Beat, { type: 'control' }>): Runner {

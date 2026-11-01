@@ -43,7 +43,7 @@ export class CameraDirector {
   public setShot(shot: Shot) {
     this.shot = shot;
     this.shotTime = 0;
-    this.wantCut = shot.kind === 'close' || shot.kind === 'medium' || shot.kind === 'two' || shot.kind === 'fixed';
+    this.wantCut = shot.kind === 'close' || shot.kind === 'medium' || shot.kind === 'two' || shot.kind === 'fixed' || shot.kind === 'action';
   }
 
   /** Jumps the camera to an exact pose (used when handing over from player-controlled to cinematic). */
@@ -62,7 +62,7 @@ export class CameraDirector {
       this.wantCut = false;
       return;
     }
-    const cutting = this.shot.kind === 'close' || this.shot.kind === 'medium' || this.shot.kind === 'two' || this.shot.kind === 'fixed';
+    const cutting = this.shot.kind === 'close' || this.shot.kind === 'medium' || this.shot.kind === 'two' || this.shot.kind === 'fixed' || this.shot.kind === 'action';
     const rate = cutting ? 9 : 3.2;
     this.position.x = THREE.MathUtils.damp(this.position.x, this.desiredPos.x, rate, delta);
     this.position.y = THREE.MathUtils.damp(this.position.y, this.desiredPos.y, rate, delta);
@@ -107,6 +107,24 @@ export class CameraDirector {
         // camera to the side of the pair, slightly behind a so it reads as an over-the-shoulder two-shot
         outPos.set(mx + (dz / len) * dist - (dx / len) * 0.8, 1.55, mz - (dx / len) * dist - (dz / len) * 0.8);
         outLook.set(mx, 1.3, mz);
+        return true;
+      }
+      case 'action': {
+        const a = poses(shot.a);
+        const b = poses(shot.b);
+        if (!a || !b) return false;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len;
+        const uz = dz / len;
+        const mx = (a.x + b.x) / 2;
+        const mz = (a.z + b.z) / 2;
+        const my = ((a.y ?? 0) + (b.y ?? 0)) / 2;
+        // from the side and a little behind the first fighter, high enough to see the weapon / arrow
+        const dist = Math.max(5, len * 1.15 + 4);
+        outPos.set(mx + uz * dist - ux * 1.5, 2.1 + my, mz - ux * dist - uz * 1.5);
+        outLook.set(mx, 1.25 + my, mz);
         return true;
       }
       case 'wide': {

@@ -19,7 +19,9 @@ export type Shot =
   | { kind: 'follow'; on: string }
   | { kind: 'fixed'; pos: Vec3; look: Vec3 | string }
   | { kind: 'crane'; at: Vec2; from: number; to: number; seconds?: number }
-  | { kind: 'orbit'; on: string; speed?: number };
+  | { kind: 'orbit'; on: string; speed?: number }
+  /** Side-on view of a fight or arrow shot: both actors stay in frame, so you can see where the hit lands. Chosen automatically for `attack` and `shoot` beats. */
+  | { kind: 'action'; a: string; b: string };
 
 /** Item icons usable in `give` and `toast` beats (images in src/assets/items, registered in Skins.ts). */
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
