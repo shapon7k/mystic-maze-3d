@@ -178,6 +178,7 @@ export function buildVillage(): Village {
   const mats: Record<TexKind, THREE.MeshStandardMaterial> = {
     grass: matFor('grass', 1), dirt: matFor('dirt', 2), plank: matFor('plank', 3), bark: matFor('bark', 4),
     leaves: matFor('leaves', 5), stone: matFor('stone', 6), roof: matFor('roof', 7),
+    coal: matFor('coal', 8), wool: matFor('wool', 9), cobble: matFor('cobble', 10),
   };
   const flat = (color: number, emissive = 0, intensity = 0) => {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, emissive, emissiveIntensity: intensity });
