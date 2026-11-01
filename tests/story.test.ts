@@ -11,6 +11,7 @@ import { buildVillage } from '../src/story/VillageBuilder';
 import { Shot } from '../src/story/types';
 import { buildWild } from '../src/story/WildBuilder';
 import { buildCastle } from '../src/story/CastleBuilder';
+import { buildKingdom } from '../src/story/KingdomBuilder';
 import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
@@ -146,23 +147,24 @@ describe('Sounds', () => {
 describe('The Lost Princess', () => {
   const lp = EPISODES.filter((e) => e.id.startsWith('lp'));
 
-  it('has six levels in order', () => {
-    expect(lp.map((e) => e.id)).toEqual(['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6']);
+  it('has the prologue and six levels in order', () => {
+    expect(lp.map((e) => e.id)).toEqual(['lp0', 'lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6']);
   });
 
   it('every prop beat names a prop that exists in the episode scene', () => {
     const castle = buildCastle();
     const wild = buildWild();
     const village = buildVillage();
+    const kingdom = buildKingdom();
     for (const ep of lp) {
-      const world = ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : village;
+      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : village;
       for (const b of ep.beats) if (b.type === 'prop') expect(Object.keys(world.props)).toContain(b.name);
     }
   });
 
   it('no control target sits inside a collider', () => {
     for (const ep of lp) {
-      const world = ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : buildVillage();
+      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : buildVillage();
       for (const b of ep.beats) {
         if (b.type !== 'control') continue;
         // props shown by earlier beats can add colliders; static ones must still leave the target free
@@ -183,5 +185,31 @@ describe('The Lost Princess', () => {
     castle.props.gate.visible = true;
     castle.update(0);
     expect(castle.colliders.length).toBe(before);
+  });
+});
+
+describe('Kingdom of Eldoria', () => {
+  it('builds, keeps its fire / cloud / portal props and disposes cleanly', () => {
+    const k = buildKingdom();
+    for (const name of ['fires', 'darkClouds', 'portal']) expect(k.props[name]).toBeDefined();
+    expect(() => k.update(1)).not.toThrow();
+    expect(() => k.dispose()).not.toThrow();
+  });
+
+  it("Aron's road in the prologue is not blocked by trees or buildings", () => {
+    const k = buildKingdom();
+    const route: [number, number][] = [[-20, 14], [-20, -1.2], [-20, 8], [2, 8]];
+    for (let i = 1; i < route.length; i++) {
+      const [x0, z0] = route[i - 1];
+      const [x1, z1] = route[i];
+      const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5);
+      for (let j = 0; j <= n; j++) {
+        const x = x0 + ((x1 - x0) * j) / n;
+        const z = z0 + ((z1 - z0) * j) / n;
+        const hit = k.colliders.some((c) => x > c.minX - 0.35 && x < c.maxX + 0.35 && z > c.minZ - 0.35 && z < c.maxZ + 0.35);
+        expect(hit, `blocked at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+      }
+    }
+    k.dispose();
   });
 });
