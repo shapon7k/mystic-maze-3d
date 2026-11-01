@@ -73,7 +73,8 @@ export type Beat =
   /** Background music; `name: null` fades it out. A new track crossfades from the old one. */
   | { type: 'music'; name: string | null; volume?: number; loop?: boolean }
   /** An arrow flies from `who` (who should hold a bow) to an actor or a ground point. */
-  | { type: 'shoot'; who: string; at: string | Vec2; seconds?: number }
+  /** An arrow arcs from `who` (holding a bow) to an actor or ground point, sticks in for a moment and a hit actor flinches. `miss` sends it past the actor into the ground. */
+  | { type: 'shoot'; who: string; at: string | Vec2; seconds?: number; miss?: boolean }
   /** `who` throws an Ender Pearl in an arc to `to` and teleports there when it lands (scripted, no physics). */
   | { type: 'pearl'; who: string; to: Vec2; seconds?: number }
   /** `who` puts on Elytra wings, glides in an arc up to `height` metres and lands at `to` (scripted flight). */

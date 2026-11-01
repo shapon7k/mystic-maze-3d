@@ -15,8 +15,7 @@ export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero
   const archer = foe.startsWith('sk'); // actor ids starting with "sk" are skeletons
   for (let i = 0; i < hits; i++) {
     if (archer) {
-      out.push({ type: 'shoot', who: foe, at: hero });
-      out.push({ type: 'sfx', name: 'character-Taking-damage', volume: 0.6 });
+      out.push({ type: 'shoot', who: foe, at: hero }); // the arrow itself plays the hit sound and makes the hero flinch
     } else {
       out.push({ type: 'anim', who: foe, anim: 'attack', seconds: 0.55 });
     }

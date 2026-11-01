@@ -498,11 +498,12 @@ export class StoryDirector {
       case 'shoot': {
         const from = this.actors.get(beat.who);
         let tx: number, tz: number;
+        let target: Actor | undefined;
         if (typeof beat.at === 'string') {
-          const o = this.actors.get(beat.at);
-          if (!o) return () => true;
-          tx = o.x;
-          tz = o.z;
+          target = this.actors.get(beat.at);
+          if (!target) return () => true;
+          tx = target.x;
+          tz = target.z;
         } else {
           [tx, tz] = beat.at;
         }
@@ -512,6 +513,15 @@ export class StoryDirector {
         const dist = Math.hypot(dx, dz) || 1;
         from.ch.setFacing(Math.atan2(dx, dz));
         from.ch.triggerAttack();
+        // `miss` sends the arrow past the target into the ground behind it
+        const miss = !!beat.miss && !!target;
+        if (miss) {
+          tx += (dx / dist) * 1.6 + (-dz / dist) * 0.7;
+          tz += (dz / dist) * 1.6 + (dx / dist) * 0.7;
+        }
+        const hitsActor = !!target && !miss;
+        const endY = hitsActor ? 1.15 : 0.18;
+        const startY = 1.3;
         const tex = getArrowTexture();
         const mat = new THREE.MeshBasicMaterial({ map: tex ?? undefined, color: tex ? 0xffffff : 0xcaa46a, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
         const geo = new THREE.PlaneGeometry(0.8, 0.8);
@@ -522,22 +532,60 @@ export class StoryDirector {
         p2.rotation.z = -Math.PI / 4;
         p2.rotation.x = Math.PI / 2;
         arrow.add(p1, p2);
-        arrow.rotation.y = Math.atan2(-dz, dx);
-        const sx = from.x + (dx / dist) * 0.6;
-        const sz = from.z + (dz / dist) * 0.6;
-        arrow.position.set(sx, 1.3, sz);
+        arrow.rotation.y = Math.atan2(-(tz - from.z), tx - from.x);
+        const fdx = tx - from.x;
+        const fdz = tz - from.z;
+        const fdist = Math.hypot(fdx, fdz) || 1;
+        const sx = from.x + (fdx / fdist) * 0.6;
+        const sz = from.z + (fdz / fdist) * 0.6;
+        arrow.position.set(sx, startY, sz);
         this.scene.add(arrow);
         this.cb.onSfx?.('fire-ball', 0.6);
-        const total = beat.seconds ?? Math.max(0.35, dist / 16);
+        const total = beat.seconds ?? Math.max(0.35, fdist / 16);
         let t = 0;
+        let landed = false;
+        let stuck = 0;
+        let flinch = 0;
+        const cleanup = () => {
+          this.scene.remove(arrow);
+          geo.dispose();
+          mat.dispose();
+          if (target) target.ch.setDefending(false);
+        };
         return (dt) => {
-          t += dt;
-          const k = Math.min(1, t / total);
-          arrow.position.set(sx + (tx - sx) * k, 1.3 - 0.3 * k + Math.sin(k * Math.PI) * 0.35, sz + (tz - sz) * k);
-          if (k >= 1) {
-            this.scene.remove(arrow);
-            geo.dispose();
-            mat.dispose();
+          if (this.skipping) {
+            cleanup();
+            return true;
+          }
+          if (!landed) {
+            t += dt;
+            const k = Math.min(1, t / total);
+            // arc: starts at hand height, ends at the target; the arrow tilts along its flight path
+            const y = startY + (endY - startY) * k + Math.sin(k * Math.PI) * 0.35;
+            const dy = endY - startY + Math.PI * 0.35 * Math.cos(k * Math.PI);
+            arrow.position.set(sx + (tx - sx) * k, y, sz + (tz - sz) * k);
+            arrow.rotation.z = Math.atan2(dy, fdist);
+            if (k >= 1) {
+              landed = true;
+              if (hitsActor && target) {
+                this.cb.onSfx?.('hit_sound', 0.7);
+                this.cb.onSfx?.('character-Taking-damage', 0.5);
+                target.ch.setDefending(true); // flinch
+                arrow.position.y = 1.15;
+              } else {
+                arrow.rotation.z = -0.7; // stuck in the ground
+                arrow.position.y = 0.3;
+                this.cb.onSfx?.('hit_sound', 0.3);
+              }
+            }
+            return false;
+          }
+          // the arrow stays stuck for a moment; a hit target flinches briefly
+          stuck += dt;
+          flinch += dt;
+          if (target && flinch > 0.35) target.ch.setDefending(false);
+          if (stuck >= 0.7) {
+            cleanup();
             return true;
           }
           return false;
