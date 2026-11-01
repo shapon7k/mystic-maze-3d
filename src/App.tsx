@@ -114,6 +114,9 @@ export default function App() {
         if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
         toastTimerRef.current = window.setTimeout(() => setStoryUi((u) => ({ ...u, toast: null })), 2800);
       },
+      onSfx: (name, volume) => audioManagerRef.current?.playSfx(name, volume),
+      onMusic: (name, volume, loop) => audioManagerRef.current?.playMusic(name, volume, loop),
+      onFootsteps: (on) => audioManagerRef.current?.setFootsteps(on),
       onClock: (clock) => setStoryUi((u) => ({ ...u, clock })),
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
     });

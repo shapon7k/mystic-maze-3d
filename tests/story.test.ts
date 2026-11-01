@@ -10,6 +10,7 @@ import { CameraDirector, ActorPose } from '../src/story/CameraDirector';
 import { buildVillage } from '../src/story/VillageBuilder';
 import { Shot } from '../src/story/types';
 import { buildWild } from '../src/story/WildBuilder';
+import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
 describe('Story episodes', () => {
@@ -125,5 +126,17 @@ describe('Day 1 episode and wilderness', () => {
     expect(clockLabel(8)).toBe('8:00 AM');
     expect(clockLabel(14.5)).toBe('2:30 PM');
     expect(clockLabel(0)).toBe('12:00 AM');
+  });
+});
+
+describe('Sounds', () => {
+  it('every sfx and music name used by an episode is bundled', () => {
+    for (const ep of EPISODES) {
+      for (const b of ep.beats) {
+        if (b.type === 'sfx') expect(b.name in SOUNDS).toBe(true);
+        if (b.type === 'music' && b.name) expect(b.name in SOUNDS).toBe(true);
+        if (b.type === 'anim' && b.sfx) expect(b.sfx in SOUNDS).toBe(true);
+      }
+    }
   });
 });

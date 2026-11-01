@@ -49,7 +49,7 @@ export type Beat =
   | { type: 'say'; who: string; text: string; shot?: Shot }
   | { type: 'walk'; who: string; to: Vec2; speed?: number; wait?: boolean; shot?: Shot }
   | { type: 'face'; who: string; toward: string | Vec2 }
-  | { type: 'anim'; who: string; anim: Anim; seconds?: number }
+  | { type: 'anim'; who: string; anim: Anim; seconds?: number; sfx?: string }
   | { type: 'wait'; seconds: number }
   /** The player walks the hero until he reaches `target` (within `radius`). */
   | { type: 'control'; objective: string; target: Vec2; radius: number }
@@ -61,6 +61,10 @@ export type Beat =
   | { type: 'toast'; text: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' }
   /** What the character holds in the right hand. */
   | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' }
+  /** One-shot sound effect (names in src/game/Sounds.ts). */
+  | { type: 'sfx'; name: string; volume?: number }
+  /** Background music; `name: null` fades it out. A new track crossfades from the old one. */
+  | { type: 'music'; name: string | null; volume?: number; loop?: boolean }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
   | { type: 'end'; text: string; sub?: string };

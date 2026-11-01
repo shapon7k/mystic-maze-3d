@@ -23,6 +23,10 @@ export interface StoryCallbacks {
   onToast?: (text: string, icon?: string) => void;
   /** Time-of-day label such as "8:00 AM" (null hides the clock). */
   onClock?: (label: string | null) => void;
+  onSfx?: (name: string, volume?: number) => void;
+  onMusic?: (name: string | null, volume?: number, loop?: boolean) => void;
+  /** True while the hero walks (looping footsteps). */
+  onFootsteps?: (active: boolean) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
 }
 
@@ -89,6 +93,7 @@ export class StoryDirector {
   private lastSpeaker: string | null = null;
   private advanceRequested = false;
   private waitingWalker: Actor | null = null;
+  private stepsOn = false;
 
   // control state
   private moveX = 0;
@@ -212,6 +217,7 @@ export class StoryDirector {
     this.time += dt;
     this.village.update(this.time);
     this.updateSky(dt);
+    this.updateFootsteps();
     this.poseAll(dt);
     this.updateCamera(dt);
   }
@@ -229,6 +235,9 @@ export class StoryDirector {
     this.cb.onDialogue?.(null);
     this.cb.onObjective?.(null);
     this.cb.onTitle?.(null);
+    this.cb.onClock?.(null);
+    this.cb.onFootsteps?.(false);
+    this.cb.onMusic?.(null);
   }
 
   // ---------------------------------------------------------------- beat runner
@@ -264,6 +273,15 @@ export class StoryDirector {
       }
       if (a.walk && a !== this.waitingWalker) this.stepWalk(a, dt);
     });
+  }
+
+  private updateFootsteps() {
+    const hero = this.actors.get('hero');
+    const moving = !!hero && !this.skipping && (hero.walk !== null || (this.controlling && Math.hypot(this.moveX, this.moveY) > 0.05));
+    if (moving !== this.stepsOn) {
+      this.stepsOn = moving;
+      this.cb.onFootsteps?.(moving);
+    }
   }
 
   private applyHour(h: number) {
@@ -393,6 +411,7 @@ export class StoryDirector {
         let t = 0;
         const total = beat.seconds ?? 1.2;
         if (a && !this.skipping) {
+          if (beat.sfx) this.cb.onSfx?.(beat.sfx);
           switch (beat.anim) {
             case 'wave': a.ch.triggerEmote(0); break;
             case 'cheer': a.ch.triggerEmote(1); break;
@@ -433,6 +452,12 @@ export class StoryDirector {
         this.cb.onClock?.(clockLabel(beat.hour));
         return () => true;
       }
+      case 'sfx':
+        if (!this.skipping) this.cb.onSfx?.(beat.name, beat.volume);
+        return () => true;
+      case 'music':
+        this.cb.onMusic?.(beat.name, beat.volume, beat.loop);
+        return () => true;
       case 'prop': {
         const o = this.village.props[beat.name];
         if (o) o.visible = beat.show;
