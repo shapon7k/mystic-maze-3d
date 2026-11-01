@@ -4,19 +4,19 @@
  */
 
 import * as THREE from 'three';
-import skin1Url from '../assets/skins/skin1.png';
-import skin2Url from '../assets/skins/skin2.png';
-import skin3Url from '../assets/skins/skin3.png';
-import skin4Url from '../assets/skins/skin4.png';
-import skin5Url from '../assets/skins/skin5.png';
-import skin6Url from '../assets/skins/skin6.png';
+import skin1Url from '../assets/skins/neo.png';
+import skin2Url from '../assets/skins/luna.png';
+import skin3Url from '../assets/skins/herobrine.png';
+import skin4Url from '../assets/skins/rex.png';
+import skin5Url from '../assets/skins/finn.png';
+import skin6Url from '../assets/skins/steve.png';
 import frostSwordUrl from '../assets/weapons/frost_sword.png';
 import katanaUrl from '../assets/weapons/katana.png';
 import bowUrl from '../assets/weapons/bow.png';
-import skin7Url from '../assets/skins/skin7_wizard.png';
-import skin8Url from '../assets/skins/skin8_hacker.png';
-import skin9Url from '../assets/skins/skin9_ice.png';
-import skin10Url from '../assets/skins/skin10_rainbow.png';
+import skin7Url from '../assets/skins/wandering_trader.png';
+import skin8Url from '../assets/skins/zane.png';
+import skin9Url from '../assets/skins/ice_skeleton.png';
+import skin10Url from '../assets/skins/skeleton.png';
 import zombieUrl from '../assets/skins/zombie.png';
 import masterSwordUrl from '../assets/weapons/master_sword.png';
 import darkBladeUrl from '../assets/weapons/dark_blade.png';
@@ -29,7 +29,7 @@ import arrowUrl from '../assets/items/arrow.png';
 /** The bundled Minecraft-layout (64x64) character skins. Bundled in the app: works offline. */
 export const SKIN_URLS: string[] = [skin1Url, skin2Url, skin3Url, skin4Url, skin5Url, skin6Url, skin7Url, skin8Url, skin9Url, skin10Url];
 export const SKIN_COUNT = SKIN_URLS.length;
-export const SKIN_NAMES = ['Skin 1', 'Skin 2', 'Skin 3', 'Skin 4', 'Skin 5', 'Skin 6', 'Wizard', 'Hacker', 'Ice', 'Rainbow'];
+export const SKIN_NAMES = ['Neo', 'Luna', 'Herobrine', 'Rex', 'Finn', 'Steve', 'Wandering Trader', 'Zane', 'Ice Skeleton', 'Skeleton'];
 
 /** Item icons shown in story toasts (and reusable in later episodes). */
 export const ITEM_ICONS: Record<string, string> = { apple: appleUrl, diamond: diamondUrl, potion: potionUrl, arrow: arrowUrl };

@@ -56,6 +56,8 @@ type Runner = (dt: number) => boolean;
 
 const ZOMBIE: CharacterPalette = { skin: 0x5f9e4c, hair: 0x3d6b2f, shirt: 0x2a7ab0, pants: 0x3a3a8a, shoe: 0x2b2b2b };
 const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcfcfc4, pants: 0xbdbdb2, shoe: 0xa8a89e };
+/** Index of the Skeleton skin in Skins.ts */
+const SKELETON_SKIN = 9;
 const HERO_RADIUS = 0.45;
 const CAM_DIST = 4.2;
 const TYPE_CPS = 40;
@@ -140,7 +142,7 @@ export class StoryDirector {
       if (isQuadMob(kind)) {
         ch = createMob(kind);
       } else if (kind === 'zombie' || kind === 'skeleton') {
-        const zt = kind === 'zombie' ? getZombieTexture() : null;
+        const zt = kind === 'zombie' ? getZombieTexture() : getSkinTexture(SKELETON_SKIN);
         const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
         if (kind === 'skeleton') this.applyWeapon(pc, 3);
         else pc.setWeapon(null);

@@ -19,7 +19,7 @@ export const episode1: Episode = {
   actors: [
     { id: 'hero', name: 'You', skin: 0, pos: [0, 40], yaw: Math.PI, hero: true },
     { id: 'kiko', name: 'Kiko', skin: 3, pos: [-16, 14], yaw: Math.PI * 0.5 },
-    { id: 'bran', name: 'Elder Bran', skin: 4, pos: [3.2, 0.5], yaw: Math.PI * 0.5 },
+    { id: 'bran', name: 'Elder Bran', skin: 6, pos: [3.2, 0.5], yaw: Math.PI * 0.5 },
   ],
   beats: [
     { type: 'cam', shot: { kind: 'crane', at: [0, 14], from: 3, to: 15, seconds: 7 } },
