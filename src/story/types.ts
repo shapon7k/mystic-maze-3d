@@ -87,6 +87,8 @@ export interface Episode {
   number: number;
   title: string;
   summary: string;
+  /** Story the episode belongs to; the Story menu groups episodes by it (collapsible). */
+  group?: string;
   /** Menu label shown instead of "EPISODE n" (e.g. "THE LOST PRINCESS · LEVEL 1"). */
   label?: string;
   /** Which world to play in. Default 'village'. */

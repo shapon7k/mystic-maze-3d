@@ -12,6 +12,7 @@ import { Episode } from './types';
 export const episodeLP5: Episode = {
   id: 'lp5',
   number: 7,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 5',
   title: 'Rescue the Princess',
   summary: 'Three Magic Runes unlock the iron door that holds Princess Lily.',

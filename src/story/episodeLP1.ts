@@ -14,6 +14,7 @@ import { fight, approach } from './lostPrincess';
 export const episodeLP1: Episode = {
   id: 'lp1',
   number: 3,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 1',
   title: 'The Forgotten Forest',
   summary: 'Princess Lily is gone. Aron must cross the Magic Forest to reach the Dark Castle.',

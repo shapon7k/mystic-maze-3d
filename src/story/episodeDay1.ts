@@ -13,6 +13,7 @@ import { Episode } from './types';
 export const episodeDay1: Episode = {
   id: 'day1',
   number: 1,
+  group: 'Minecraft Basics',
   title: 'Day 1: First Day in Minecraft',
   summary: "Steve wakes up in an unknown world with nothing. Wood, stone, food, a shelter... and the first night.",
   scene: 'wild',

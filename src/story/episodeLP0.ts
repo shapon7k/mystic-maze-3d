@@ -25,6 +25,7 @@ const guardsFall = (ids: string[]): Beat[] => [
 export const episodeLP0: Episode = {
   id: 'lp0',
   number: 9,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · PROLOGUE',
   title: 'The Kingdom of Eldoria',
   summary: 'A peaceful kingdom, a Dark Lord, and a Princess who is taken. The Hero steps forward.',
@@ -127,7 +128,8 @@ export const episodeLP0: Episode = {
     // the road begins
     { type: 'walk', who: 'hero', to: [-20, 8], speed: 3.4, shot: { kind: 'follow', on: 'hero' } },
     { type: 'walk', who: 'hero', to: [2, 8], speed: 3.4, shot: { kind: 'follow', on: 'hero' } },
-    { type: 'cam', shot: { kind: 'crane', at: [2, 8], from: 3, to: 16, seconds: 6 } },
+    { type: 'cam', shot: { kind: 'fixed', pos: [-16, 7, 20], look: [2, 1.5, 8] } },
+    { type: 'wait', seconds: 2.5 },
     { type: 'end', text: 'The Adventure Begins', sub: 'Aron sets out to find Princess Lily' },
   ],
 };

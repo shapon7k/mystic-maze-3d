@@ -26,10 +26,13 @@ interface StoryHUDProps {
   onSkip: () => void;
   onExit: () => void;
   onReplay: () => void;
+  /** Title of the next story episode (end card shows a Next Story button when set). */
+  nextTitle?: string;
+  onNext?: () => void;
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onSkip, onExit, onReplay }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
@@ -164,6 +167,12 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
           <div className="text-white text-3xl sm:text-5xl font-extrabold">{ui.end.text}</div>
           {ui.end.sub && <div className="text-slate-300 text-sm sm:text-lg">{ui.end.sub}</div>}
           <div className="flex flex-col sm:flex-row gap-3 mt-4">
+            {nextTitle && onNext && (
+              <button type="button" onClick={onNext} className="px-6 py-3 rounded bg-gradient-to-r from-emerald-500 to-cyan-600 text-white font-bold tracking-wider uppercase cursor-pointer active:scale-95">
+                Next Story
+                <span className="block text-xs font-medium normal-case tracking-normal opacity-90">{nextTitle}</span>
+              </button>
+            )}
             <button type="button" onClick={onReplay} className="px-6 py-3 rounded bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold tracking-wider uppercase cursor-pointer active:scale-95">
               Play Again
             </button>

@@ -10,7 +10,7 @@ import { GameState, GameSettings } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { SettingsModal } from './components/SettingsModal';
-import { getEpisode } from './story/episodes';
+import { EPISODES, getEpisode } from './story/episodes';
 
 const DEFAULT_SETTINGS: GameSettings = {
   lookSensitivity: 1.0,
@@ -128,6 +128,8 @@ export default function App() {
   const handleReplay = useCallback(() => handleStartStory(lastEpisodeRef.current), [handleStartStory]);
 
   const story = () => engineRef.current?.storyDirector;
+  const currentIndex = EPISODES.findIndex((e) => e.id === lastEpisodeRef.current);
+  const nextEpisode = currentIndex >= 0 ? EPISODES[currentIndex + 1] : undefined;
 
   return (
     <div className="relative w-full h-full h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none touch-none">
@@ -146,6 +148,8 @@ export default function App() {
           onSkip={() => story()?.skip()}
           onExit={handleExitStory}
           onReplay={handleReplay}
+          nextTitle={nextEpisode?.title}
+          onNext={nextEpisode ? () => handleStartStory(nextEpisode.id) : undefined}
         />
       )}
 

@@ -14,6 +14,7 @@ import { ouch } from './lostPrincess';
 export const episodeLP6: Episode = {
   id: 'lp6',
   number: 8,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 6',
   title: 'The Final Battle',
   summary: 'Beneath the Castle, the Dark Lord uses the Magic Crystal to become a Demon.',

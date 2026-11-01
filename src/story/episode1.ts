@@ -14,6 +14,7 @@ import { Episode } from './types';
 export const episode1: Episode = {
   id: 'ep1',
   number: 2,
+  group: 'Minecraft Basics',
   title: 'The Lantern Keeper',
   summary: 'A traveller reaches the dark village of Lanternvale. Its Heart Crystal has vanished into the Labyrinth.',
   actors: [

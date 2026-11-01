@@ -13,6 +13,7 @@ import { fight, approach, ouch } from './lostPrincess';
 export const episodeLP4: Episode = {
   id: 'lp4',
   number: 6,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 4',
   title: 'The Dark Castle',
   summary: 'Black walls, blue light in the tower windows, and Dark Knights at the gate.',

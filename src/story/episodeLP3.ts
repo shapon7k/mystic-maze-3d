@@ -14,6 +14,7 @@ import { fight, approach, ouch } from './lostPrincess';
 export const episodeLP3: Episode = {
   id: 'lp3',
   number: 5,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 3',
   title: 'The Mountain of Shadows',
   summary: "A secret cave leads behind the Castle. A giant Stone Golem guards it.",

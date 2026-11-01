@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
 import { EPISODES } from '../story/episodes';
+import type { Episode } from '../story/types';
 
 type MenuScreen = 'splash' | 'menu' | 'story';
 
@@ -16,6 +17,8 @@ interface MenuFlowProps {
 
 // The splash screen is shown once per app launch, not every time the player returns to the menu
 let splashAlreadyShown = false;
+// Story groups the player has expanded stay open when returning to the Story menu
+const expandedGroups = new Set<string>();
 
 const Emblem: React.FC<{ small?: boolean }> = ({ small }) => (
   <svg viewBox="0 0 100 100" className={`mm-emblem${small ? ' mm-emblem-sm' : ''}`}>
@@ -96,38 +99,83 @@ const MainMenuScreen: React.FC<{
   </div>
 );
 
-/** Story: pick an episode */
-const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) => void }> = ({ onBack, onStart }) => (
-  <div className="mm-screen" style={{ flexDirection: 'column', justifyContent: 'flex-start', gap: '2cqw' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '2cqw' }}>
-      <button type="button" className="mm-btn mm-ghost" onClick={onBack}>
-        <ArrowLeft />
-        <span>Back</span>
-      </button>
-      <h2 className="mm-title" style={{ fontSize: '3.6cqw', margin: 0 }}>Story</h2>
+/** Story: pick an episode. Episodes are grouped by story; every group is collapsed until tapped. */
+const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) => void }> = ({ onBack, onStart }) => {
+  const [open, setOpen] = useState<Set<string>>(() => new Set(expandedGroups));
+  const groups = useMemo(() => {
+    const map = new Map<string, Episode[]>();
+    for (const ep of EPISODES) {
+      const g = ep.group ?? ep.title;
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(ep);
+    }
+    return [...map.entries()];
+  }, []);
+  const toggle = (g: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(g)) next.delete(g);
+      else next.add(g);
+      expandedGroups.clear();
+      next.forEach((x) => expandedGroups.add(x));
+      return next;
+    });
+
+  return (
+    <div className="mm-screen" style={{ flexDirection: 'column', justifyContent: 'flex-start', gap: '2cqw' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '2cqw' }}>
+        <button type="button" className="mm-btn mm-ghost" onClick={onBack}>
+          <ArrowLeft />
+          <span>Back</span>
+        </button>
+        <h2 className="mm-title" style={{ fontSize: '3.6cqw', margin: 0 }}>Story</h2>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4cqw', overflowY: 'auto' }}>
+        {groups.map(([name, eps]) => {
+          const isOpen = open.has(name);
+          return (
+            <div key={name} style={{ display: 'flex', flexDirection: 'column', gap: '1.2cqw' }}>
+              <button
+                type="button"
+                className="mm-card"
+                aria-expanded={isOpen}
+                onClick={() => toggle(name)}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: '2cqw', textAlign: 'left', padding: '1.8cqw 2.6cqw', cursor: 'pointer', width: '100%' }}
+              >
+                <div>
+                  <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{name}</div>
+                  <div style={{ fontSize: '1.6cqw', letterSpacing: '0.12em', color: '#67e8f9', fontWeight: 700 }}>
+                    {eps.length} {eps.length === 1 ? 'EPISODE' : 'EPISODES'}
+                  </div>
+                </div>
+                {isOpen ? <ChevronDown style={{ width: '3cqw', height: '3cqw', flexShrink: 0 }} /> : <ChevronRight style={{ width: '3cqw', height: '3cqw', flexShrink: 0 }} />}
+              </button>
+              {isOpen &&
+                eps.map((ep) => (
+                  <div
+                    key={ep.id}
+                    className="mm-card"
+                    style={{ flexDirection: 'row', justifyContent: 'space-between', gap: '2cqw', textAlign: 'left', padding: '2cqw 2.6cqw', cursor: 'default', marginLeft: '3cqw' }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>{ep.label ?? `EPISODE ${ep.number}`}</div>
+                      <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{ep.title}</div>
+                      <div style={{ fontSize: '1.7cqw', marginTop: '0.5cqw' }}>{ep.summary}</div>
+                    </div>
+                    <button type="button" className="mm-btn mm-primary" style={{ width: 'auto', flexShrink: 0 }} onClick={() => onStart(ep.id)}>
+                      <Play fill="currentColor" />
+                      <span>Start</span>
+                    </button>
+                  </div>
+                ))}
+            </div>
+          );
+        })}
+        <div className="mm-footer" style={{ textAlign: 'center' }}>More episodes coming soon</div>
+      </div>
     </div>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4cqw', overflowY: 'auto' }}>
-      {EPISODES.map((ep) => (
-        <div
-          key={ep.id}
-          className="mm-card"
-          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: '2cqw', textAlign: 'left', padding: '2cqw 2.6cqw', cursor: 'default' }}
-        >
-          <div>
-            <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>{ep.label ?? `EPISODE ${ep.number}`}</div>
-            <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{ep.title}</div>
-            <div style={{ fontSize: '1.7cqw', marginTop: '0.5cqw' }}>{ep.summary}</div>
-          </div>
-          <button type="button" className="mm-btn mm-primary" style={{ width: 'auto', flexShrink: 0 }} onClick={() => onStart(ep.id)}>
-            <Play fill="currentColor" />
-            <span>Start</span>
-          </button>
-        </div>
-      ))}
-      <div className="mm-footer" style={{ textAlign: 'center' }}>More episodes coming soon</div>
-    </div>
-  </div>
-);
+  );
+};
 
 const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div className="mm-overlay" onClick={onClose}>

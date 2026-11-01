@@ -46,7 +46,7 @@ interface Actor {
   wanderTimer: number;
   x: number;
   z: number;
-  walk: { to: Vec2; speed: number } | null;
+  walk: { to: Vec2; speed: number; side?: number; stuck?: number } | null;
   turnDir: Vec2 | null;
   turnTimer: number;
   moveSpeed: number;
@@ -61,6 +61,7 @@ type Runner = (dt: number) => boolean;
 const ZOMBIE: CharacterPalette = { skin: 0x5f9e4c, hair: 0x3d6b2f, shirt: 0x2a7ab0, pants: 0x3a3a8a, shoe: 0x2b2b2b };
 const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcfcfc4, pants: 0xbdbdb2, shoe: 0xa8a89e };
 const HERO_RADIUS = 0.45;
+const WALKER_RADIUS = 0.35;
 const CAM_DIST = 4.2;
 const TYPE_CPS = 40;
 
@@ -798,11 +799,33 @@ export class StoryDirector {
       return;
     }
     const step = Math.min(a.walk.speed * dt, dist);
-    a.x += (dx / dist) * step;
-    a.z += (dz / dist) * step;
+    const px = a.x;
+    const pz = a.z;
+    const ux = dx / dist;
+    const uz = dz / dist;
+    a.x += ux * step;
+    a.z += uz * step;
+    // walkers can no longer pass through trees, walls or houses: they slide around them
+    this.pushOut(a, WALKER_RADIUS);
+    if (step > 1e-4 && Math.hypot(a.x - px, a.z - pz) < step * 0.5) {
+      const side = (a.walk.side ??= Math.random() < 0.5 ? 1 : -1);
+      a.x = px - uz * side * step;
+      a.z = pz + ux * side * step;
+      this.pushOut(a, WALKER_RADIUS);
+      a.walk.stuck = (a.walk.stuck ?? 0) + dt;
+      if (a.walk.stuck > 1.5) {
+        // boxed in: continue the story from the target instead of waiting forever
+        a.x = a.walk.to[0];
+        a.z = a.walk.to[1];
+        a.walk = null;
+        return;
+      }
+    } else {
+      a.walk.stuck = 0;
+    }
     a.turnDir = [dx, dz];
     a.turnTimer = 0.2;
-    if (step >= dist - 1e-6) a.walk = null;
+    if (a.walk && Math.hypot(a.walk.to[0] - a.x, a.walk.to[1] - a.z) < 0.06) a.walk = null;
   }
 
   private moveHero(hero: Actor, dt: number) {
@@ -830,35 +853,40 @@ export class StoryDirector {
     hero.moveSpeed = speed;
   }
 
+  /** Pushes an actor out of every collider (trees, walls, houses) so it slides around them. */
+  private pushOut(a: Actor, radius: number) {
+    for (const c of this.village.colliders) {
+      const nx = Math.max(c.minX, Math.min(a.x, c.maxX));
+      const nz = Math.max(c.minZ, Math.min(a.z, c.maxZ));
+      const ddx = a.x - nx;
+      const ddz = a.z - nz;
+      const d2 = ddx * ddx + ddz * ddz;
+      if (d2 < radius * radius) {
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          a.x = nx + (ddx / d) * radius;
+          a.z = nz + (ddz / d) * radius;
+        } else {
+          // centre inside the box: push out along the shallowest axis
+          const left = a.x - c.minX;
+          const right = c.maxX - a.x;
+          const up = a.z - c.minZ;
+          const down = c.maxZ - a.z;
+          const m = Math.min(left, right, up, down);
+          if (m === left) a.x = c.minX - radius;
+          else if (m === right) a.x = c.maxX + radius;
+          else if (m === up) a.z = c.minZ - radius;
+          else a.z = c.maxZ + radius;
+        }
+      }
+    }
+  }
+
   private resolveHero(hero: Actor) {
     const b = this.village.bounds;
     hero.x = Math.max(-b, Math.min(b, hero.x));
     hero.z = Math.max(-b, Math.min(b, hero.z));
-    for (const c of this.village.colliders) {
-      const nx = Math.max(c.minX, Math.min(hero.x, c.maxX));
-      const nz = Math.max(c.minZ, Math.min(hero.z, c.maxZ));
-      const ddx = hero.x - nx;
-      const ddz = hero.z - nz;
-      const d2 = ddx * ddx + ddz * ddz;
-      if (d2 < HERO_RADIUS * HERO_RADIUS) {
-        if (d2 > 1e-8) {
-          const d = Math.sqrt(d2);
-          hero.x = nx + (ddx / d) * HERO_RADIUS;
-          hero.z = nz + (ddz / d) * HERO_RADIUS;
-        } else {
-          // centre inside the box: push out along the shallowest axis
-          const left = hero.x - c.minX;
-          const right = c.maxX - hero.x;
-          const up = hero.z - c.minZ;
-          const down = c.maxZ - hero.z;
-          const m = Math.min(left, right, up, down);
-          if (m === left) hero.x = c.minX - HERO_RADIUS;
-          else if (m === right) hero.x = c.maxX + HERO_RADIUS;
-          else if (m === up) hero.z = c.minZ - HERO_RADIUS;
-          else hero.z = c.maxZ + HERO_RADIUS;
-        }
-      }
-    }
+    this.pushOut(hero, HERO_RADIUS);
     this.actors.forEach((o) => {
       if (o === hero) return;
       const ox = hero.x - o.x;

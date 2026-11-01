@@ -218,7 +218,7 @@ export function buildKingdom(): Village {
   const treeSpots: [number, number][] = [];
   for (let i = 0; i < 26; i++) treeSpots.push([8 + tr() * 15, 15 + tr() * 25]); // SE forest
   for (let i = 0; i < 22; i++) treeSpots.push([33 + tr() * 8, -40 + tr() * 80]); // east bank
-  for (const [x, z] of [[-40, 4], [-38, 14], [1, 28], [-40, 38], [1, 40], [-14, 8]] as [number, number][]) treeSpots.push([x, z]); // farmland edge
+  for (const [x, z] of [[-40, 4], [-38, 14], [1, 28], [-40, 38], [1, 40]] as [number, number][]) treeSpots.push([x, z]); // farmland edge
   for (const [x, z] of [[-4, -8], [3, -26], [2, -34]] as [number, number][]) treeSpots.push([x, z]); // town edge
   for (const [x, z] of treeSpots) {
     if (Math.abs(x - 29) < 4.2) continue; // keep the river clear

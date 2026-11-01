@@ -13,6 +13,7 @@ import { fight, approach } from './lostPrincess';
 export const episodeLP2: Episode = {
   id: 'lp2',
   number: 4,
+  group: 'The Lost Princess',
   label: 'THE LOST PRINCESS · LEVEL 2',
   title: 'The Abandoned Village',
   summary: "Beyond the forest lies a village once home to the Castle's soldiers, now ruled by monsters.",
