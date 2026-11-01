@@ -21,7 +21,7 @@ export type Shot =
   | { kind: 'crane'; at: Vec2; from: number; to: number; seconds?: number }
   | { kind: 'orbit'; on: string; speed?: number };
 
-export type MobKind = 'human' | 'zombie' | 'skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
+export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'village' | 'wild';
 
 export interface ActorDef {

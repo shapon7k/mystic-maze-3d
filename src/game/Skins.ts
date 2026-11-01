@@ -15,9 +15,9 @@ import katanaUrl from '../assets/weapons/katana.png';
 import bowUrl from '../assets/weapons/bow.png';
 import skin7Url from '../assets/skins/wandering_trader.png';
 import skin8Url from '../assets/skins/zane.png';
-import skin9Url from '../assets/skins/ice_skeleton.png';
-import skin10Url from '../assets/skins/skeleton.png';
-import zombieUrl from '../assets/skins/zombie.png';
+import zombieUrl from '../assets/mobs/zombie.png';
+import skeletonUrl from '../assets/mobs/skeleton.png';
+import iceSkeletonUrl from '../assets/mobs/ice_skeleton.png';
 import masterSwordUrl from '../assets/weapons/master_sword.png';
 import darkBladeUrl from '../assets/weapons/dark_blade.png';
 import iceBowUrl from '../assets/weapons/ice_bow.png';
@@ -27,9 +27,9 @@ import potionUrl from '../assets/items/potion.png';
 import arrowUrl from '../assets/items/arrow.png';
 
 /** The bundled Minecraft-layout (64x64) character skins. Bundled in the app: works offline. */
-export const SKIN_URLS: string[] = [skin1Url, skin2Url, skin3Url, skin4Url, skin5Url, skin6Url, skin7Url, skin8Url, skin9Url, skin10Url];
+export const SKIN_URLS: string[] = [skin1Url, skin2Url, skin3Url, skin4Url, skin5Url, skin6Url, skin7Url, skin8Url];
 export const SKIN_COUNT = SKIN_URLS.length;
-export const SKIN_NAMES = ['Neo', 'Luna', 'Herobrine', 'Rex', 'Finn', 'Steve', 'Wandering Trader', 'Zane', 'Ice Skeleton', 'Skeleton'];
+export const SKIN_NAMES = ['Neo', 'Luna', 'Herobrine', 'Rex', 'Finn', 'Steve', 'Wandering Trader', 'Zane'];
 
 /** Item icons shown in story toasts (and reusable in later episodes). */
 export const ITEM_ICONS: Record<string, string> = { apple: appleUrl, diamond: diamondUrl, potion: potionUrl, arrow: arrowUrl };
@@ -94,17 +94,20 @@ export function getSkinTexture(index: number): THREE.Texture | null {
   }
 }
 
-let zombieTex: THREE.Texture | null = null;
-/** The zombie skin used by story monsters (not selectable by the player). */
-export function getZombieTexture(): THREE.Texture | null {
-  if (zombieTex) return zombieTex;
+/** Enemy / mob skins used by story monsters. They are not selectable by the player. */
+export type MobSkin = 'zombie' | 'skeleton' | 'ice_skeleton';
+const MOB_URLS: Record<MobSkin, string> = { zombie: zombieUrl, skeleton: skeletonUrl, ice_skeleton: iceSkeletonUrl };
+const mobCache = new Map<MobSkin, THREE.Texture>();
+export function getMobTexture(name: MobSkin): THREE.Texture | null {
+  const hit = mobCache.get(name);
+  if (hit) return hit;
   try {
-    const tex = new THREE.TextureLoader().load(zombieUrl);
+    const tex = new THREE.TextureLoader().load(MOB_URLS[name]);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
-    zombieTex = tex;
+    mobCache.set(name, tex);
     return tex;
   } catch {
     return null;
