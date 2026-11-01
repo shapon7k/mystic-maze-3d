@@ -154,7 +154,7 @@ export class AudioManager {
     }
     if (this.steps) return;
     const out = this.sfxGain!;
-    void this.load('grass_walk').then((buf) => {
+    void this.load('walking-on-grass').then((buf) => {
       if (!buf || !this.stepsWanted || this.steps) return;
       const src = ctx.createBufferSource();
       const g = ctx.createGain();

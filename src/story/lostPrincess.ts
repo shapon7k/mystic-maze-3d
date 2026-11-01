@@ -6,7 +6,7 @@
 import { Beat, Vec2 } from './types';
 
 /** Scripted sword fight: Aron and the foe trade blows, then the foe falls. No real combat logic. */
-export function fight(foe: string, hits = 2, cry = 'zombie', hero = 'hero'): Beat[] {
+export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero'): Beat[] {
   const out: Beat[] = [
     { type: 'face', who: hero, toward: foe },
     { type: 'face', who: foe, toward: hero },
@@ -14,8 +14,8 @@ export function fight(foe: string, hits = 2, cry = 'zombie', hero = 'hero'): Bea
   for (let i = 0; i < hits; i++) {
     out.push({ type: 'anim', who: foe, anim: 'attack', seconds: 0.55 });
     out.push({ type: 'anim', who: hero, anim: 'defend', seconds: 0.35 });
-    out.push({ type: 'anim', who: hero, anim: 'attack', seconds: 0.7, sfx: 'swing' });
-    out.push({ type: 'sfx', name: 'hit' });
+    out.push({ type: 'anim', who: hero, anim: 'attack', seconds: 0.7, sfx: 'sword-swing' });
+    out.push({ type: 'sfx', name: 'hit_sound' });
   }
   out.push({ type: 'sfx', name: cry });
   out.push({ type: 'vanish', who: foe });
@@ -32,4 +32,4 @@ export function approach(foePos: Vec2, from: Vec2, hero = 'hero'): Beat {
 }
 
 /** The foe lands a hit on the hero. */
-export const ouch = (hero = 'hero'): Beat[] => [{ type: 'sfx', name: 'hurt' }, { type: 'anim', who: hero, anim: 'defend', seconds: 0.5 }];
+export const ouch = (hero = 'hero'): Beat[] => [{ type: 'sfx', name: 'character-Taking-damage' }, { type: 'anim', who: hero, anim: 'defend', seconds: 0.5 }];

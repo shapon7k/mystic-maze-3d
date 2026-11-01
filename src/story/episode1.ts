@@ -30,7 +30,7 @@ export const episode1: Episode = {
     { type: 'walk', who: 'kiko', to: [-3, 17], speed: 4.2, wait: false, shot: { kind: 'two', a: 'hero', b: 'kiko' } },
     { type: 'wait', seconds: 3.2 },
     { type: 'face', who: 'hero', toward: 'kiko' },
-    { type: 'anim', who: 'kiko', anim: 'wave', seconds: 1.4, sfx: 'villager' },
+    { type: 'anim', who: 'kiko', anim: 'wave', seconds: 1.4, sfx: 'villager-sound-effect' },
     { type: 'say', who: 'kiko', text: "Hey! A traveller! Nobody has come down the old road in ages. I'm Kiko!" },
     { type: 'say', who: 'hero', text: "I'm looking for the Elder. They say the village lanterns have gone dark." },
     { type: 'say', who: 'kiko', text: "They have! Ever since the Heart Crystal vanished. Elder Bran is by the campfire. Go, go!" },
@@ -47,7 +47,7 @@ export const episode1: Episode = {
     { type: 'sfx', name: 'bell' },
     { type: 'give', who: 'hero', weapon: 1, toast: 'Received: Frost Sword' },
     { type: 'say', who: 'bran', text: 'Take this blade. The wanderers are harmless, but the shadows beyond are not.', shot: { kind: 'two', a: 'bran', b: 'hero' } },
-    { type: 'anim', who: 'hero', anim: 'attack', seconds: 1.0, sfx: 'swing' },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 1.0, sfx: 'sword-swing' },
     { type: 'say', who: 'hero', text: "I won't let the lanterns die.", shot: { kind: 'close', on: 'hero' } },
 
     { type: 'control', objective: 'Walk to the north gate', target: [0, -26], radius: 4 },
