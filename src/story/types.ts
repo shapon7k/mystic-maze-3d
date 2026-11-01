@@ -22,7 +22,7 @@ export type Shot =
   | { kind: 'orbit'; on: string; speed?: number };
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom';
 
 export interface ActorDef {
   id: string;

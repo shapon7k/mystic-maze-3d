@@ -10,6 +10,7 @@ import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
 import { buildCastle } from './CastleBuilder';
+import { buildKingdom } from './KingdomBuilder';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { Beat, Episode, Shot, Vec2 } from './types';
@@ -125,7 +126,8 @@ export class StoryDirector {
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
 
-    this.village = episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : buildVillage();
+    this.village =
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : buildVillage();
     this.scene.add(this.village.group);
 
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
