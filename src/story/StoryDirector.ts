@@ -9,6 +9,7 @@ import { getSkinTexture, getWeaponTexture, getMobTexture, WEAPONS } from '../gam
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
+import { buildCastle } from './CastleBuilder';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { Beat, Episode, Shot, Vec2 } from './types';
@@ -126,7 +127,7 @@ export class StoryDirector {
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
 
-    this.village = episode.scene === 'wild' ? buildWild() : buildVillage();
+    this.village = episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : buildVillage();
     this.scene.add(this.village.group);
 
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
@@ -150,12 +151,14 @@ export class StoryDirector {
         const skinIdx = def.hero ? opts.heroSkin : def.skin;
         const pc = new PlayerCharacter(undefined, getSkinTexture(skinIdx) ?? undefined);
         if (def.hero) this.applyWeapon(pc, opts.heroWeapon);
+        else if (typeof def.weapon === 'number') this.applyWeapon(pc, def.weapon);
         else pc.setWeapon(null);
         ch = pc;
       }
       ch.setFacing(def.yaw ?? 0);
       ch.root.position.set(def.pos[0], 0, def.pos[1]);
       ch.root.visible = !def.hidden;
+      if (def.scale && def.scale !== 1) ch.root.scale.setScalar(def.scale);
       this.scene.add(ch.root);
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
@@ -471,11 +474,12 @@ export class StoryDirector {
         const sw = a?.ch.sword;
         if (sw) {
           sw.visible = beat.item !== 'none';
-          if (beat.item === 'stone-sword') {
+          const tint = beat.item === 'stone-sword' ? 0x9a9a9a : beat.item === 'wood-sword' ? 0x8b5a2b : null;
+          if (tint !== null) {
             sw.traverse((o) => {
               const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
               if (m && m.color && m.color.b >= m.color.r) {
-                m.color.setHex(0x9a9a9a);
+                m.color.setHex(tint);
                 if (m.emissive) m.emissive.setHex(0x000000);
               }
             });
@@ -502,8 +506,8 @@ export class StoryDirector {
       case 'give': {
         const a = this.actors.get(beat.who);
         if (a) this.applyWeapon(a.ch, beat.weapon);
-        this.cb.onToast?.(beat.toast, beat.icon);
-        let t = 0;
+        if (beat.toast) this.cb.onToast?.(beat.toast, beat.icon);
+        let t = beat.toast ? 0 : 99;
         return (dt) => {
           t += this.skipping ? 9 : dt;
           return t >= 1.6;

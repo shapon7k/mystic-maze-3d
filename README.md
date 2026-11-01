@@ -18,6 +18,7 @@
 ## Features
 
 - **Story episodes**: data-driven, so a new episode is just a new file. Episode 1, *The Lantern Keeper*, takes place in the village of Lanternvale.
+- **The Lost Princess** (6 levels, `src/story/episodeLP1.ts` to `episodeLP6.ts`): Aron crosses the Forgotten Forest, the Abandoned Village and the Mountain of Shadows, storms the Dark Castle, frees Princess Lily and defeats Dark Lord Malgrath. Everything is scripted (fights are cutscene beats from `src/story/lostPrincess.ts`). Levels 4-6 use the bounded `castle` scene (`CastleBuilder.ts`): courtyard, Princess's Tower and Crystal Chamber. Bosses use `scale` on an actor, NPC weapons use `weapon`.
 - **Auto-cinematic camera**: close-ups, two-shots, follow, crane, orbit and fixed shots, chosen automatically for each beat (or set explicitly per beat).
 - **Cutscenes with player-controlled sections**: dialogue, walking, emotes and attacks run as a film; then you steer the hero toward an objective with a free orbit camera.
 - **Blocky village scene**: procedural pixel-art textures (no image files), houses, lanterns, trees, campfire, clouds and the Labyrinth gate.

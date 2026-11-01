@@ -10,6 +10,7 @@ import { CameraDirector, ActorPose } from '../src/story/CameraDirector';
 import { buildVillage } from '../src/story/VillageBuilder';
 import { Shot } from '../src/story/types';
 import { buildWild } from '../src/story/WildBuilder';
+import { buildCastle } from '../src/story/CastleBuilder';
 import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
@@ -138,5 +139,48 @@ describe('Sounds', () => {
         if (b.type === 'anim' && b.sfx) expect(b.sfx in SOUNDS).toBe(true);
       }
     }
+  });
+});
+
+describe('The Lost Princess', () => {
+  const lp = EPISODES.filter((e) => e.id.startsWith('lp'));
+
+  it('has six levels in order', () => {
+    expect(lp.map((e) => e.id)).toEqual(['lp1', 'lp2', 'lp3', 'lp4', 'lp5', 'lp6']);
+  });
+
+  it('every prop beat names a prop that exists in the episode scene', () => {
+    const castle = buildCastle();
+    const wild = buildWild();
+    const village = buildVillage();
+    for (const ep of lp) {
+      const world = ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : village;
+      for (const b of ep.beats) if (b.type === 'prop') expect(Object.keys(world.props)).toContain(b.name);
+    }
+  });
+
+  it('no control target sits inside a collider', () => {
+    for (const ep of lp) {
+      const world = ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : buildVillage();
+      for (const b of ep.beats) {
+        if (b.type !== 'control') continue;
+        // props shown by earlier beats can add colliders; static ones must still leave the target free
+        for (const c of world.colliders) {
+          const inside = b.target[0] > c.minX && b.target[0] < c.maxX && b.target[1] > c.minZ && b.target[1] < c.maxZ;
+          expect(inside, `${ep.id}: ${b.objective}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('castle gate and doors only collide while visible', () => {
+    const castle = buildCastle();
+    const before = castle.colliders.length;
+    castle.props.gate.visible = false;
+    castle.update(0);
+    expect(castle.colliders.length).toBeLessThan(before);
+    castle.props.gate.visible = true;
+    castle.update(0);
+    expect(castle.colliders.length).toBe(before);
   });
 });

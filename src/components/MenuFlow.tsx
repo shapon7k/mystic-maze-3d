@@ -114,7 +114,7 @@ const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) =>
           style={{ flexDirection: 'row', justifyContent: 'space-between', gap: '2cqw', textAlign: 'left', padding: '2cqw 2.6cqw', cursor: 'default' }}
         >
           <div>
-            <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>EPISODE {ep.number}</div>
+            <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>{ep.label ?? `EPISODE ${ep.number}`}</div>
             <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{ep.title}</div>
             <div style={{ fontSize: '1.7cqw', marginTop: '0.5cqw' }}>{ep.summary}</div>
           </div>

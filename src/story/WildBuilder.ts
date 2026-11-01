@@ -212,6 +212,51 @@ export function buildWild(): Village {
   lightIn.position.set(hx, 2.4, hz);
   group.add(lightDoor, lightIn);
 
+  // ---- "The Lost Princess" extras (all hidden until an episode shows them) ----
+  // broken / repaired plank bridge over the river at z = -4
+  const bridgeBroken = newProp('bridgeBroken', false);
+  pbox(bridgeBroken, 'plank', 3.6, 0.3, 2.2, -23.2, 0.2, -4);
+  pbox(bridgeBroken, 'plank', 3.6, 0.3, 2.2, -29.8, 0.2, -4);
+  pbox(bridgeBroken, 'plank', 0.8, 0.2, 1.6, -25.4, -0.1, -3.2);
+  const bridge = newProp('bridge', false);
+  pbox(bridge, 'plank', 10, 0.3, 2.2, -26.5, 0.2, -4);
+  pbox(bridge, 'bark', 0.25, 0.9, 0.25, -21.8, 0.7, -2.95);
+  pbox(bridge, 'bark', 0.25, 0.9, 0.25, -31.2, 0.7, -2.95);
+  pbox(bridge, 'bark', 10, 0.12, 0.12, -26.5, 1.1, -2.95);
+
+  // a small walled cave room at the foot of the mountain (back wall is the mountain itself)
+  const cave = newProp('cave', false);
+  const caveRock = plain(0x3d3d46);
+  const cx0 = 18, cx1 = 34, cz1 = -1;
+  // south wall with a 2.4m gap at x = 26
+  pbox(cave, caveRock, 6.8, 5, 1, 26 - 1.2 - 3.4, 2.5, cz1);
+  pbox(cave, caveRock, 6.8, 5, 1, 26 + 1.2 + 3.4, 2.5, cz1);
+  pbox(cave, caveRock, 2.4, 2.3, 1, 26, 3.85, cz1);
+  pbox(cave, caveRock, 1, 5, 12, cx0, 2.5, -7);
+  pbox(cave, caveRock, 1, 5, 12, cx1, 2.5, -7);
+  pbox(cave, plain(0x23232b), 16, 0.12, 12, 26, 0.06, -7); // dark floor
+  const cc = (x0: number, x1: number, z0: number, z1: number) => gated.push({ c: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, prop: 'cave' });
+  cc(cx0 - 0.6, cx0 + 0.6, -13, cz1 + 0.6);
+  cc(cx1 - 0.6, cx1 + 0.6, -13, cz1 + 0.6);
+  cc(cx0, 24.8, cz1 - 0.6, cz1 + 0.6);
+  cc(27.2, cx1, cz1 - 0.6, cz1 + 0.6);
+  // spike trap tiles
+  const traps = newProp('traps', false);
+  for (const [x, z] of [[24, -5], [28, -5], [26, -8.5]] as [number, number][]) {
+    pbox(traps, plain(0x8a8a92), 0.9, 0.12, 0.9, x, 0.18, z);
+    for (const [dx, dz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) pbox(traps, plain(0xb8b8c4), 0.1, 0.45, 0.1, x + dx, 0.4, z + dz);
+  }
+  // magic crystals
+  const crystalMat = plain(0xb06bff, 0x9a4dff, 1.4);
+  for (const [i, x, z] of [[1, 21, -10], [2, 31, -10.5], [3, 27, -4.2]] as [number, number, number][]) {
+    const c = newProp('crystal' + i, false, x, z);
+    pbox(c, crystalMat, 0.5, 1.0, 0.5, 0, 0.9, 0).rotation.y = 0.7;
+    pbox(c, 'cobble', 0.9, 0.4, 0.9, 0, 0.2, 0);
+  }
+  const lightCave = new THREE.PointLight(0xb08cff, 0, 22, 1.4);
+  lightCave.position.set(26, 3, -6);
+  group.add(lightCave);
+
   // ---- distant hills + clouds ----
   const hr = rng(41);
   for (let i = 0; i < 22; i++) {
@@ -263,6 +308,7 @@ export function buildWild(): Village {
       clouds.position.x = (t * 0.6) % 40;
       const lit = props.torches.visible ? 1 : 0;
       lightDoor.intensity = lit * (4 + Math.sin(t * 11) * 0.6);
+      lightCave.intensity = props.cave.visible ? 7 + Math.sin(t * 7) * 0.8 : 0;
       lightIn.intensity = lit * (props.house.visible ? 3 + Math.sin(t * 9 + 1) * 0.5 : 0);
       for (const g of gated) {
         const on = props[g.prop].visible;

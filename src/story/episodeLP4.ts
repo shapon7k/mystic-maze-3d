@@ -1,0 +1,116 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { Episode } from './types';
+import { fight, approach, ouch } from './lostPrincess';
+
+/**
+ * THE LOST PRINCESS - Level 4: The Dark Castle (castle scene, night).
+ * Gate at (0,36), seals at (-14,20) (14,20) (0,4), Princess's Tower door at (22,-14).
+ */
+export const episodeLP4: Episode = {
+  id: 'lp4',
+  number: 6,
+  label: 'THE LOST PRINCESS · LEVEL 4',
+  title: 'The Dark Castle',
+  summary: 'Black walls, blue light in the tower windows, and Dark Knights at the gate.',
+  scene: 'castle',
+  startHour: 20.5,
+  actors: [
+    { id: 'hero', name: 'Aron', skin: 0, pos: [0, 41], yaw: Math.PI, hero: true },
+    { id: 'k1', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-3.4, 31], yaw: 0, hidden: false },
+    { id: 'k2', name: 'Dark Knight', skin: 7, weapon: 5, pos: [3.4, 31], yaw: 0 },
+    { id: 'k3', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-5, 20], yaw: 0, hidden: true },
+    { id: 'malgrath', name: 'Dark Lord Malgrath', skin: 2, weapon: 5, scale: 1.25, pos: [22, -12.8], yaw: 0, hidden: true },
+  ],
+  beats: [
+    { type: 'give', who: 'hero', weapon: 4, toast: '' },
+    { type: 'hold', who: 'hero', item: 'sword' },
+    { type: 'music', name: 'cave2', volume: 0.35 },
+    { type: 'cam', shot: { kind: 'crane', at: [20, 8], from: 3, to: 22, seconds: 8 } },
+    { type: 'title', text: 'Level 4', sub: 'The Dark Castle', seconds: 3.6 },
+    { type: 'say', who: 'hero', text: 'At last, the Dark Castle. Black stone walls, and blue light in the windows of the tall tower.', shot: { kind: 'close', on: 'hero' } },
+    { type: 'cam', shot: { kind: 'fixed', pos: [-8, 9, 44], look: [22, 9, -14] } },
+    { type: 'say', who: 'hero', text: 'Princess Lily... I can see her in the tower. But the gate is guarded by Dark Knights.' },
+
+    // 1. main gate
+    { type: 'control', objective: 'Open the Castle’s main gate', target: [0, 38.4], radius: 2.2 },
+    { type: 'sfx', name: 'chest' },
+    { type: 'toast', text: 'Used: Ancient Key', icon: 'diamond' },
+    { type: 'wait', seconds: 1 },
+    { type: 'sfx', name: 'door_open' },
+    { type: 'prop', name: 'gate', show: false },
+    { type: 'prop', name: 'gateOpen', show: true },
+    { type: 'wait', seconds: 0.8 },
+
+    // 2. dark knights
+    { type: 'face', who: 'k1', toward: 'hero' },
+    { type: 'face', who: 'k2', toward: 'hero' },
+    { type: 'say', who: 'k1', text: 'Intruder! The Dark Lord has ordered: no one enters!', shot: { kind: 'wide', at: [0, 32] } },
+    { type: 'say', who: 'hero', text: 'Then I will open the way myself.' },
+    { type: 'walk', who: 'hero', to: [0, 34], speed: 3 },
+    approach([-3.4, 31], [0, 34]),
+    ...fight('k1', 2, 'skeleton'),
+    ...ouch(),
+    approach([3.4, 31], [-1, 32.4]),
+    ...fight('k2', 2, 'skeleton'),
+    { type: 'toast', text: 'The gate guards are defeated' },
+
+    // 3. courtyard
+    { type: 'control', objective: 'Cross the Courtyard', target: [-12, 24], radius: 3.5 },
+    { type: 'appear', who: 'k3' },
+    { type: 'sfx', name: 'skeleton' },
+    { type: 'say', who: 'k3', text: 'You will go no further!', shot: { kind: 'close', on: 'k3' } },
+    approach([-5, 20], [-12, 24]),
+    ...fight('k3', 2, 'skeleton'),
+
+    // 4. three magic seals
+    { type: 'say', who: 'hero', text: 'Three blue Magic Seals glow on the ground. They must be deactivated to open the Tower.', shot: { kind: 'close', on: 'hero' } },
+    { type: 'toast', text: 'Deactivate 3 Magic Seals (0/3)' },
+    { type: 'control', objective: 'Deactivate the first Magic Seal', target: [-14, 20], radius: 1.8 },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'swing' },
+    { type: 'prop', name: 'seal1', show: false },
+    { type: 'sfx', name: 'achievement' },
+    { type: 'toast', text: 'Magic Seals 1/3' },
+    { type: 'control', objective: 'Deactivate the second Magic Seal', target: [14, 20], radius: 1.8 },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'swing' },
+    { type: 'prop', name: 'seal2', show: false },
+    { type: 'sfx', name: 'achievement' },
+    { type: 'toast', text: 'Magic Seals 2/3' },
+    { type: 'control', objective: 'Deactivate the third Magic Seal', target: [0, 4], radius: 1.8 },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'swing' },
+    { type: 'prop', name: 'seal3', show: false },
+    { type: 'sfx', name: 'achievement' },
+    { type: 'toast', text: 'Magic Seals 3/3' },
+
+    // 5. the tower, and the twist
+    { type: 'control', objective: 'Reach the Princess’s Tower door', target: [22, -8.6], radius: 2.4 },
+    { type: 'sfx', name: 'cave' },
+    { type: 'appear', who: 'malgrath' },
+    { type: 'face', who: 'hero', toward: 'malgrath' },
+    { type: 'face', who: 'malgrath', toward: 'hero' },
+    { type: 'cam', shot: { kind: 'two', a: 'hero', b: 'malgrath' } },
+    { type: 'say', who: 'malgrath', text: 'You are too late, Hero. By midnight, the Crystal will belong to me!', shot: { kind: 'close', on: 'malgrath' } },
+    { type: 'say', who: 'hero', text: 'Not while I still stand, Malgrath!', shot: { kind: 'close', on: 'hero' } },
+    { type: 'cam', shot: { kind: 'two', a: 'hero', b: 'malgrath' } },
+    { type: 'anim', who: 'malgrath', anim: 'attack', seconds: 0.7, sfx: 'swing' },
+    { type: 'anim', who: 'hero', anim: 'defend', seconds: 0.5 },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.7, sfx: 'swing' },
+    { type: 'sfx', name: 'hit' },
+    { type: 'anim', who: 'malgrath', anim: 'attack', seconds: 0.7, sfx: 'swing' },
+    { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.7, sfx: 'swing' },
+    { type: 'sfx', name: 'hit' },
+    { type: 'sfx', name: 'cave2' },
+    { type: 'say', who: 'malgrath', text: 'Enough! A magical Barrier will hold you. Run, little hero... and watch your Princess fade!' },
+    { type: 'vanish', who: 'malgrath' },
+    { type: 'sfx', name: 'achievement' },
+    { type: 'say', who: 'hero', text: 'He escaped! Now I must reach the Princess, quickly!', shot: { kind: 'close', on: 'hero' } },
+    { type: 'prop', name: 'towerDoor', show: false },
+    { type: 'sfx', name: 'door_open' },
+    { type: 'toast', text: 'The Tower door is open' },
+    { type: 'cam', shot: { kind: 'crane', at: [22, -12], from: 2, to: 12, seconds: 6 } },
+    { type: 'end', text: 'Level Complete!', sub: 'Malgrath escaped. Hurry to the Tower!' },
+  ],
+};

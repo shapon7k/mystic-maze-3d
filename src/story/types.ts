@@ -22,7 +22,7 @@ export type Shot =
   | { kind: 'orbit'; on: string; speed?: number };
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild';
+export type SceneKind = 'village' | 'wild' | 'castle';
 
 export interface ActorDef {
   id: string;
@@ -39,6 +39,10 @@ export interface ActorDef {
   hidden?: boolean;
   /** Idly strolls around its start position (animals). */
   wander?: boolean;
+  /** Body size multiplier (bosses). Default 1. */
+  scale?: number;
+  /** Index into WEAPONS for human actors (e.g. a Dark Knight). Default: unarmed. */
+  weapon?: number;
 }
 
 export type Anim = 'wave' | 'cheer' | 'dance' | 'attack' | 'defend';
@@ -60,7 +64,7 @@ export type Beat =
   | { type: 'prop'; name: string; show: boolean }
   | { type: 'toast'; text: string; icon?: 'apple' | 'diamond' | 'potion' | 'arrow' }
   /** What the character holds in the right hand. */
-  | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' }
+  | { type: 'hold'; who: string; item: 'none' | 'sword' | 'stone-sword' | 'wood-sword' }
   /** One-shot sound effect (names in src/game/Sounds.ts). */
   | { type: 'sfx'; name: string; volume?: number }
   /** Background music; `name: null` fades it out. A new track crossfades from the old one. */
@@ -74,6 +78,8 @@ export interface Episode {
   number: number;
   title: string;
   summary: string;
+  /** Menu label shown instead of "EPISODE n" (e.g. "THE LOST PRINCESS · LEVEL 1"). */
+  label?: string;
   /** Which world to play in. Default 'village'. */
   scene?: SceneKind;
   /** Hour of day (0-24) the episode starts at; omit to keep the scene's default sky. */
