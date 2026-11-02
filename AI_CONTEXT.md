@@ -64,3 +64,6 @@
 - Minecraft/Mojang logo ৫টাই মুছে ফেলা হয়েছে (ব্যবহারকারীর নির্দেশে): `gui/title/` এর `minecraft`, `mojangstudios`, `realms`, `edition`, `minceraft`। শুধু panorama background আছে। logo আবার যোগ করো না।
 - Publish (Google Play) করার আগে Mojang/Minecraft asset আর Steve/Herobrine/Creeper ইত্যাদি চেনা ডিজাইন নিজের বা CC0 ফাইলে বদলানো নিরাপদ। key নাম একই রাখলে কোড বদলাতে হয় না।
 - Release replacement checklist: `README.md` এর "Release replacement checklist" অংশ। Development এ Minecraft asset চলছে, publish এর আগে সব বদলাতে হবে। ব্যবহারকারী চাইলে checklist ধরে একটা একটা করে কাজ করো, আর বদলানো শেষ হলে box টিক দাও।
+
+## Map 1: The Forgotten Forest (lp1)
+Scene `forest`: `ForestBuilder.ts` + coordinates in `forestLayout.ts` + mission in `episodeLP1.ts`. Picture, locations, props and limits: `Docs/level1-forest-map.md`. Tests: `tests/forest.test.ts`.

@@ -14,6 +14,7 @@ import { buildCastle } from '../src/story/CastleBuilder';
 import { buildKingdom } from '../src/story/KingdomBuilder';
 import { buildMountain } from '../src/story/MountainBuilder';
 import { buildDarkCastle } from '../src/story/DarkCastleBuilder';
+import { buildForest } from '../src/story/ForestBuilder';
 import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
@@ -160,15 +161,16 @@ describe('The Lost Princess', () => {
     const kingdom = buildKingdom();
     const mountain = buildMountain();
     const darkcastle = buildDarkCastle();
+    const forest = buildForest();
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : ep.scene === 'mountain' ? mountain : ep.scene === 'darkcastle' ? darkcastle : village;
+      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : ep.scene === 'mountain' ? mountain : ep.scene === 'darkcastle' ? darkcastle : ep.scene === 'forest' ? forest : village;
       for (const b of ep.beats) if (b.type === 'prop') expect(Object.keys(world.props)).toContain(b.name);
     }
   });
 
   it('no control target sits inside a collider', () => {
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : ep.scene === 'mountain' ? buildMountain() : ep.scene === 'darkcastle' ? buildDarkCastle() : buildVillage();
+      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : ep.scene === 'mountain' ? buildMountain() : ep.scene === 'darkcastle' ? buildDarkCastle() : ep.scene === 'forest' ? buildForest() : buildVillage();
       for (const b of ep.beats) {
         if (b.type !== 'control') continue;
         // props shown by earlier beats can add colliders; static ones must still leave the target free
