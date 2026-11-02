@@ -16,6 +16,7 @@ import { buildDarkCastle } from './DarkCastleBuilder';
 import { buildForest } from './ForestBuilder';
 import { buildAbandonedVillage } from './AbandonedVillageBuilder';
 import { buildTower } from './TowerBuilder';
+import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
@@ -94,6 +95,7 @@ export class StoryDirector {
   private readonly actors = new Map<string, Actor>();
   private readonly marker: THREE.Mesh;
   private readonly sun: THREE.DirectionalLight;
+  private readonly moon: Moon;
   private readonly hemi: THREE.HemisphereLight;
   private hour: number | null = null;
   private hourFrom = 0;
@@ -150,6 +152,8 @@ export class StoryDirector {
     sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 120;
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
+    this.moon = new Moon(episode.moonPhase ?? 0.5);
+    this.scene.add(this.moon.sprite);
 
     this.village =
       episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : buildVillage();
@@ -251,6 +255,7 @@ export class StoryDirector {
     this.village.update(this.time);
     const hero = this.actors.get('hero');
     if (hero) this.cheats.update(this.time, hero.x, hero.z, this.controlling);
+    this.moon.update(this.hour, this.camera);
     this.updateSky(dt);
     this.updateFootsteps();
     this.poseAll(dt);
@@ -266,6 +271,7 @@ export class StoryDirector {
     this.actors.forEach((a) => a.ch.dispose());
     this.village.dispose();
     this.cheats.dispose();
+    this.moon.dispose();
     this.marker.geometry.dispose();
     (this.marker.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose();

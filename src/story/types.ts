@@ -100,6 +100,8 @@ export interface Episode {
   scene?: SceneKind;
   /** Hour of day (0-24) the episode starts at; omit to keep the scene's default sky. */
   startHour?: number;
+  /** Moon phase at night: 0 new, 0.25 first quarter, 0.5 full (default), 0.75 last quarter. */
+  moonPhase?: number;
   /** True: no Cheat Blocks (command blocks) appear in this episode. */
   noCheats?: boolean;
   actors: ActorDef[];

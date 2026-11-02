@@ -21,6 +21,7 @@ export const episodeLP4: Episode = {
   summary: 'Black walls, blue light in the tower windows, and Dark Knights at the gate.',
   scene: 'darkcastle',
   startHour: 20.5,
+  moonPhase: 0.38,
   noCheats: true,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: [0, 41], yaw: Math.PI, hero: true },

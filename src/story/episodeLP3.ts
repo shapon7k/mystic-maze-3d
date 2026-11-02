@@ -21,6 +21,7 @@ export const episodeLP3: Episode = {
   summary: "A secret cave leads behind the Castle. A giant Stone Golem guards it.",
   scene: 'mountain',
   startHour: 17,
+  moonPhase: 0.3,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: [0, 36], yaw: Math.PI, hero: true },
     { id: 'golem', name: 'Stone Golem', skin: 0, kind: 'zombie', scale: 2.6, pos: [0, -37.5], yaw: 0, hidden: true },

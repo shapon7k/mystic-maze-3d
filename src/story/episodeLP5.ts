@@ -30,6 +30,7 @@ export const episodeLP5: Episode = {
   summary: 'Three Magic Runes, each locked in a chest, unlock the iron door that holds Princess Lily.',
   scene: 'tower',
   startHour: 22,
+  moonPhase: 0.46,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: T.spawn, yaw: Math.PI, hero: true },
     { id: 'lily', name: 'Princess Lily', skin: 1, pos: T.cell.lily, yaw: 0 },

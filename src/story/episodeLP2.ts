@@ -21,6 +21,7 @@ export const episodeLP2: Episode = {
   summary: "Beyond the forest lies a village once home to the Castle's soldiers, now ruled by monsters.",
   scene: 'abandoned',
   startHour: 17,
+  moonPhase: 0.18,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: A.spawn, yaw: Math.PI, hero: true },
     { id: 'soldier', name: 'Wounded Soldier', skin: 3, pos: A.soldier.pos, yaw: 1.2 },

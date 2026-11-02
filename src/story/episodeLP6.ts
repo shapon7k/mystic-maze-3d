@@ -20,6 +20,7 @@ export const episodeLP6: Episode = {
   summary: 'Beneath the Castle, the Dark Lord uses the Magic Crystal to become a Demon.',
   scene: 'castle',
   startHour: 23.5,
+  moonPhase: 0.5,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: [-22, -10.5], yaw: Math.PI, hero: true },
     { id: 'lily', name: 'Princess Lily', skin: 1, pos: [-23.4, -9.4], yaw: Math.PI },

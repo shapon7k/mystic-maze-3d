@@ -76,3 +76,6 @@ Scene `abandoned`: `AbandonedVillageBuilder.ts` + `abandonedLayout.ts` + `episod
 
 ## Map 5: Malgrath's Tower (lp5)
 Scene `tower`: `TowerBuilder.ts` + `towerLayout.ts` + `episodeLP5.ts`. Doc: `Docs/level5-tower-map.md`. Tests: `tests/tower.test.ts`. Level 6 still uses `CastleBuilder`.
+
+## Moon
+`src/assets/sky/moon.png` (32x32 pixel art, from the user's moon PNG) is drawn by `src/story/Moon.ts`: a camera-following sky sprite, visible 18:00-06:00, with a phase (`Episode.moonPhase`: 0 new, 0.25 first quarter, 0.5 full; the unlit side is dimmed per pixel). Lost Princess levels 2-6 grow from a crescent to the full moon at the final battle. Tests: `tests/moon.test.ts`.
