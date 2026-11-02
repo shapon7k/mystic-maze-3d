@@ -70,3 +70,6 @@ Scene `forest`: `ForestBuilder.ts` + coordinates in `forestLayout.ts` + mission 
 
 ## Level 4 (episode number 6) update
 Dark Castle: torches (stick + flame, merged mesh) and 5 warm point lights (8 lights total), 3 loot chests (`chest1-3` / `chest1Open-3Open`) used by every pickup in `episodeLP4.ts`; `Episode.noCheats` hides the Cheat Blocks (set on lp4).
+
+## Map 2: The Abandoned Village (lp2)
+Scene `abandoned`: `AbandonedVillageBuilder.ts` + `abandonedLayout.ts` + `episodeLP2.ts`. Doc: `Docs/level2-abandoned-village-map.md`. Tests: `tests/abandoned.test.ts`.

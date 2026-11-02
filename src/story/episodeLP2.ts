@@ -5,10 +5,12 @@
 
 import { Episode } from './types';
 import { fight, approach } from './lostPrincess';
+import { ABANDONED as A } from './abandonedLayout';
 
 /**
- * THE LOST PRINCESS - Level 2: The Abandoned Village (village scene, dusk).
- * Path along x = 0 from z = +34 to the north gate (0,-34); wounded soldier by the old house at (-14,-8).
+ * THE LOST PRINCESS - Level 2: The Abandoned Village (abandoned scene, dusk; see AbandonedVillageBuilder.ts / abandonedLayout.ts).
+ * Street along x = 0 from z = 40 to the north gate; soldier by his camp-fire, monsters in the plaza, potion chest in the market shed,
+ * secret Map + Steel Sword in the chest on the Map square. Every item the hero picks up comes out of a chest.
  */
 export const episodeLP2: Episode = {
   id: 'lp2',
@@ -17,14 +19,14 @@ export const episodeLP2: Episode = {
   label: 'THE LOST PRINCESS · LEVEL 2',
   title: 'The Abandoned Village',
   summary: "Beyond the forest lies a village once home to the Castle's soldiers, now ruled by monsters.",
-  scene: 'village',
+  scene: 'abandoned',
   startHour: 17,
   actors: [
-    { id: 'hero', name: 'Aron', skin: 0, pos: [0, 40], yaw: Math.PI, hero: true },
-    { id: 'soldier', name: 'Wounded Soldier', skin: 3, pos: [-12, -2.8], yaw: 1.2 },
-    { id: 'z1', name: 'Zombie', skin: 0, kind: 'zombie', pos: [5, 9], yaw: 3, hidden: true },
-    { id: 'z2', name: 'Zombie', skin: 0, kind: 'zombie', pos: [-6, 6], yaw: 3, hidden: true },
-    { id: 'sk1', name: 'Skeleton', skin: 0, kind: 'skeleton', pos: [-3, -2], yaw: 3, hidden: true },
+    { id: 'hero', name: 'Aron', skin: 0, pos: A.spawn, yaw: Math.PI, hero: true },
+    { id: 'soldier', name: 'Wounded Soldier', skin: 3, pos: A.soldier.pos, yaw: 1.2 },
+    { id: 'z1', name: 'Zombie', skin: 0, kind: 'zombie', pos: A.monsters.z1, yaw: 3, hidden: true },
+    { id: 'z2', name: 'Zombie', skin: 0, kind: 'zombie', pos: A.monsters.z2, yaw: 3, hidden: true },
+    { id: 'sk1', name: 'Skeleton', skin: 0, kind: 'skeleton', pos: A.monsters.sk1, yaw: 3, hidden: true },
   ],
   beats: [
     { type: 'give', who: 'hero', weapon: 0, toast: '' },
@@ -36,11 +38,11 @@ export const episodeLP2: Episode = {
     { type: 'time', hour: 19, seconds: 40 },
 
     // 1. enter the village
-    { type: 'control', objective: 'Enter the village', target: [0, 22], radius: 3 },
+    { type: 'control', objective: 'Enter the village', target: A.entrance, radius: 3 },
     { type: 'say', who: 'hero', text: 'Broken doors, cold chimneys. The Dark Lord’s monsters have taken it. Someone may still be alive.', shot: { kind: 'close', on: 'hero' } },
 
     // 2. wounded soldier
-    { type: 'control', objective: 'Find the wounded soldier', target: [-9.6, -1.8], radius: 2.8 },
+    { type: 'control', objective: 'Find the wounded soldier', target: A.soldier.target, radius: A.soldier.radius },
     { type: 'face', who: 'soldier', toward: 'hero' },
     { type: 'say', who: 'hero', text: 'Soldier! Hold on, I will help you.', shot: { kind: 'two', a: 'hero', b: 'soldier' } },
     { type: 'say', who: 'soldier', text: 'Ugh... you are not one of them. Are you here for the Princess?' },
@@ -56,28 +58,33 @@ export const episodeLP2: Episode = {
     { type: 'sfx', name: 'zombie-sounds' },
     { type: 'cam', shot: { kind: 'wide', at: [-3, 4] } },
     { type: 'say', who: 'hero', text: 'They found us! Stay behind me, soldier!' },
-    approach([-6, 6], [-9.6, -1.8]),
+    approach(A.monsters.z2, A.fightFrom.z2),
     ...fight('z2', 2),
-    approach([-3, -2], [-6, 4.4]),
+    approach(A.monsters.sk1, A.fightFrom.sk1),
     ...fight('sk1', 2, 'skeleton-noise'),
-    { type: 'walk', who: 'hero', to: [3.5, 6], speed: 3.4, shot: { kind: 'follow', on: 'hero' } },
-    approach([5, 9], [3.5, 6]),
+    { type: 'walk', who: 'hero', to: A.fightFrom.z1, speed: 3.4, shot: { kind: 'follow', on: 'hero' } },
+    approach(A.monsters.z1, A.fightFrom.z1),
     ...fight('z1', 2),
     { type: 'toast', text: 'The village monsters are defeated' },
     { type: 'music', name: 'BG1', volume: 0.25 },
 
     // 4. health potion
-    { type: 'control', objective: 'Collect the Health Potion', target: [9.5, -3], radius: 2.6 },
+    { type: 'control', objective: 'Open the chest in the market shed', target: A.potion.target, radius: A.potion.radius },
     { type: 'sfx', name: 'chest-open-and-close' },
-    { type: 'toast', text: 'Collected: Health Potion', icon: 'potion' },
+    { type: 'prop', name: 'chest1', show: false },
+    { type: 'prop', name: 'chest1Open', show: true },
+    { type: 'toast', text: 'From the chest: Health Potion', icon: 'potion' },
     { type: 'wait', seconds: 1.2 },
     { type: 'say', who: 'hero', text: 'A Health Potion. That will help in the Castle.', shot: { kind: 'close', on: 'hero' } },
 
     // 5. castle map
     { type: 'time', hour: 20, seconds: 5 },
-    { type: 'control', objective: 'Find the Map of the Castle’s secret path', target: [0, -26], radius: 3 },
+    { type: 'control', objective: 'Open the chest on the Map square', target: A.mapChest.target, radius: A.mapChest.radius },
+    { type: 'sfx', name: 'chest-open-and-close' },
+    { type: 'prop', name: 'chest2', show: false },
+    { type: 'prop', name: 'chest2Open', show: true },
     { type: 'sfx', name: 'Unlocked_achievement' },
-    { type: 'toast', text: 'Found: Map of the secret path' },
+    { type: 'toast', text: 'From the chest: Map of the secret path' },
     { type: 'wait', seconds: 1.4 },
     { type: 'say', who: 'hero', text: 'This map shows a secret way: a cave inside the Mountain of Shadows leads to the back of the Castle.', shot: { kind: 'close', on: 'hero' } },
     { type: 'sfx', name: 'bell' },
@@ -85,7 +92,8 @@ export const episodeLP2: Episode = {
     { type: 'hold', who: 'hero', item: 'stone-sword' },
     { type: 'anim', who: 'hero', anim: 'attack', seconds: 1, sfx: 'sword-swing' },
     { type: 'say', who: 'hero', text: 'A Steel Sword, left by a fallen soldier. Hold on, Princess.', shot: { kind: 'close', on: 'hero' } },
-    { type: 'cam', shot: { kind: 'crane', at: [0, -28], from: 2, to: 12, seconds: 6 } },
+    { type: 'control', objective: 'Leave through the north gate', target: A.gate.exit, radius: 1.8 },
+    { type: 'walk', who: 'hero', to: A.gate.beyond, speed: 2.8, shot: { kind: 'follow', on: 'hero' } },
     { type: 'end', text: 'Level Complete!', sub: 'Reward: Steel Sword and the secret Map' },
   ],
 };
