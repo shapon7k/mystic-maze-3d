@@ -73,3 +73,6 @@ Dark Castle: torches (stick + flame, merged mesh) and 5 warm point lights (8 lig
 
 ## Map 2: The Abandoned Village (lp2)
 Scene `abandoned`: `AbandonedVillageBuilder.ts` + `abandonedLayout.ts` + `episodeLP2.ts`. Doc: `Docs/level2-abandoned-village-map.md`. Tests: `tests/abandoned.test.ts`.
+
+## Map 5: Malgrath's Tower (lp5)
+Scene `tower`: `TowerBuilder.ts` + `towerLayout.ts` + `episodeLP5.ts`. Doc: `Docs/level5-tower-map.md`. Tests: `tests/tower.test.ts`. Level 6 still uses `CastleBuilder`.
