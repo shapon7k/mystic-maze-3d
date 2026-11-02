@@ -1,0 +1,254 @@
+// Paste into src/game/Sounds.ts (imports at the top, entries inside SOUNDS).
+// Copy the folders sounds/ambient, sounds/mob, sounds/item, sounds/misc into src/assets/sounds/ first.
+// Only paste the ones you actually use: every import is bundled into the app.
+
+import cave1 from '../assets/sounds/ambient/cave1.ogg';
+import cave2 from '../assets/sounds/ambient/cave2.ogg';
+import cave3 from '../assets/sounds/ambient/cave3.ogg';
+import cave4 from '../assets/sounds/ambient/cave4.ogg';
+import cave5 from '../assets/sounds/ambient/cave5.ogg';
+import cave6 from '../assets/sounds/ambient/cave6.ogg';
+import netherWastesAmbience from '../assets/sounds/ambient/nether_wastes_ambience.ogg';
+import netherWastesDark1 from '../assets/sounds/ambient/nether_wastes_dark1.ogg';
+import netherWastesDark2 from '../assets/sounds/ambient/nether_wastes_dark2.ogg';
+import rain1 from '../assets/sounds/ambient/rain1.ogg';
+import rain2 from '../assets/sounds/ambient/rain2.ogg';
+import rain3 from '../assets/sounds/ambient/rain3.ogg';
+import soulsandAmbience from '../assets/sounds/ambient/soulsand_ambience.ogg';
+import soulsandMood1 from '../assets/sounds/ambient/soulsand_mood1.ogg';
+import soulsandWind1 from '../assets/sounds/ambient/soulsand_wind1.ogg';
+import thunder1 from '../assets/sounds/ambient/thunder1.ogg';
+import thunder2 from '../assets/sounds/ambient/thunder2.ogg';
+import thunder3 from '../assets/sounds/ambient/thunder3.ogg';
+import cowHurt1 from '../assets/sounds/mob/cow_hurt1.ogg';
+import cowSay1 from '../assets/sounds/mob/cow_say1.ogg';
+import cowSay2 from '../assets/sounds/mob/cow_say2.ogg';
+import creeperDeath from '../assets/sounds/mob/creeper_death.ogg';
+import creeperSay1 from '../assets/sounds/mob/creeper_say1.ogg';
+import creeperSay2 from '../assets/sounds/mob/creeper_say2.ogg';
+import irongolemDamage1 from '../assets/sounds/mob/irongolem_damage1.ogg';
+import irongolemDeath from '../assets/sounds/mob/irongolem_death.ogg';
+import irongolemHit1 from '../assets/sounds/mob/irongolem_hit1.ogg';
+import irongolemHit2 from '../assets/sounds/mob/irongolem_hit2.ogg';
+import irongolemWalk1 from '../assets/sounds/mob/irongolem_walk1.ogg';
+import pigDeath from '../assets/sounds/mob/pig_death.ogg';
+import pigSay1 from '../assets/sounds/mob/pig_say1.ogg';
+import pigSay2 from '../assets/sounds/mob/pig_say2.ogg';
+import sheepSay1 from '../assets/sounds/mob/sheep_say1.ogg';
+import sheepSay2 from '../assets/sounds/mob/sheep_say2.ogg';
+import skeletonDeath from '../assets/sounds/mob/skeleton_death.ogg';
+import skeletonHurt1 from '../assets/sounds/mob/skeleton_hurt1.ogg';
+import skeletonHurt2 from '../assets/sounds/mob/skeleton_hurt2.ogg';
+import skeletonSay1 from '../assets/sounds/mob/skeleton_say1.ogg';
+import skeletonSay2 from '../assets/sounds/mob/skeleton_say2.ogg';
+import strayDeath1 from '../assets/sounds/mob/stray_death1.ogg';
+import strayHurt1 from '../assets/sounds/mob/stray_hurt1.ogg';
+import strayIdle1 from '../assets/sounds/mob/stray_idle1.ogg';
+import strayIdle2 from '../assets/sounds/mob/stray_idle2.ogg';
+import villagerDeath from '../assets/sounds/mob/villager_death.ogg';
+import villagerHit1 from '../assets/sounds/mob/villager_hit1.ogg';
+import villagerIdle1 from '../assets/sounds/mob/villager_idle1.ogg';
+import villagerIdle2 from '../assets/sounds/mob/villager_idle2.ogg';
+import villagerIdle3 from '../assets/sounds/mob/villager_idle3.ogg';
+import villagerNo1 from '../assets/sounds/mob/villager_no1.ogg';
+import villagerYes1 from '../assets/sounds/mob/villager_yes1.ogg';
+import witherDeath from '../assets/sounds/mob/wither_death.ogg';
+import witherHurt1 from '../assets/sounds/mob/wither_hurt1.ogg';
+import witherIdle1 from '../assets/sounds/mob/wither_idle1.ogg';
+import witherSpawn from '../assets/sounds/mob/wither_spawn.ogg';
+import zombieDeath from '../assets/sounds/mob/zombie_death.ogg';
+import zombieHurt1 from '../assets/sounds/mob/zombie_hurt1.ogg';
+import zombieHurt2 from '../assets/sounds/mob/zombie_hurt2.ogg';
+import zombieSay1 from '../assets/sounds/mob/zombie_say1.ogg';
+import zombieSay2 from '../assets/sounds/mob/zombie_say2.ogg';
+import zombieSay3 from '../assets/sounds/mob/zombie_say3.ogg';
+import axeStrip1 from '../assets/sounds/item/axe_strip1.ogg';
+import axeStrip2 from '../assets/sounds/item/axe_strip2.ogg';
+import axeStrip3 from '../assets/sounds/item/axe_strip3.ogg';
+import bookClosePut1 from '../assets/sounds/item/book_close_put1.ogg';
+import bookOpenFlip1 from '../assets/sounds/item/book_open_flip1.ogg';
+import bookOpenFlip2 from '../assets/sounds/item/book_open_flip2.ogg';
+import bottleDrinkHoney1 from '../assets/sounds/item/bottle_drink_honey1.ogg';
+import bottleEmpty1 from '../assets/sounds/item/bottle_empty1.ogg';
+import bottleFill1 from '../assets/sounds/item/bottle_fill1.ogg';
+import bottleFill2 from '../assets/sounds/item/bottle_fill2.ogg';
+import crossbowShoot1 from '../assets/sounds/item/crossbow_shoot1.ogg';
+import crossbowShoot2 from '../assets/sounds/item/crossbow_shoot2.ogg';
+import crossbowShoot3 from '../assets/sounds/item/crossbow_shoot3.ogg';
+import shieldBlock1 from '../assets/sounds/item/shield_block1.ogg';
+import shieldBlock2 from '../assets/sounds/item/shield_block2.ogg';
+import shieldBlock3 from '../assets/sounds/item/shield_block3.ogg';
+import liquidLava from '../assets/sounds/misc/liquid_lava.ogg';
+import liquidLavapop from '../assets/sounds/misc/liquid_lavapop.ogg';
+import liquidSplash from '../assets/sounds/misc/liquid_splash.ogg';
+import liquidWater from '../assets/sounds/misc/liquid_water.ogg';
+import pistonIn from '../assets/sounds/misc/piston_in.ogg';
+import pistonOut from '../assets/sounds/misc/piston_out.ogg';
+import playerAttackCrit1 from '../assets/sounds/misc/player_attack_crit1.ogg';
+import playerAttackCrit2 from '../assets/sounds/misc/player_attack_crit2.ogg';
+import playerAttackKnockback1 from '../assets/sounds/misc/player_attack_knockback1.ogg';
+import playerAttackKnockback2 from '../assets/sounds/misc/player_attack_knockback2.ogg';
+import playerAttackStrong1 from '../assets/sounds/misc/player_attack_strong1.ogg';
+import playerAttackStrong2 from '../assets/sounds/misc/player_attack_strong2.ogg';
+import playerAttackWeak1 from '../assets/sounds/misc/player_attack_weak1.ogg';
+import playerAttackWeak2 from '../assets/sounds/misc/player_attack_weak2.ogg';
+import playerHurtFireHurt1 from '../assets/sounds/misc/player_hurt_fire_hurt1.ogg';
+import playerHurtFireHurt2 from '../assets/sounds/misc/player_hurt_fire_hurt2.ogg';
+import portalPortal from '../assets/sounds/misc/portal_portal.ogg';
+import portalTravel from '../assets/sounds/misc/portal_travel.ogg';
+import portalTrigger from '../assets/sounds/misc/portal_trigger.ogg';
+import raidhorn01 from '../assets/sounds/misc/raidhorn_01.ogg';
+import raidhorn02 from '../assets/sounds/misc/raidhorn_02.ogg';
+import randomAnvilUse from '../assets/sounds/misc/random_anvil_use.ogg';
+import randomBow from '../assets/sounds/misc/random_bow.ogg';
+import randomBowhit1 from '../assets/sounds/misc/random_bowhit1.ogg';
+import randomBowhit2 from '../assets/sounds/misc/random_bowhit2.ogg';
+import randomDrink from '../assets/sounds/misc/random_drink.ogg';
+import randomExplode1 from '../assets/sounds/misc/random_explode1.ogg';
+import randomExplode2 from '../assets/sounds/misc/random_explode2.ogg';
+import randomExplode3 from '../assets/sounds/misc/random_explode3.ogg';
+import randomFuse from '../assets/sounds/misc/random_fuse.ogg';
+import randomLevelup from '../assets/sounds/misc/random_levelup.ogg';
+import randomOrb from '../assets/sounds/misc/random_orb.ogg';
+import randomPop from '../assets/sounds/misc/random_pop.ogg';
+import randomWoodClick from '../assets/sounds/misc/random_wood_click.ogg';
+import stepGravel1 from '../assets/sounds/misc/step_gravel1.ogg';
+import stepGravel2 from '../assets/sounds/misc/step_gravel2.ogg';
+import stepGravel3 from '../assets/sounds/misc/step_gravel3.ogg';
+import stepSand1 from '../assets/sounds/misc/step_sand1.ogg';
+import stepSand2 from '../assets/sounds/misc/step_sand2.ogg';
+import stepSand3 from '../assets/sounds/misc/step_sand3.ogg';
+import stepStone1 from '../assets/sounds/misc/step_stone1.ogg';
+import stepStone2 from '../assets/sounds/misc/step_stone2.ogg';
+import stepStone3 from '../assets/sounds/misc/step_stone3.ogg';
+import stepStone4 from '../assets/sounds/misc/step_stone4.ogg';
+import stepWood1 from '../assets/sounds/misc/step_wood1.ogg';
+import stepWood2 from '../assets/sounds/misc/step_wood2.ogg';
+import stepWood3 from '../assets/sounds/misc/step_wood3.ogg';
+import stepWood4 from '../assets/sounds/misc/step_wood4.ogg';
+
+// ---- add inside `export const SOUNDS = { ... }`
+  'cave1': cave1,
+  'cave2': cave2,
+  'cave3': cave3,
+  'cave4': cave4,
+  'cave5': cave5,
+  'cave6': cave6,
+  'nether_wastes_ambience': netherWastesAmbience,
+  'nether_wastes_dark1': netherWastesDark1,
+  'nether_wastes_dark2': netherWastesDark2,
+  'rain1': rain1,
+  'rain2': rain2,
+  'rain3': rain3,
+  'soulsand_ambience': soulsandAmbience,
+  'soulsand_mood1': soulsandMood1,
+  'soulsand_wind1': soulsandWind1,
+  'thunder1': thunder1,
+  'thunder2': thunder2,
+  'thunder3': thunder3,
+  'cow_hurt1': cowHurt1,
+  'cow_say1': cowSay1,
+  'cow_say2': cowSay2,
+  'creeper_death': creeperDeath,
+  'creeper_say1': creeperSay1,
+  'creeper_say2': creeperSay2,
+  'irongolem_damage1': irongolemDamage1,
+  'irongolem_death': irongolemDeath,
+  'irongolem_hit1': irongolemHit1,
+  'irongolem_hit2': irongolemHit2,
+  'irongolem_walk1': irongolemWalk1,
+  'pig_death': pigDeath,
+  'pig_say1': pigSay1,
+  'pig_say2': pigSay2,
+  'sheep_say1': sheepSay1,
+  'sheep_say2': sheepSay2,
+  'skeleton_death': skeletonDeath,
+  'skeleton_hurt1': skeletonHurt1,
+  'skeleton_hurt2': skeletonHurt2,
+  'skeleton_say1': skeletonSay1,
+  'skeleton_say2': skeletonSay2,
+  'stray_death1': strayDeath1,
+  'stray_hurt1': strayHurt1,
+  'stray_idle1': strayIdle1,
+  'stray_idle2': strayIdle2,
+  'villager_death': villagerDeath,
+  'villager_hit1': villagerHit1,
+  'villager_idle1': villagerIdle1,
+  'villager_idle2': villagerIdle2,
+  'villager_idle3': villagerIdle3,
+  'villager_no1': villagerNo1,
+  'villager_yes1': villagerYes1,
+  'wither_death': witherDeath,
+  'wither_hurt1': witherHurt1,
+  'wither_idle1': witherIdle1,
+  'wither_spawn': witherSpawn,
+  'zombie_death': zombieDeath,
+  'zombie_hurt1': zombieHurt1,
+  'zombie_hurt2': zombieHurt2,
+  'zombie_say1': zombieSay1,
+  'zombie_say2': zombieSay2,
+  'zombie_say3': zombieSay3,
+  'axe_strip1': axeStrip1,
+  'axe_strip2': axeStrip2,
+  'axe_strip3': axeStrip3,
+  'book_close_put1': bookClosePut1,
+  'book_open_flip1': bookOpenFlip1,
+  'book_open_flip2': bookOpenFlip2,
+  'bottle_drink_honey1': bottleDrinkHoney1,
+  'bottle_empty1': bottleEmpty1,
+  'bottle_fill1': bottleFill1,
+  'bottle_fill2': bottleFill2,
+  'crossbow_shoot1': crossbowShoot1,
+  'crossbow_shoot2': crossbowShoot2,
+  'crossbow_shoot3': crossbowShoot3,
+  'shield_block1': shieldBlock1,
+  'shield_block2': shieldBlock2,
+  'shield_block3': shieldBlock3,
+  'liquid_lava': liquidLava,
+  'liquid_lavapop': liquidLavapop,
+  'liquid_splash': liquidSplash,
+  'liquid_water': liquidWater,
+  'piston_in': pistonIn,
+  'piston_out': pistonOut,
+  'player_attack_crit1': playerAttackCrit1,
+  'player_attack_crit2': playerAttackCrit2,
+  'player_attack_knockback1': playerAttackKnockback1,
+  'player_attack_knockback2': playerAttackKnockback2,
+  'player_attack_strong1': playerAttackStrong1,
+  'player_attack_strong2': playerAttackStrong2,
+  'player_attack_weak1': playerAttackWeak1,
+  'player_attack_weak2': playerAttackWeak2,
+  'player_hurt_fire_hurt1': playerHurtFireHurt1,
+  'player_hurt_fire_hurt2': playerHurtFireHurt2,
+  'portal_portal': portalPortal,
+  'portal_travel': portalTravel,
+  'portal_trigger': portalTrigger,
+  'raidhorn_01': raidhorn01,
+  'raidhorn_02': raidhorn02,
+  'random_anvil_use': randomAnvilUse,
+  'random_bow': randomBow,
+  'random_bowhit1': randomBowhit1,
+  'random_bowhit2': randomBowhit2,
+  'random_drink': randomDrink,
+  'random_explode1': randomExplode1,
+  'random_explode2': randomExplode2,
+  'random_explode3': randomExplode3,
+  'random_fuse': randomFuse,
+  'random_levelup': randomLevelup,
+  'random_orb': randomOrb,
+  'random_pop': randomPop,
+  'random_wood_click': randomWoodClick,
+  'step_gravel1': stepGravel1,
+  'step_gravel2': stepGravel2,
+  'step_gravel3': stepGravel3,
+  'step_sand1': stepSand1,
+  'step_sand2': stepSand2,
+  'step_sand3': stepSand3,
+  'step_stone1': stepStone1,
+  'step_stone2': stepStone2,
+  'step_stone3': stepStone3,
+  'step_stone4': stepStone4,
+  'step_wood1': stepWood1,
+  'step_wood2': stepWood2,
+  'step_wood3': stepWood3,
+  'step_wood4': stepWood4,
