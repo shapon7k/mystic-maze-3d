@@ -7,8 +7,9 @@ import { Episode } from './types';
 import { fight, approach, ouch } from './lostPrincess';
 
 /**
- * THE LOST PRINCESS - Level 4: The Dark Castle (castle scene, night).
- * Gate at (0,36), seals at (-14,20) (14,20) (0,4), Princess's Tower door at (22,-14).
+ * THE LOST PRINCESS - Level 4: The Dark Castle (Map 4, scene `darkcastle`, night; see DarkCastleBuilder.ts).
+ * Start (0,41) -> Lava Bridge (0,32) -> main gate (0,26) -> courtyard; seals at (-14,10) (14,10) (0,-8);
+ * Princess's Tower door at (22,-14).
  */
 export const episodeLP4: Episode = {
   id: 'lp4',
@@ -17,27 +18,31 @@ export const episodeLP4: Episode = {
   label: 'THE LOST PRINCESS · LEVEL 4',
   title: 'The Dark Castle',
   summary: 'Black walls, blue light in the tower windows, and Dark Knights at the gate.',
-  scene: 'castle',
+  scene: 'darkcastle',
   startHour: 20.5,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: [0, 41], yaw: Math.PI, hero: true },
-    { id: 'k1', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-3.4, 31], yaw: 0, hidden: false },
-    { id: 'k2', name: 'Dark Knight', skin: 7, weapon: 5, pos: [3.4, 31], yaw: 0 },
-    { id: 'k3', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-5, 20], yaw: 0, hidden: true },
+    { id: 'k1', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-3.4, 21.5], yaw: 0, hidden: false },
+    { id: 'k2', name: 'Dark Knight', skin: 7, weapon: 5, pos: [3.4, 21.5], yaw: 0 },
+    { id: 'k3', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-5, 10], yaw: 0, hidden: true },
     { id: 'malgrath', name: 'Dark Lord Malgrath', skin: 2, weapon: 5, scale: 1.25, pos: [22, -12.8], yaw: 0, hidden: true },
   ],
   beats: [
     { type: 'give', who: 'hero', weapon: 4, toast: '' },
     { type: 'hold', who: 'hero', item: 'sword' },
     { type: 'music', name: 'cave_sound2', volume: 0.35 },
-    { type: 'cam', shot: { kind: 'crane', at: [20, 8], from: 3, to: 22, seconds: 8 } },
+    { type: 'cam', shot: { kind: 'crane', at: [10, 14], from: 3, to: 22, seconds: 8 } },
     { type: 'title', text: 'Level 4', sub: 'The Dark Castle', seconds: 3.6 },
     { type: 'say', who: 'hero', text: 'At last, the Dark Castle. Black stone walls, and blue light in the windows of the tall tower.', shot: { kind: 'close', on: 'hero' } },
-    { type: 'cam', shot: { kind: 'fixed', pos: [-8, 9, 44], look: [22, 9, -14] } },
+    { type: 'cam', shot: { kind: 'fixed', pos: [-9, 10, 44], look: [22, 12, -14] } },
     { type: 'say', who: 'hero', text: 'Princess Lily... I can see her in the tower. But the gate is guarded by Dark Knights.' },
 
+    // 0. the lava moat and the bridge
+    { type: 'say', who: 'hero', text: 'A moat of lava, and only one narrow bridge across it. Careful now.', shot: { kind: 'close', on: 'hero' } },
+    { type: 'control', objective: 'Cross the Lava Bridge', target: [0, 32.2], radius: 1.6 },
+
     // 1. main gate
-    { type: 'control', objective: 'Open the Castle’s main gate', target: [0, 38.4], radius: 2.2 },
+    { type: 'control', objective: 'Open the Castle’s main gate', target: [0, 28.4], radius: 2.2 },
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'toast', text: 'Used: Ancient Key', icon: 'diamond' },
     { type: 'wait', seconds: 1 },
@@ -49,38 +54,38 @@ export const episodeLP4: Episode = {
     // 2. dark knights
     { type: 'face', who: 'k1', toward: 'hero' },
     { type: 'face', who: 'k2', toward: 'hero' },
-    { type: 'say', who: 'k1', text: 'Intruder! The Dark Lord has ordered: no one enters!', shot: { kind: 'wide', at: [0, 32] } },
+    { type: 'say', who: 'k1', text: 'Intruder! The Dark Lord has ordered: no one enters!', shot: { kind: 'wide', at: [0, 23] } },
     { type: 'say', who: 'hero', text: 'Then I will open the way myself.' },
-    { type: 'walk', who: 'hero', to: [0, 34], speed: 3 },
-    approach([-3.4, 31], [0, 34]),
+    { type: 'walk', who: 'hero', to: [0, 25], speed: 3 },
+    approach([-3.4, 21.5], [0, 25]),
     ...fight('k1', 2, 'skeleton-noise'),
     ...ouch(),
-    approach([3.4, 31], [-1, 32.4]),
+    approach([3.4, 21.5], [-1, 23]),
     ...fight('k2', 2, 'skeleton-noise'),
     { type: 'toast', text: 'The gate guards are defeated' },
 
     // 3. courtyard
-    { type: 'control', objective: 'Cross the Courtyard', target: [-12, 24], radius: 3.5 },
+    { type: 'control', objective: 'Cross the Courtyard', target: [-10, 14], radius: 3.5 },
     { type: 'appear', who: 'k3' },
     { type: 'sfx', name: 'skeleton-noise' },
     { type: 'say', who: 'k3', text: 'You will go no further!', shot: { kind: 'close', on: 'k3' } },
-    approach([-5, 20], [-12, 24]),
+    approach([-5, 10], [-10, 14]),
     ...fight('k3', 2, 'skeleton-noise'),
 
     // 4. three magic seals
     { type: 'say', who: 'hero', text: 'Three blue Magic Seals glow on the ground. They must be deactivated to open the Tower.', shot: { kind: 'close', on: 'hero' } },
     { type: 'toast', text: 'Deactivate 3 Magic Seals (0/3)' },
-    { type: 'control', objective: 'Deactivate the first Magic Seal', target: [-14, 20], radius: 1.8 },
+    { type: 'control', objective: 'Deactivate the first Magic Seal', target: [-14, 10], radius: 1.8 },
     { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'sword-swing' },
     { type: 'prop', name: 'seal1', show: false },
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 1/3' },
-    { type: 'control', objective: 'Deactivate the second Magic Seal', target: [14, 20], radius: 1.8 },
+    { type: 'control', objective: 'Deactivate the second Magic Seal', target: [14, 10], radius: 1.8 },
     { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'sword-swing' },
     { type: 'prop', name: 'seal2', show: false },
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 2/3' },
-    { type: 'control', objective: 'Deactivate the third Magic Seal', target: [0, 4], radius: 1.8 },
+    { type: 'control', objective: 'Deactivate the third Magic Seal', target: [0, -8], radius: 1.8 },
     { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'sword-swing' },
     { type: 'prop', name: 'seal3', show: false },
     { type: 'sfx', name: 'Unlocked_achievement' },

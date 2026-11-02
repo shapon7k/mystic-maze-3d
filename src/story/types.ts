@@ -27,7 +27,7 @@ export type Shot =
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle';
 
 export interface ActorDef {
   id: string;
@@ -83,6 +83,8 @@ export type Beat =
   | { type: 'fly'; who: string; to: Vec2; height?: number; speed?: number; shot?: Shot }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
+  /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
+  | { type: 'defeat'; who: string }
   | { type: 'end'; text: string; sub?: string };
 
 export interface Episode {

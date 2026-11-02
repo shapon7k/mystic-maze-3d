@@ -1,0 +1,66 @@
+# AI_CONTEXT.md — নতুন session এ আগে এটা পড়ো
+
+এই ফাইলটা আছে যাতে নতুন AI session এ প্রজেক্ট আর আগের কাজ প্রথম থেকে বোঝাতে না হয়।
+(Project zip আবার upload করলেই এই ফাইল পাওয়া যাবে।)
+
+## প্রজেক্ট
+- নাম: **Mystic Maze 3D** (zip: `mystic-maze-3d-main-map3.zip`)
+- Minecraft-style blocky 3D story game: React + Three.js + Vite, Capacitor দিয়ে Android।
+- Episode data-driven (`src/story/*.ts`), scene builder: `VillageBuilder`, `WildBuilder`, `CastleBuilder`, `KingdomBuilder`, `MountainBuilder`।
+- বিস্তারিত: `README.md`, `Story/`, `Docs/audio.md`।
+
+## আগের কাজ (সংক্ষেপে)
+1. Texture library zip: **InventivetalentDev/minecraft-assets, version 26_3**, `assets/minecraft/textures`
+   - মোট ৩,৯৬৪ PNG, ২১৮ `.mcmeta`, ১৮৯ `.json` (সব json শুধু `_list.json` ইনডেক্স)।
+2. ব্যবহারকারী প্রথমে শুধু PNG গুলো আলাদা zip এ চেয়েছিল → `png_only.zip` (৩,৯৬৪ PNG, folder structure সহ)।
+3. তারপর চেয়েছিল: প্রজেক্টে কত PNG / `.mcmeta` / `.json` লাগতে পারে (আনুমানিক), আর original zip থেকে সেগুলো প্রজেক্ট zip এ যোগ করে নতুন zip।
+
+## .mcmeta আর .json কী কাজে লাগে
+- `ছবি.png.mcmeta`: অ্যানিমেশন (frametime, frames: পানি, লাভা, আগুন, পোর্টাল, লণ্ঠন) আর GUI স্কেলিং (nine-slice)। অ্যানিমেটেড PNG এর সাথে এটা না রাখলে ছবি লম্বা স্ট্রিপ হয়ে দেখাবে।
+- `_list.json`: লাইব্রেরির নিজের ফোল্ডার-ইনডেক্স, গেমে লাগে না। তাই library থেকে কোনো `_list.json` আনা হয়নি।
+
+## যা যোগ করা হয়েছে → `src/assets/minecraft/`
+লাইব্রেরির ফোল্ডার-কাঠামো হুবহু রাখা হয়েছে (`block/`, `item/`, `entity/`, `gui/`, `particle/`, `environment/`, `colormap/`)।
+
+| ফোল্ডার | PNG |
+| --- | --- |
+| block | 769 |
+| entity (mob) | 717 |
+| item | 464 |
+| gui | 388 |
+| particle | 191 |
+| environment | 14 |
+| colormap | 3 |
+| **মোট** | **2,546 PNG + 143 `.mcmeta`** |
+
+- `src/assets/minecraft/textures_manifest.json` = যোগ করা সব ফাইলের তালিকা (এই প্রজেক্টের জন্য তৈরি ১টি json)।
+- বাদ গেছে ১,৪১৮ PNG (মেনু/অপ্রাসঙ্গিক mob/নেদার-এন্ডের কিছু ব্লক ইত্যাদি)। দরকার হলে original library zip থেকে আবার নেওয়া যাবে।
+- আনুমানিক হিসাব: গল্পের জন্য বাস্তবে ৩০০–৫০০ PNG যথেষ্ট; বাকিগুলো ভবিষ্যৎ episode এর জন্য রিজার্ভ।
+- আগের `src/assets/` ফাইল (blocks, items, skins, mobs, weapons, sounds) বদলানো হয়নি।
+
+## Map 4 (Level 4 / episode `lp4`) — তৈরি হয়েছে
+- নতুন ফাইল: `src/story/DarkCastleBuilder.ts` (scene নাম `darkcastle`), `SceneKind` এ যোগ, `StoryDirector.ts` এ wired, `episodeLP4.ts` এখন `scene: 'darkcastle'`।
+- Level 5-6 এখনও পুরনো `castle` scene (`CastleBuilder.ts`) ব্যবহার করে, সেটা বদলানো হয়নি।
+- কী আছে: মৃত গাছের approach field, লাভা পরিখা (animated `lava_still`) আর একটাই কাঠের Bridge, main gate, courtyard (braziers, statues, ৩টি Magic Seal), Great Keep (বেগুনি arch), উঁচু Princess's Tower।
+- টেক্সচার: `src/assets/minecraft/block` এর আসল PNG (polished_blackstone_bricks, deepslate, crying_obsidian, dark_oak, soul_sand, nether_bricks, lava_still, soul_fire_0)।
+- নতুন গুরুত্বপূর্ণ নিয়ম: lava/soul-fire এর `.png` লম্বা animation strip; `makeTile()` (DarkCastleBuilder.ts) frame ধরে ধরে দেখায়।
+- নতুন coordinate: শুরু (0,41) → Bridge (0,32.2) → gate (0,28.4) → seals (-14,10) (14,10) (0,-8) → Tower door target (22,-8.6)।
+- Props: gate, gateOpen, seal1-3, towerDoor, towerWindows (নাম পুরনো castle এর মতোই)।
+- Tests: `tests/story.test.ts` এ "Map 4: the Dark Castle" অংশ যোগ হয়েছে। এই sandbox এ `node_modules` নেই, তাই vitest চালানো যায়নি; এর বদলে `three` stub দিয়ে একই যাচাই (collider, reachability, closed gate leak) চালানো হয়েছে, সব OK। নিজের মেশিনে `bun install && bun run test` চালিয়ে নিশ্চিত করো।
+
+## জানা দরকার
+- নতুন ফাইলগুলো এখনও **কোডে import করা হয়নি**। ব্যবহার করতে `VillageBuilder.ts` এর `TILE_URLS` এর মতো করে import যোগ করতে হবে।
+- প্রজেক্ট এখন কিছু block এ procedural pixel (paintTile) ব্যবহার করে; `grass, dirt, bark, plank, coal, cobble, stone` এর আসল PNG আছে। `leaves, roof, wool` এখনও procedural।
+- `oak_leaves`, `grass_block_top` ইত্যাদি লাইব্রেরিতে ধূসর (গ্রেস্কেল); রঙ দিতে হয় (`colormap/` ফোল্ডার সেই কাজে রাখা)।
+- Item 3D মডেলের pixel data generated: নতুন icon যোগ করলে `tools/bake-item-models.py` এ নাম যোগ করে `python3 tools/bake-item-models.py` চালাতে হয়।
+- Sound library: `src/assets/sounds/library/` (bundle হয় না, ব্যবহার করতে `src/assets/sounds/` এ সরিয়ে `Sounds.ts` এ import)।
+
+## নতুন session এ কী করবে
+- ব্যবহারকারী বাংলায় কথা বলে; বাংলায় উত্তর দাও, ছোট ও সরাসরি।
+- ব্যবহারকারী চায় না আগের কাজ আবার প্রথম থেকে ব্যাখ্যা করতে হোক। এই ফাইল পড়ে সেখান থেকে এগোও।
+
+## Legal / credits (নতুন)
+- Minecraft sound/texture এর source: https://github.com/InventivetalentDev/minecraft-assets (version 26_3), মালিক Mojang/Microsoft। README তে "Credits and legal" অংশ আছে, credit সবসময় রাখো।
+- Minecraft/Mojang logo ৫টাই মুছে ফেলা হয়েছে (ব্যবহারকারীর নির্দেশে): `gui/title/` এর `minecraft`, `mojangstudios`, `realms`, `edition`, `minceraft`। শুধু panorama background আছে। logo আবার যোগ করো না।
+- Publish (Google Play) করার আগে Mojang/Minecraft asset আর Steve/Herobrine/Creeper ইত্যাদি চেনা ডিজাইন নিজের বা CC0 ফাইলে বদলানো নিরাপদ। key নাম একই রাখলে কোড বদলাতে হয় না।
+- Release replacement checklist: `README.md` এর "Release replacement checklist" অংশ। Development এ Minecraft asset চলছে, publish এর আগে সব বদলাতে হবে। ব্যবহারকারী চাইলে checklist ধরে একটা একটা করে কাজ করো, আর বদলানো শেষ হলে box টিক দাও।

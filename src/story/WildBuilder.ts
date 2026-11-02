@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, imageTile, tiledBox, rng, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, imageTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village } from './VillageBuilder';
 import craftFrontUrl from '../assets/blocks/crafting_front.png';
 import craftSideUrl from '../assets/blocks/crafting_side.png';
 import craftTopUrl from '../assets/blocks/crafting_top.png';
@@ -113,9 +113,7 @@ export function buildWild(): Village {
   // ---- trees ----
   const tree = (x: number, z: number, h: number, collide = true) => {
     block('bark', 0.9, h, 0.9, x, h / 2, z);
-    block('leaves', 4.0, 2.0, 4.0, x, h + 0.5, z);
-    block('leaves', 2.6, 1.6, 2.6, x, h + 2.2, z);
-    block('leaves', 1.4, 1.0, 1.4, x, h + 3.4, z);
+    leafCanopy((cx, cy, cz) => block('leaves', 1, 1, 1, cx, cy, cz), x, z, h);
     if (collide) colliders.push({ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7 });
   };
   const spots: [number, number, number][] = [
@@ -127,9 +125,7 @@ export function buildWild(): Village {
   // the oak that Steve punches: a prop so it can vanish once the wood is collected
   const oak = newProp('oak', true, -6, 10);
   pbox(oak, 'bark', 0.9, 5, 0.9, 0, 2.5, 0);
-  pbox(oak, 'leaves', 4.2, 2.0, 4.2, 0, 5.5, 0);
-  pbox(oak, 'leaves', 2.8, 1.6, 2.8, 0, 7.2, 0);
-  pbox(oak, 'leaves', 1.5, 1.0, 1.5, 0, 8.4, 0);
+  leafCanopy((cx, cy, cz) => pbox(oak, 'leaves', 1, 1, 1, cx, cy, cz), 0, 0, 5);
   gated.push({ c: { minX: -6.8, maxX: -5.2, minZ: 9.2, maxZ: 10.8 }, prop: 'oak' });
 
   // ---- rocky mountain with coal ----

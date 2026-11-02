@@ -39,6 +39,8 @@ export interface Village {
   bounds: number;
   /** Named objects an episode can show or hide (`prop` beat). */
   props: Record<string, THREE.Object3D>;
+  /** Ground height at (x, z) for scenes with stairs / ledges (default 0). Actors and the camera follow it. */
+  heightAt?(x: number, z: number): number;
   update(time: number): void;
   dispose(): void;
 }
@@ -60,6 +62,29 @@ const PALETTES: Record<TexKind, string[]> = {
 const FALLBACK: Record<TexKind, number> = {
   grass: 0x55a038, dirt: 0x846440, plank: 0xb08548, bark: 0x58401f, leaves: 0x3a8a2c, stone: 0x888888, roof: 0x754828, coal: 0x6a6a6a, wool: 0xf0f0f0, cobble: 0x808080,
 };
+
+/**
+ * Oak canopy made of real 1x1x1 leaf blocks (like Minecraft): two 5x5 layers with random corners missing,
+ * a 3x3 layer and a plus-shaped cap. `cube(cx, cy, cz)` receives the centre of every block; the trunk
+ * (top at `hgt`) passes through the lowest layer. Place the canopy at trunk position (x, z).
+ */
+export function leafCanopy(cube: (cx: number, cy: number, cz: number) => void, x: number, z: number, hgt: number, seed = 1) {
+  const r = rng(Math.floor(Math.abs(x) * 131 + Math.abs(z) * 17 + hgt * 7 + seed * 1009));
+  for (let k = 0; k < 4; k++) {
+    const cy = hgt - 0.5 + k;
+    const reach = k < 2 ? 2 : k === 2 ? 1 : 1;
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dz = -reach; dz <= reach; dz++) {
+        if (k === 0 && dx === 0 && dz === 0) continue; // trunk
+        const corner = Math.abs(dx) === reach && Math.abs(dz) === reach;
+        if (k < 2 && corner && r() < 0.5) continue; // ragged corners
+        if (k === 3 && corner) continue; // plus-shaped top
+        if (k === 2 && corner && r() < 0.25) continue;
+        cube(x + dx, cy, z + dz);
+      }
+    }
+  }
+}
 
 export function rng(seed: number) {
   let s = seed >>> 0;
@@ -88,6 +113,8 @@ export function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
         if (kind === 'roof' && y % 4 === 0) col = '#4c2e18';
         if ((kind === 'stone' || kind === 'cobble') && (x % 8 === 0 || y % 8 === 0)) col = '#5e5e5e';
         if (kind === 'bark') col = pal[(x * 3 + Math.floor(r() * 2)) % pal.length];
+        // darker rim so every 1x1 leaf block reads as its own cube
+        if (kind === 'leaves' && (x === 0 || y === 0)) col = '#245a1a';
         g.fillStyle = col;
         g.fillRect(x, y, 1, 1);
       }
@@ -257,9 +284,7 @@ export function buildVillage(): Village {
   // --- trees ---
   const tree = (x: number, z: number, hgt: number) => {
     block('bark', 0.9, hgt, 0.9, x, hgt / 2, z);
-    block('leaves', 4.2, 2.2, 4.2, x, hgt + 0.6, z);
-    block('leaves', 3.0, 1.6, 3.0, x, hgt + 2.4, z);
-    block('leaves', 1.8, 1.2, 1.8, x, hgt + 3.8, z);
+    leafCanopy((cx, cy, cz) => block('leaves', 1, 1, 1, cx, cy, cz), x, z, hgt);
     colliders.push({ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7 });
   };
   const treeSpots: [number, number, number][] = [

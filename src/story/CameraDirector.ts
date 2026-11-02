@@ -105,8 +105,9 @@ export class CameraDirector {
         const len = Math.hypot(dx, dz) || 1;
         const dist = Math.max(4.2, len * 1.5 + 2.5);
         // camera to the side of the pair, slightly behind a so it reads as an over-the-shoulder two-shot
-        outPos.set(mx + (dz / len) * dist - (dx / len) * 0.8, 1.55, mz - (dx / len) * dist - (dz / len) * 0.8);
-        outLook.set(mx, 1.3, mz);
+        const my = ((a.y ?? 0) + (b.y ?? 0)) / 2;
+        outPos.set(mx + (dz / len) * dist - (dx / len) * 0.8, 1.55 + my, mz - (dx / len) * dist - (dz / len) * 0.8);
+        outLook.set(mx, 1.3 + my, mz);
         return true;
       }
       case 'action': {

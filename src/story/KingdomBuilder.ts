@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, tiledBox, rng, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village } from './VillageBuilder';
 
 /**
  * The Kingdom of Eldoria: one bounded map (x east, z south, walkable bounds +-42) made of four 42 m "chunks":
@@ -209,9 +209,7 @@ export function buildKingdom(): Village {
   // trees
   const tree = (x: number, z: number, hgt: number) => {
     block('bark', 0.9, hgt, 0.9, x, hgt / 2, z);
-    block('leaves', 4.2, 2.2, 4.2, x, hgt + 0.6, z);
-    block('leaves', 3.0, 1.6, 3.0, x, hgt + 2.4, z);
-    block('leaves', 1.8, 1.2, 1.8, x, hgt + 3.8, z);
+    leafCanopy((cx, cy, cz) => block('leaves', 1, 1, 1, cx, cy, cz), x, z, hgt);
     colliders.push({ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7 });
   };
   const tr = rng(2026);
@@ -272,8 +270,7 @@ export function buildKingdom(): Village {
     const x = MX + Math.cos(a) * r;
     const z = MZ + Math.sin(a) * r;
     block('bark', 0.9, 5, 0.9, x, 2.5, z);
-    block('leaves', 4.2, 2.2, 4.2, x, 5.6, z);
-    block('leaves', 2.4, 1.6, 2.4, x, 7.4, z);
+    leafCanopy((cx, cy, cz) => block('leaves', 1, 1, 1, cx, cy, cz), x, z, 5);
   }
   const hr = rng(77);
   for (let i = 0; i < 26; i++) {

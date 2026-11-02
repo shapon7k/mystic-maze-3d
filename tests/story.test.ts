@@ -12,6 +12,8 @@ import { Shot } from '../src/story/types';
 import { buildWild } from '../src/story/WildBuilder';
 import { buildCastle } from '../src/story/CastleBuilder';
 import { buildKingdom } from '../src/story/KingdomBuilder';
+import { buildMountain } from '../src/story/MountainBuilder';
+import { buildDarkCastle } from '../src/story/DarkCastleBuilder';
 import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
@@ -156,15 +158,17 @@ describe('The Lost Princess', () => {
     const wild = buildWild();
     const village = buildVillage();
     const kingdom = buildKingdom();
+    const mountain = buildMountain();
+    const darkcastle = buildDarkCastle();
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : village;
+      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : ep.scene === 'mountain' ? mountain : ep.scene === 'darkcastle' ? darkcastle : village;
       for (const b of ep.beats) if (b.type === 'prop') expect(Object.keys(world.props)).toContain(b.name);
     }
   });
 
   it('no control target sits inside a collider', () => {
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : buildVillage();
+      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : ep.scene === 'mountain' ? buildMountain() : ep.scene === 'darkcastle' ? buildDarkCastle() : buildVillage();
       for (const b of ep.beats) {
         if (b.type !== 'control') continue;
         // props shown by earlier beats can add colliders; static ones must still leave the target free
@@ -185,6 +189,75 @@ describe('The Lost Princess', () => {
     castle.props.gate.visible = true;
     castle.update(0);
     expect(castle.colliders.length).toBe(before);
+  });
+});
+
+describe('Map 4: the Dark Castle', () => {
+  it('level 4 plays on its own map, levels 5-6 keep the interior castle', () => {
+    const lp = EPISODES.filter((e) => e.id.startsWith('lp'));
+    expect(lp.find((e) => e.id === 'lp4')!.scene).toBe('darkcastle');
+    expect(lp.find((e) => e.id === 'lp5')!.scene).toBe('castle');
+    expect(lp.find((e) => e.id === 'lp6')!.scene).toBe('castle');
+  });
+
+  it('has every prop the level 4 beats use, and builds / updates / disposes cleanly', () => {
+    const m = buildDarkCastle();
+    for (const name of ['gate', 'gateOpen', 'seal1', 'seal2', 'seal3', 'towerDoor', 'towerWindows']) expect(m.props[name]).toBeDefined();
+    expect(() => m.update(1.3)).not.toThrow();
+    expect(() => m.dispose()).not.toThrow();
+  });
+
+  it('gate and tower door only collide while visible', () => {
+    const m = buildDarkCastle();
+    const before = m.colliders.length;
+    m.props.gate.visible = false;
+    m.props.towerDoor.visible = false;
+    m.update(0);
+    expect(m.colliders.length).toBe(before - 2);
+    m.props.gate.visible = true;
+    m.props.towerDoor.visible = true;
+    m.update(0);
+    expect(m.colliders.length).toBe(before);
+    m.dispose();
+  });
+
+  it('the hero can walk from the start over the bridge and through the open gate to every objective', () => {
+    const m = buildDarkCastle();
+    m.props.gate.visible = false;
+    m.update(0);
+    const route: [number, number][] = [[0, 41], [0, 32], [0, 24], [-10, 14], [-14, 10], [0, 10], [14, 10], [0, 10], [0, -8], [22, -8], [22, -8.6]];
+    for (let i = 1; i < route.length; i++) {
+      const [x0, z0] = route[i - 1];
+      const [x1, z1] = route[i];
+      const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4);
+      for (let j = 0; j <= n; j++) {
+        const x = x0 + ((x1 - x0) * j) / n;
+        const z = z0 + ((z1 - z0) * j) / n;
+        const hit = m.colliders.some((c) => x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45);
+        expect(hit, `blocked at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+      }
+    }
+    m.dispose();
+  });
+
+  it('the lava moat cannot be crossed away from the bridge', () => {
+    const m = buildDarkCastle();
+    for (const x of [-30, -12, -4, 4, 12, 30]) {
+      const hit = m.colliders.some((c) => x > c.minX && x < c.maxX && 30 > c.minZ && 30 < c.maxZ);
+      expect(hit, `x = ${x}`).toBe(true);
+    }
+    m.dispose();
+  });
+
+  it('the cinematic actors start outside every collider', () => {
+    const m = buildDarkCastle();
+    const ep = EPISODES.find((e) => e.id === 'lp4')!;
+    for (const a of ep.actors) {
+      const [x, z] = a.pos;
+      const hit = m.colliders.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+      expect(hit, a.id).toBe(false);
+    }
+    m.dispose();
   });
 });
 
@@ -211,5 +284,52 @@ describe('Kingdom of Eldoria', () => {
       }
     }
     k.dispose();
+  });
+});
+
+describe('Mountain of Shadows (Level 3 map)', () => {
+  it('climbs: the start is at ground level and the cave floor is 7 m up', () => {
+    const m = buildMountain();
+    expect(m.heightAt!(0, 38)).toBe(0);
+    expect(m.heightAt!(-10, 8)).toBe(3.5);
+    expect(m.heightAt!(0, -13)).toBe(7);
+    expect(m.heightAt!(0, -30)).toBe(7);
+    // stairs rise step by step
+    expect(m.heightAt!(-10, 25)).toBeLessThan(m.heightAt!(-10, 15));
+    m.dispose();
+  });
+
+  it('the path from the start to the Golem is walkable (hero-sized, no collider in the way)', () => {
+    const m = buildMountain();
+    const R = 0.45;
+    const free = (x: number, z: number) =>
+      Math.abs(x) < m.bounds && Math.abs(z) < m.bounds &&
+      m.colliders.every((c) => x < c.minX - R || x > c.maxX + R || z < c.minZ - R || z > c.maxZ + R);
+    const step = 0.5;
+    const key = (x: number, z: number) => `${Math.round(x / step)},${Math.round(z / step)}`;
+    const seen = new Set<string>([key(0, 38)]);
+    const queue: [number, number][] = [[0, 38]];
+    while (queue.length) {
+      const [x, z] = queue.pop()!;
+      for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+        const nx = x + dx;
+        const nz = z + dz;
+        const k = key(nx, nz);
+        if (seen.has(k) || !free(nx, nz)) continue;
+        seen.add(k);
+        queue.push([nx, nz]);
+      }
+    }
+    for (const [x, z] of [[-10, 23.5], [0, -13], [0, -23], [-9, -29.4], [9, -31.4], [0, -26.4], [0, -31.5]]) {
+      expect(seen.has(key(x, z)), `unreachable (${x}, ${z})`).toBe(true);
+    }
+    m.dispose();
+  });
+
+  it('has every prop the level shows', () => {
+    const m = buildMountain();
+    for (const n of ['cave', 'traps', 'crystal1', 'crystal2', 'crystal3']) expect(m.props[n]).toBeDefined();
+    expect(() => m.update(1)).not.toThrow();
+    m.dispose();
   });
 });

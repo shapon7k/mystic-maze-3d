@@ -116,6 +116,10 @@ According to the Map, it is possible to reach the back of the Castle through a c
 
 But the cave is guarded by a giant Stone Golem.
 
+🗺️ Map (src/story/MountainBuilder.ts)
+
+Foothill field (start) → Stairway 1 → Ledge 1 → Stairway 2 → Ledge 2 → glowing cave mouth → tunnel → Crystal Cave (three Magic Crystals on pedestals, spike traps on the floor, the Stone Golem on his rune dais at the back). The path is a real climb: Aron walks up the steps and the camera follows. Everything outside the path is solid mountain.
+
 🎯 Missions
 
 1. Find the path up the mountain.
@@ -145,6 +149,10 @@ The Castle's walls are made of black stone. Blue light emanates from the windows
 In a distant Tower, he can see Princess Lily.
 
 But the Castle's gate is guarded by Dark Knights.
+
+🗺️ Map 4 (src/story/DarkCastleBuilder.ts)
+
+Approach field (start) → Lava Bridge over the moat → main gate → Courtyard (braziers, statues, three Magic Seals) → plaza → Princess's Tower door. The Great Keep (purple arch) stands to the north-west, the tall Tower with its blue windows to the north-east. Everything outside the path is wall, moat or solid building.
 
 🎯 Missions
 

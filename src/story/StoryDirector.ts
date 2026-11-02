@@ -11,8 +11,11 @@ import { buildVillage, Village } from './VillageBuilder';
 import { buildWild } from './WildBuilder';
 import { buildCastle } from './CastleBuilder';
 import { buildKingdom } from './KingdomBuilder';
+import { buildMountain } from './MountainBuilder';
+import { buildDarkCastle } from './DarkCastleBuilder';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
+import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
 
 export interface StoryCallbacks {
@@ -54,6 +57,10 @@ interface Actor {
   y: number;
   pitch: number;
   wings: THREE.Group | null;
+  /** 0 = standing, 1 = lying on the ground (beaten). */
+  fall: number;
+  /** Height of the ground under the actor (stairs, ledges). */
+  ground: number;
 }
 
 type Runner = (dt: number) => boolean;
@@ -101,6 +108,15 @@ export class StoryDirector {
   private stepsOn = false;
   private readonly flyDisposables: { dispose(): void }[] = [];
 
+  // cheat blocks
+  private readonly cheats: CheatBlocks;
+  private cheatsPlaced = false;
+  private cheatsAnnounced = false;
+  private speedMul = 1;
+  private cheatWeapon = -1;
+  private curTarget: Vec2 | null = null;
+  private markerBase = 7;
+
   // control state
   private moveX = 0;
   private moveY = 0;
@@ -133,8 +149,12 @@ export class StoryDirector {
     this.scene.add(this.sun);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : buildVillage();
     this.scene.add(this.village.group);
+
+    this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
+    this.scene.add(this.cheats.group);
+    this.village.colliders.push(...this.cheats.colliders);
 
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
     this.marker = new THREE.Mesh(new THREE.BoxGeometry(0.5, 14, 0.5), markerMat);
@@ -170,7 +190,7 @@ export class StoryDirector {
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
       });
-      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
     }
     if (typeof episode.startHour === 'number') {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
@@ -226,6 +246,8 @@ export class StoryDirector {
     this.advanceRequested = false;
     this.time += dt;
     this.village.update(this.time);
+    const hero = this.actors.get('hero');
+    if (hero) this.cheats.update(this.time, hero.x, hero.z, this.controlling);
     this.updateSky(dt);
     this.updateFootsteps();
     this.poseAll(dt);
@@ -240,6 +262,7 @@ export class StoryDirector {
     this.flyDisposables.forEach((x) => x.dispose());
     this.actors.forEach((a) => a.ch.dispose());
     this.village.dispose();
+    this.cheats.dispose();
     this.marker.geometry.dispose();
     (this.marker.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose();
@@ -745,9 +768,31 @@ export class StoryDirector {
             a.x = beat.at[0];
             a.z = beat.at[1];
           }
+          a.fall = 0;
           a.ch.root.visible = true;
         }
         return () => true;
+      }
+      case 'defeat': {
+        const a = this.actors.get(beat.who);
+        if (!a || a.fall >= 1) return () => true;
+        a.walk = null;
+        a.turnTimer = 0;
+        a.ch.setDefending(false);
+        if (this.skipping) {
+          a.fall = 1;
+          return () => true;
+        }
+        let t = 0;
+        const dur = 0.85;
+        return (dt) => {
+          t += dt;
+          const k = Math.min(1, t / dur);
+          // quick topple, tiny rebound when the body hits the ground
+          a.fall = k < 0.8 ? Math.pow(k / 0.8, 2) * 1.04 : 1.04 - 0.04 * ((k - 0.8) / 0.2);
+          if (k >= 1) a.fall = 1;
+          return k >= 1;
+        };
       }
       case 'vanish': {
         const a = this.actors.get(beat.who);
@@ -787,7 +832,7 @@ export class StoryDirector {
       const fz = a.turnTimer > 0 && a.turnDir ? a.turnDir[1] / fl : Math.cos(a.ch.root.rotation.y);
       let best = 8;
       this.actors.forEach((o) => {
-        if (o === a || !o.ch.root.visible) return;
+        if (o === a || !o.ch.root.visible || o.fall > 0.3) return;
         const dx = o.x - a.x;
         const dz = o.z - a.z;
         const d = Math.hypot(dx, dz);
@@ -819,11 +864,16 @@ export class StoryDirector {
     this.controlling = true;
     this.cb.onControl?.(true);
     this.cb.onObjective?.(beat.objective);
-    this.marker.position.set(beat.target[0], 7, beat.target[1]);
+    this.markerBase = (this.village.heightAt?.(beat.target[0], beat.target[1]) ?? 0) + 7;
+    this.marker.position.set(beat.target[0], this.markerBase, beat.target[1]);
     this.marker.visible = true;
+    this.curTarget = beat.target;
+    this.showCheats(hero, beat.target);
     return (dt) => {
       this.moveHero(hero, dt);
       if (Math.hypot(hero.x - beat.target[0], hero.z - beat.target[1]) <= beat.radius) {
+        this.curTarget = null;
+        this.cheats.setVisible(false);
         this.controlling = false;
         this.moveX = this.moveY = 0;
         this.marker.visible = false;
@@ -835,6 +885,99 @@ export class StoryDirector {
       }
       return false;
     };
+  }
+
+  // ---------------------------------------------------------------- cheat blocks
+
+  /** Shows the Cheat Blocks near the hero for a player-controlled section (re-using the old spot when it is still close). */
+  private showCheats(hero: Actor, target: Vec2) {
+    const c = this.cheats.center;
+    const near = this.cheatsPlaced && Math.hypot(c.x - hero.x, c.z - hero.z) < 14 && Math.abs((this.village.heightAt?.(c.x, c.z) ?? 0) - hero.ground) < 1.2;
+    if (!near) {
+      const [cx, cz] = this.findCheatSpot(hero.x, hero.z, target);
+      this.cheats.placeAt(cx, cz, this.village.heightAt);
+      this.cheatsPlaced = true;
+    }
+    this.cheats.setVisible(true);
+    if (!this.cheatsAnnounced) {
+      this.cheatsAnnounced = true;
+      this.cb.onToast?.('Cheat Blocks nearby: walk up to one!');
+    }
+  }
+
+  /** A free, level patch of ground near the hero (on his own height) for the 2x2 cluster, clear of the objective. */
+  private findCheatSpot(hx: number, hz: number, target: Vec2): [number, number] {
+    const hAt = (x: number, z: number) => this.village.heightAt?.(x, z) ?? 0;
+    const hh = hAt(hx, hz);
+    const own = new Set(this.cheats.colliders);
+    const limit = this.village.bounds - 2;
+    for (const H of [CHEAT_CLUSTER_HALF, 2.7]) {
+      const level = (cx: number, cz: number) => {
+        const h = hAt(cx, cz);
+        return Math.abs(h - hh) < 1.2 && [[-H, -H], [H, -H], [-H, H], [H, H]].every(([dx, dz]) => Math.abs(hAt(cx + dx, cz + dz) - h) < 0.01);
+      };
+      const free = (cx: number, cz: number) =>
+        this.village.colliders.every((k) => own.has(k) || k.maxX < cx - H || k.minX > cx + H || k.maxZ < cz - H || k.minZ > cz + H);
+      let best: [number, number] | null = null;
+      let bestScore = Infinity;
+      for (let cx = Math.round(hx) - 20; cx <= hx + 20; cx++) {
+        for (let cz = Math.round(hz) - 20; cz <= hz + 20; cz++) {
+          if (Math.abs(cx) > limit - H + 1 || Math.abs(cz) > limit - H + 1) continue;
+          const d = Math.hypot(cx - hx, cz - hz);
+          if (d < H + 1.5 || d > 20) continue;
+          if (Math.hypot(cx - target[0], cz - target[1]) < H + 2.5) continue; // keep the objective clear
+          const score = Math.abs(d - 7);
+          if (score >= bestScore || !level(cx, cz) || !free(cx, cz)) continue;
+          bestScore = score;
+          best = [cx, cz];
+        }
+      }
+      if (best) return best;
+    }
+    const base = Math.atan2(target[1] - hz, target[0] - hx);
+    return [hx - Math.cos(base) * 6, hz - Math.sin(base) * 6];
+  }
+
+  /** A block was touched. Returns its new look (ON/OFF and a short status) or null when nothing happened. */
+  private triggerCheat(id: CheatId): { on: boolean; status: string } | null {
+    const hero = this.actors.get('hero');
+    if (!hero || !this.controlling) return null;
+    this.cb.onSfx?.('bell', 0.8);
+    switch (id) {
+      case 'speed': {
+        this.speedMul = this.speedMul > 1 ? 1 : 2;
+        const on = this.speedMul > 1;
+        this.cb.onToast?.(on ? 'Cheat: Super Speed ON' : 'Cheat: Super Speed OFF');
+        return { on, status: on ? 'ON  2x speed' : 'OFF' };
+      }
+      case 'skip': {
+        if (!this.curTarget) return null;
+        hero.x = this.curTarget[0];
+        hero.z = this.curTarget[1];
+        hero.walk = null;
+        this.cb.onToast?.('Cheat: Jumped to the objective');
+        return { on: false, status: 'Jump to the objective' };
+      }
+      case 'time': {
+        const cur = this.hour ?? 12;
+        const toNight = cur >= 6 && cur < 19;
+        const to = toNight ? 22 : 12;
+        this.hour = this.hourFrom = cur;
+        this.hourTo = to;
+        this.hourDur = 1.5;
+        this.hourT = 0;
+        this.cb.onClock?.(clockLabel(to));
+        this.cb.onToast?.(toNight ? 'Cheat: Night' : 'Cheat: Day');
+        return { on: toNight, status: toNight ? 'Night' : 'Day' };
+      }
+      case 'weapon': {
+        this.cheatWeapon = (this.cheatWeapon + 1) % WEAPONS.length;
+        this.applyWeapon(hero.ch, this.cheatWeapon);
+        const name = WEAPONS[this.cheatWeapon].name;
+        this.cb.onToast?.('Cheat: ' + name);
+        return { on: true, status: name };
+      }
+    }
   }
 
   // ---------------------------------------------------------------- movement & poses
@@ -918,7 +1061,7 @@ export class StoryDirector {
       hero.walk = null;
       return;
     }
-    const speed = 3.6 * Math.min(1, mag);
+    const speed = 3.6 * this.speedMul * Math.min(1, mag);
     // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)
     const fx = -Math.sin(this.yaw);
     const fz = -Math.cos(this.yaw);
@@ -970,7 +1113,7 @@ export class StoryDirector {
     hero.z = Math.max(-b, Math.min(b, hero.z));
     this.pushOut(hero, HERO_RADIUS);
     this.actors.forEach((o) => {
-      if (o === hero) return;
+      if (o === hero || o.fall > 0.3) return; // beaten foes lie flat: walk over them
       const ox = hero.x - o.x;
       const oz = hero.z - o.z;
       const d = Math.hypot(ox, oz);
@@ -994,8 +1137,11 @@ export class StoryDirector {
         a.ch.update(dt, a.x, a.z, 0, 0, false, false, 0, 0, false);
       }
       // flying actors hover above the ground and lean forward
-      a.ch.root.position.y = a.y + (a.pitch > 0 ? 0.55 * Math.sin(a.pitch) : 0);
-      a.ch.root.rotation.x = a.pitch;
+      const gh = this.village.heightAt?.(a.x, a.z) ?? 0;
+      a.ground = dt <= 0 || this.skipping ? gh : a.ground + (gh - a.ground) * Math.min(1, dt * 14); // climbs stairs smoothly
+      a.ch.root.position.y = a.ground + a.y + (a.pitch > 0 ? 0.55 * Math.sin(a.pitch) : 0) + a.fall * 0.3 * a.ch.root.scale.y;
+      // beaten actors topple over backwards (head first) and stay lying on the ground
+      a.ch.root.rotation.x = a.pitch - a.fall * (Math.PI / 2);
     });
   }
 
@@ -1003,7 +1149,7 @@ export class StoryDirector {
 
   private poseOf = (id: string): ActorPose | undefined => {
     const a = this.actors.get(id);
-    return a ? { x: a.x, z: a.z, y: a.y, yaw: a.ch.root.rotation.y } : undefined;
+    return a ? { x: a.x, z: a.z, y: a.y + a.ground, yaw: a.ch.root.rotation.y } : undefined;
   };
 
   private updateCamera(dt: number) {
@@ -1015,10 +1161,10 @@ export class StoryDirector {
       const hero = this.actors.get('hero');
       if (hero) {
         const cp = Math.cos(this.pitch);
-        this.orbitLook.set(hero.x, 1.35, hero.z);
+        this.orbitLook.set(hero.x, 1.35 + hero.ground, hero.z);
         this.orbitPos.set(
           hero.x + Math.sin(this.yaw) * cp * CAM_DIST,
-          Math.max(0.5, 1.35 + Math.sin(this.pitch) * CAM_DIST),
+          hero.ground + Math.max(0.5, 1.35 + Math.sin(this.pitch) * CAM_DIST),
           hero.z + Math.cos(this.yaw) * cp * CAM_DIST
         );
         this.blend = Math.min(1, this.blend + dt / 0.8);
@@ -1032,6 +1178,6 @@ export class StoryDirector {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
 
-    if (this.marker.visible) this.marker.position.y = 7 + Math.sin(this.time * 2.4) * 0.3;
+    if (this.marker.visible) this.marker.position.y = this.markerBase + Math.sin(this.time * 2.4) * 0.3;
   }
 }

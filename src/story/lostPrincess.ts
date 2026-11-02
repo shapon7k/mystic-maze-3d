@@ -5,7 +5,7 @@
 
 import { Beat, Vec2 } from './types';
 
-/** Scripted sword fight: Aron and the foe trade blows, then the foe falls. No real combat logic. */
+/** Scripted sword fight: Aron and the foe trade blows, then the foe collapses and lies on the ground. No real combat logic. */
 export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero'): Beat[] {
   const out: Beat[] = [
     { type: 'face', who: hero, toward: foe },
@@ -24,8 +24,8 @@ export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero
     out.push({ type: 'sfx', name: 'hit_sound' });
   }
   out.push({ type: 'sfx', name: cry });
-  out.push({ type: 'vanish', who: foe });
-  out.push({ type: 'wait', seconds: 0.5 });
+  out.push({ type: 'defeat', who: foe });
+  out.push({ type: 'wait', seconds: 0.6 });
   return out;
 }
 
