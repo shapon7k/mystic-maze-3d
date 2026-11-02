@@ -1,30 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { Moon, moonLit, moonSky } from '../src/story/Moon';
+import { Moon, MOON_IMAGES, moonImage, moonSky } from '../src/story/Moon';
 import { EPISODES } from '../src/story/episodes';
 
-const litCount = (phase: number) => {
-  let n = 0;
-  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) if (x * x + y * y <= 100 && moonLit(x / 10, y / 10, phase)) n++;
-  return n;
-};
-
 describe('Moon', () => {
-  it('phases: new moon dark, full moon fully lit, quarters half', () => {
-    const full = litCount(0.5);
-    expect(litCount(0)).toBeLessThan(full * 0.08);
-    expect(litCount(0.25)).toBeGreaterThan(full * 0.4);
-    expect(litCount(0.25)).toBeLessThan(full * 0.6);
-    expect(Math.abs(litCount(0.75) - litCount(0.25))).toBeLessThanOrEqual(25); // same half, give or take the centre column
-    expect(litCount(0.1)).toBeLessThan(litCount(0.25));
-    expect(litCount(0.4)).toBeGreaterThan(litCount(0.25));
-  });
-
-  it('waxing moon is lit on the right, waning on the left', () => {
-    expect(moonLit(0.8, 0, 0.25)).toBe(true);
-    expect(moonLit(-0.8, 0, 0.25)).toBe(false);
-    expect(moonLit(-0.8, 0, 0.75)).toBe(true);
-    expect(moonLit(0.8, 0, 0.75)).toBe(false);
+  it('picks the real moon photo that fits the phase', () => {
+    expect(moonImage(0.5)!.key).toBe('full');
+    expect(moonImage(0.14)!.key).toBe('waxing-crescent');
+    expect(moonImage(0.3)!.key).toBe('waxing-quarter');
+    expect(moonImage(0.36)!.key).toBe('waxing-gibbous');
+    expect(moonImage(0.68)!.key).toBe('waning-gibbous');
+    expect(moonImage(0.75)!.key).toBe('waning-quarter');
+    expect(moonImage(0.87)!.key).toBe('waning-crescent');
+    expect(moonImage(0)).toBeNull(); // new moon
+    expect(moonImage(1)).toBeNull();
+    expect(MOON_IMAGES.length).toBe(7);
   });
 
   it('is only in the sky at night, and above the horizon', () => {
@@ -48,6 +38,10 @@ describe('Moon', () => {
     expect(m.sprite.visible).toBe(false);
     m.update(null, cam);
     expect(m.sprite.visible).toBe(false);
+    m.setPhase(0);
+    m.update(22, cam);
+    expect(m.sprite.visible).toBe(false); // new moon
+    expect(m.shown).toBeNull();
     expect(() => { m.setPhase(0.6); m.dispose(); }).not.toThrow();
   });
 
@@ -56,5 +50,7 @@ describe('Moon', () => {
     for (const p of ph) expect(p).toBeGreaterThan(0);
     for (let i = 1; i < ph.length; i++) expect(ph[i]).toBeGreaterThanOrEqual(ph[i - 1]);
     expect(ph[ph.length - 1]).toBe(0.5);
+    expect(moonImage(ph[0])!.key).toBe('waxing-crescent');
+    expect(moonImage(ph[ph.length - 1])!.key).toBe('full');
   });
 });
