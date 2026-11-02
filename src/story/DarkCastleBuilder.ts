@@ -35,7 +35,10 @@ import soulFireUrl from '../assets/minecraft/block/soul_fire_0.png';
  *   x -31..-7, z -33..-16   Malgrath's Great Keep (solid, with a purple arch)
  *   x 14..30, z -30..-14    Princess's Tower (hollow, door in the south wall at (22, -14), tall glowing spire)
  *
- * Props: gate, gateOpen, seal1-3, towerDoor, towerWindows. Door and gate colliders only exist while their
+ * Torches (warm, Minecraft-style stick + flame) line the road, the courtyard and the walls; a few warm point lights
+ * sit between them so the castle is dark but readable. Three loot chests (chest1-3 closed, chest1Open-3Open opened)
+ * stand in the courtyard; the story opens one whenever the hero picks an item up.
+ * Props: gate, gateOpen, seal1-3, towerDoor, towerWindows, chest1-3, chest1Open-3Open. Door and gate colliders only exist while their
  * prop is visible. Levels 5 and 6 still use the interior scene in CastleBuilder.ts.
  */
 
@@ -156,6 +159,9 @@ export function buildDarkCastle(): Village {
   const black = plain(0x14141c);
   const cloth = plain(0x3a1f5c);
   const eye = plain(0x7cc4ff, 0x3a9bff, 2);
+  const torchFlame = plain(0xffb347, 0xff8a1f, 2.4);
+  const gold = plain(0xf4c542, 0xf4c542, 0.5);
+  const chestGlow = plain(0xfff2b0, 0xffd86a, 1.6, 0.75);
 
   const lavaTile = makeTile(lavaUrl, { fps: 10, pingpong: true });
   animated.push(lavaTile);
@@ -196,6 +202,25 @@ export function buildDarkCastle(): Village {
     colliders.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
   };
   const post = (x: number, z: number, half = 0.5) => colliders.push({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half });
+  /** Minecraft-style torch: a thin dark-oak stick topped by a bright flame block (merged at the end, no extra lights). */
+  const flameBits: THREE.BufferGeometry[] = [];
+  const torch = (x: number, y: number, z: number) => {
+    block('log', 0.16, 0.7, 0.16, x, y + 0.35, z);
+    flameBits.push(new THREE.BoxGeometry(0.3, 0.3, 0.3).translate(x, y + 0.85, z));
+    flameBits.push(new THREE.BoxGeometry(0.16, 0.22, 0.16).translate(x, y + 1.12, z));
+  };
+  /** a torch bolted to a wall: bracket plate plus torch, on the face that points along (nx, nz) */
+  const wallTorch = (x: number, y: number, z: number, nx: number, nz: number) => {
+    block('obs', nx ? 0.16 : 0.4, 0.4, nz ? 0.16 : 0.4, x + nx * 0.08, y, z + nz * 0.08);
+    torch(x + nx * 0.3, y - 0.2, z + nz * 0.3);
+  };
+  /** a lamp post: log post with a torch on top */
+  const lampPost = (x: number, z: number, h = 2.6) => {
+    block('log', 0.35, h, 0.35, x, h / 2, z);
+    block('obs', 0.7, 0.25, 0.7, x, h + 0.1, z);
+    torch(x, h + 0.2, z);
+    post(x, z, 0.3);
+  };
   /** soul-fire flame: two crossed planes, like Minecraft fire */
   const flameGeo = new THREE.PlaneGeometry(0.9, 1.2);
   geometries.push(flameGeo);
@@ -233,12 +258,9 @@ export function buildDarkCastle(): Village {
     else block('pave', 0.9 + r() * 1.1, 0.14 + r() * 0.2, 0.9 + r() * 1.1, x, 0.1, z); // rubble
   }
   for (const [x, z, h] of [[-9, 38, 5.2], [11, 40.5, 4.4], [-19, 41, 6], [19, 36, 5], [-30, 39, 4.6], [30, 41, 5.4], [-25, 35.5, 4], [26, 35, 4.8]] as [number, number, number][]) deadTree(x, z, h);
-  // soul-fire torches and war banners along the road
+  // torches and war banners along the road
   for (const [x, z] of [[-3.8, 41.5], [3.8, 41.5], [-3.8, 36.5], [3.8, 36.5]] as [number, number][]) {
-    block('log', 0.35, 2.4, 0.35, x, 1.2, z);
-    block('obs', 0.7, 0.3, 0.7, x, 2.5, z);
-    flame(x, 3.2, z);
-    post(x, z, 0.3);
+    lampPost(x, z, 2.4);
   }
   for (const side of [-1, 1]) {
     const bx = side * 7;
@@ -372,6 +394,39 @@ export function buildDarkCastle(): Village {
   deadTree(-26, 8, 5);
   deadTree(27, 11, 4.4);
 
+  // torches: lamp posts along the gate road and the plaza, wall torches round the courtyard, at the tower door and keep arch
+  for (const [x, z] of [[-3.4, 16], [3.4, 16], [-3.4, 4], [3.4, 4], [-3.4, -3], [3.4, -3]] as [number, number][]) lampPost(x, z);
+  for (let z = -28; z <= 20; z += 8) {
+    wallTorch(-WX + 0.8 + 0.1, 3.2, z, 1, 0);
+    wallTorch(WX - 0.8 - 0.1, 3.2, z, -1, 0);
+  }
+  for (const x of [-26, -14, 14, 26]) wallTorch(x, 3.2, WZ - 0.8 - 0.1, 0, -1); // inside face of the front wall
+  for (const x of [8, 20]) wallTorch(x, 3.2, -WX + 0.8 + 0.1, 0, 1); // inside face of the back wall
+  for (const dx of [-2.2, 2.2]) wallTorch(22 + dx, 2.6, -22 + 8 + 0.1, 0, 1); // by the tower door
+  for (const x of [-22.6, -15.4]) wallTorch(x, 2.6, -16 + 0.1, 0, 1); // by the keep arch
+
+  // loot chests: dark oak with iron bands, closed (chestN) and open with a glow (chestNOpen). Solid, so the hero stands in front.
+  const chestAt: [number, number, number][] = [[1, 8.5, 18], [2, 9, -1], [3, 28, -10]];
+  for (const [i, x, z] of chestAt) {
+    const mk = (g: THREE.Group, open: boolean) => {
+      pbox(g, 'plank', 1.3, 0.75, 0.9, 0, 0.38, 0);
+      pbox(g, iron, 1.36, 0.14, 0.96, 0, 0.62, 0);
+      pbox(g, iron, 0.14, 0.76, 0.96, -0.45, 0.38, 0);
+      pbox(g, iron, 0.14, 0.76, 0.96, 0.45, 0.38, 0);
+      const lid = pbox(g, 'plank', 1.3, 0.3, 0.9, 0, 0.9, 0);
+      if (open) {
+        lid.position.set(0, 1.22, -0.55);
+        lid.rotation.x = -1.7;
+        pbox(g, chestGlow, 1.0, 0.1, 0.6, 0, 0.78, 0);
+      } else {
+        pbox(g, gold, 0.2, 0.22, 0.08, 0, 0.8, 0.47);
+      }
+    };
+    mk(newProp('chest' + i, true, x, z), false);
+    mk(newProp('chest' + i + 'Open', false, x, z), true);
+    colliders.push({ minX: x - 0.75, maxX: x + 0.75, minZ: z - 0.55, maxZ: z + 0.55 });
+  }
+
   // Magic Seals on the floor (props: seal1-3)
   const sealGlyph = (g: THREE.Group) => {
     pbox(g, 'sand', 3.8, 0.08, 3.8, 0, 0.1, 0);
@@ -461,17 +516,33 @@ export function buildDarkCastle(): Village {
   }
 
   // =============================================================== lights
+  // 8 point lights in all: warm torch pools along the road and courtyard, cold blue in the tower, purple at the keep, lava glow
+  const warm = (x: number, y: number, z: number, i: number, d: number) => {
+    const l = new THREE.PointLight(0xffa24a, i, d, 1.3);
+    l.position.set(x, y, z);
+    return l;
+  };
+  const lApproach = warm(0, 4.5, 38, 9, 26);
+  const lGate = warm(0, 4.5, 19, 10, 28);
+  const lMid = warm(0, 4.5, 3, 10, 28);
+  const lPlaza = warm(10, 4.5, -8, 9, 26);
+  const lDoor = warm(22, 4, -11, 8, 20);
   const lTower = new THREE.PointLight(0x5aaaff, 5, 26, 1.4);
   lTower.position.set(tx, 5, tz);
-  const lYard = new THREE.PointLight(0x6aa0ff, 4, 38, 1.2);
-  lYard.position.set(0, 8, 6);
-  const lLavaL = new THREE.PointLight(0xff6a1f, 6, 30, 1.3);
-  lLavaL.position.set(-16, 2.2, 30.4);
-  const lLavaR = new THREE.PointLight(0xff6a1f, 6, 30, 1.3);
-  lLavaR.position.set(16, 2.2, 30.4);
+  const lLava = new THREE.PointLight(0xff6a1f, 7, 40, 1.2);
+  lLava.position.set(0, 2.2, 30.4);
   const lKeep = new THREE.PointLight(0xb070ff, 5, 18, 1.4);
   lKeep.position.set(-19, 4, KZ1 + 3);
-  group.add(lTower, lYard, lLavaL, lLavaR, lKeep);
+  const warmLights = [lApproach, lGate, lMid, lPlaza, lDoor];
+  group.add(lTower, lLava, lKeep, ...warmLights);
+  if (flameBits.length) {
+    const fm = mergeGeometries(flameBits, false);
+    flameBits.forEach((g) => g.dispose());
+    if (fm) {
+      geometries.push(fm);
+      group.add(new THREE.Mesh(fm, torchFlame));
+    }
+  }
 
   // ---- merge static blocks ----
   buckets.forEach((geos, k) => {
@@ -496,8 +567,9 @@ export function buildDarkCastle(): Village {
     update(t: number) {
       animated.forEach((a) => a.update(t));
       lTower.intensity = 5 + Math.sin(t * 3) * 0.6;
-      lLavaL.intensity = 6 + Math.sin(t * 2.3) * 0.9;
-      lLavaR.intensity = 6 + Math.sin(t * 2.9 + 1) * 0.9;
+      lLava.intensity = 7 + Math.sin(t * 2.3) * 1;
+      warmLights.forEach((l, i) => (l.intensity = [9, 10, 10, 9, 8][i] + Math.sin(t * (7 + i) + i) * 0.7 + Math.sin(t * 3.1 + i * 2) * 0.4));
+      torchFlame.emissiveIntensity = 2.4 + Math.sin(t * 9) * 0.3;
       lKeep.intensity = 5 + Math.sin(t * 4.2) * 0.8;
       for (const g of gated) {
         const on = props[g.prop].visible;

@@ -100,6 +100,8 @@ export interface Episode {
   scene?: SceneKind;
   /** Hour of day (0-24) the episode starts at; omit to keep the scene's default sky. */
   startHour?: number;
+  /** True: no Cheat Blocks (command blocks) appear in this episode. */
+  noCheats?: boolean;
   actors: ActorDef[];
   beats: Beat[];
 }

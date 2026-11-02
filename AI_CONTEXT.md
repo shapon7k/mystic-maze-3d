@@ -67,3 +67,6 @@
 
 ## Map 1: The Forgotten Forest (lp1)
 Scene `forest`: `ForestBuilder.ts` + coordinates in `forestLayout.ts` + mission in `episodeLP1.ts`. Picture, locations, props and limits: `Docs/level1-forest-map.md`. Tests: `tests/forest.test.ts`.
+
+## Level 4 (episode number 6) update
+Dark Castle: torches (stick + flame, merged mesh) and 5 warm point lights (8 lights total), 3 loot chests (`chest1-3` / `chest1Open-3Open`) used by every pickup in `episodeLP4.ts`; `Episode.noCheats` hides the Cheat Blocks (set on lp4).

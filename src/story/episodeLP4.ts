@@ -9,7 +9,8 @@ import { fight, approach, ouch } from './lostPrincess';
 /**
  * THE LOST PRINCESS - Level 4: The Dark Castle (Map 4, scene `darkcastle`, night; see DarkCastleBuilder.ts).
  * Start (0,41) -> Lava Bridge (0,32) -> main gate (0,26) -> courtyard; seals at (-14,10) (14,10) (0,-8);
- * Princess's Tower door at (22,-14).
+ * Princess's Tower door at (22,-14). Chests (items are taken from them): (8.5,18) potion, (9,-1) arrows, (28,-10) apple.
+ * No Cheat Blocks here (noCheats).
  */
 export const episodeLP4: Episode = {
   id: 'lp4',
@@ -20,6 +21,7 @@ export const episodeLP4: Episode = {
   summary: 'Black walls, blue light in the tower windows, and Dark Knights at the gate.',
   scene: 'darkcastle',
   startHour: 20.5,
+  noCheats: true,
   actors: [
     { id: 'hero', name: 'Aron', skin: 0, pos: [0, 41], yaw: Math.PI, hero: true },
     { id: 'k1', name: 'Dark Knight', skin: 7, weapon: 5, pos: [-3.4, 21.5], yaw: 0, hidden: false },
@@ -64,6 +66,14 @@ export const episodeLP4: Episode = {
     ...fight('k2', 2, 'skeleton-noise'),
     { type: 'toast', text: 'The gate guards are defeated' },
 
+    // supplies: every item the hero picks up comes out of a chest
+    { type: 'control', objective: 'Open the supply chest by the gate', target: [8.5, 19.8], radius: 1.6 },
+    { type: 'sfx', name: 'chest-open-and-close' },
+    { type: 'prop', name: 'chest1', show: false },
+    { type: 'prop', name: 'chest1Open', show: true },
+    { type: 'toast', text: 'From the chest: Health Potion', icon: 'potion' },
+    { type: 'wait', seconds: 0.8 },
+
     // 3. courtyard
     { type: 'control', objective: 'Cross the Courtyard', target: [-10, 14], radius: 3.5 },
     { type: 'appear', who: 'k3' },
@@ -85,11 +95,23 @@ export const episodeLP4: Episode = {
     { type: 'prop', name: 'seal2', show: false },
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 2/3' },
+    { type: 'control', objective: 'Open the chest in the courtyard', target: [9, 1.4], radius: 1.6 },
+    { type: 'sfx', name: 'chest-open-and-close' },
+    { type: 'prop', name: 'chest2', show: false },
+    { type: 'prop', name: 'chest2Open', show: true },
+    { type: 'toast', text: 'From the chest: Arrows x16', icon: 'arrow' },
+    { type: 'wait', seconds: 0.8 },
     { type: 'control', objective: 'Deactivate the third Magic Seal', target: [0, -8], radius: 1.8 },
     { type: 'anim', who: 'hero', anim: 'attack', seconds: 0.8, sfx: 'sword-swing' },
     { type: 'prop', name: 'seal3', show: false },
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 3/3' },
+    { type: 'control', objective: 'Open the chest by the Tower', target: [26, -10], radius: 1.6 },
+    { type: 'sfx', name: 'chest-open-and-close' },
+    { type: 'prop', name: 'chest3', show: false },
+    { type: 'prop', name: 'chest3Open', show: true },
+    { type: 'toast', text: 'From the chest: Golden Apple', icon: 'apple' },
+    { type: 'wait', seconds: 0.8 },
 
     // 5. the tower, and the twist
     { type: 'control', objective: 'Reach the Princess’s Tower door', target: [22, -8.6], radius: 2.4 },

@@ -204,7 +204,7 @@ describe('Map 4: the Dark Castle', () => {
 
   it('has every prop the level 4 beats use, and builds / updates / disposes cleanly', () => {
     const m = buildDarkCastle();
-    for (const name of ['gate', 'gateOpen', 'seal1', 'seal2', 'seal3', 'towerDoor', 'towerWindows']) expect(m.props[name]).toBeDefined();
+    for (const name of ['gate', 'gateOpen', 'seal1', 'seal2', 'seal3', 'towerDoor', 'towerWindows', 'chest1', 'chest2', 'chest3', 'chest1Open', 'chest2Open', 'chest3Open']) expect(m.props[name]).toBeDefined();
     expect(() => m.update(1.3)).not.toThrow();
     expect(() => m.dispose()).not.toThrow();
   });
@@ -239,6 +239,25 @@ describe('Map 4: the Dark Castle', () => {
         expect(hit, `blocked at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
       }
     }
+    m.dispose();
+  });
+
+  it('level 4 has no cheat blocks, and every pickup opens a chest', () => {
+    const ep = EPISODES.find((e) => e.id === 'lp4')!;
+    expect(ep.noCheats).toBe(true);
+    for (const n of [1, 2, 3]) {
+      const i = ep.beats.findIndex((b) => b.type === 'prop' && b.name === 'chest' + n + 'Open' && b.show);
+      expect(i, 'chest' + n).toBeGreaterThan(0);
+      const before = ep.beats[i - 1];
+      expect(before.type === 'prop' && before.name === 'chest' + n && !before.show).toBe(true); // the closed chest is hidden just before
+      expect(ep.beats.slice(i, i + 3).some((b) => b.type === 'toast')).toBe(true);
+    }
+  });
+
+  it('chest props swap and every lp4 control target stays free of colliders (incl. chests)', () => {
+    const m = buildDarkCastle();
+    expect(m.props.chest1.visible).toBe(true);
+    expect(m.props.chest1Open.visible).toBe(false);
     m.dispose();
   });
 

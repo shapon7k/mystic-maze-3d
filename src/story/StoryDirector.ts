@@ -869,7 +869,7 @@ export class StoryDirector {
     this.marker.position.set(beat.target[0], this.markerBase, beat.target[1]);
     this.marker.visible = true;
     this.curTarget = beat.target;
-    this.showCheats(hero, beat.target);
+    if (!this.episode.noCheats) this.showCheats(hero, beat.target);
     return (dt) => {
       this.moveHero(hero, dt);
       if (Math.hypot(hero.x - beat.target[0], hero.z - beat.target[1]) <= beat.radius) {
