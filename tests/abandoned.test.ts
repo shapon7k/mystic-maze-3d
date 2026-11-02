@@ -95,10 +95,12 @@ describe('Level 2: The Abandoned Village map', () => {
     w.dispose();
   });
 
-  it('the main street is never blocked (spawn to north gate)', () => {
+  it('the main street always has a free lane (the Map chest only blocks part of it)', () => {
     const w = buildAbandonedVillage();
     for (let z = 40; z >= -37; z -= 0.4) {
-      for (const c of w.colliders) expect(0 > c.minX - 0.4 && 0 < c.maxX + 0.4 && z > c.minZ - 0.4 && z < c.maxZ + 0.4, `street z=${z.toFixed(1)}`).toBe(false);
+      let free = false;
+      for (let x = -3; x <= 3 && !free; x += 0.2) free = !w.colliders.some((c) => x > c.minX - 0.4 && x < c.maxX + 0.4 && z > c.minZ - 0.4 && z < c.maxZ + 0.4);
+      expect(free, `street z=${z.toFixed(1)}`).toBe(true);
     }
     w.dispose();
   });
