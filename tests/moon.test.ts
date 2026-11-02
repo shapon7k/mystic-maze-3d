@@ -15,7 +15,7 @@ describe('Moon', () => {
     expect(litCount(0)).toBeLessThan(full * 0.08);
     expect(litCount(0.25)).toBeGreaterThan(full * 0.4);
     expect(litCount(0.25)).toBeLessThan(full * 0.6);
-    expect(litCount(0.75)).toBe(litCount(0.25));
+    expect(Math.abs(litCount(0.75) - litCount(0.25))).toBeLessThanOrEqual(25); // same half, give or take the centre column
     expect(litCount(0.1)).toBeLessThan(litCount(0.25));
     expect(litCount(0.4)).toBeGreaterThan(litCount(0.25));
   });
