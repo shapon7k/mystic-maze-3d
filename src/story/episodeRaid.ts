@@ -26,7 +26,7 @@ export const episodeRaid: Episode = {
   noCheats: true,
   actors: [
     { id: 'hero', name: 'You', skin: 0, pos: [0, 40], yaw: Math.PI, hero: true, weapon: 4 },
-    { id: 'kiko', name: 'Kiko', skin: 3, pos: [-3, 12], yaw: 0 },
+    { id: 'kiko', name: 'Kiko', skin: 3, pos: [-1.2, 12], yaw: 0 },
     { id: 'bran', name: 'Elder Bran', skin: 6, pos: [3.2, 0.5], yaw: Math.PI * 0.5 },
     { id: 'mara', name: 'Mara', skin: 4, pos: [-8, 3], yaw: Math.PI * 0.5 },
     { id: 'tomas', name: 'Tomas', skin: 5, pos: [8, 4], yaw: -Math.PI * 0.5 },
