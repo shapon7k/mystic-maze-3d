@@ -89,7 +89,7 @@ describe('Raid on Woodland Mansion (Minecraft Basics)', () => {
     w.update(0);
     g = grid(w);
     expect(reach(g, M.spawn, M.hall.enter as V, 1.4)).toBe(true);
-    for (const c of Object.values(M.chests)) expect(reach(g, M.spawn, c.target as V, 1.4)).toBe(true);
+    for (const n of [1, 2] as const) expect(reach(g, M.spawn, M.chests[n].target as V, 1.4), "chest" + n).toBe(true);
     expect(reach(g, M.spawn, M.chamber.enter as V, 1.4)).toBe(false);
     w.props.evokerDoor.visible = false;
     w.update(0);

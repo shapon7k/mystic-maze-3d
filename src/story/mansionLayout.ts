@@ -42,7 +42,7 @@ export const MANSION = {
   chests: {
     1: { chest: [-19.4, 10.5] as Vec2, target: [-16.8, 10.5] as Vec2 }, // library: the Iron Key
     2: { chest: [19.4, 10.5] as Vec2, target: [16.8, 10.5] as Vec2 }, // dining room: Golden Apple
-    3: { chest: [-4, -23.6] as Vec2, target: [-4, -21.2] as Vec2 }, // Evoker's chamber: Totem of Undying
+    3: { chest: [-4, -23.6] as Vec2, target: [-3.4, -22.3] as Vec2 }, // Evoker's chamber: Totem of Undying
   } as Record<1 | 2 | 3, { chest: Vec2; target: Vec2 }>,
   chestRadius: 1.6,
   leave: [0, 15.2] as Vec2,
