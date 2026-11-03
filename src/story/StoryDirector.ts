@@ -174,10 +174,11 @@ export class StoryDirector {
       const kind = def.kind ?? 'human';
       if (isQuadMob(kind)) {
         ch = createMob(kind);
-      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker') {
+      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager') {
         const zt = getMobTexture(kind);
         const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
         if (kind === 'vindicator') this.applyWeapon(pc, 5);
+        else if (kind === 'pillager') this.applyWeapon(pc, 3);
         else if (kind === 'evoker') pc.setWeapon(null);
         else if (kind !== 'zombie') this.applyWeapon(pc, 3);
         else pc.setWeapon(null);

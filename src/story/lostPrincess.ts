@@ -12,7 +12,7 @@ export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero
     { type: 'face', who: foe, toward: hero },
   ];
   // skeletons (bow in hand) shoot arrows instead of swinging
-  const archer = foe.startsWith('sk'); // actor ids starting with "sk" are skeletons
+  const archer = foe.startsWith('sk') || foe.startsWith('pl'); // ids starting with "sk" are skeletons, "pl" pillagers (crossbow)
   for (let i = 0; i < hits; i++) {
     if (archer) {
       out.push({ type: 'shoot', who: foe, at: hero }); // the arrow itself plays the hit sound and makes the hero flinch

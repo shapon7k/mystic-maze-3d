@@ -14,11 +14,19 @@ def remap(src: Image.Image) -> Image.Image:
     nose = src.crop((26, 2, 28, 6))
     out.paste(nose, (11, 11), nose)
     # body: coat (jacket box 8x18x6 at 0,38) top 12 rows; sides/back cropped from 6 to 4 px deep
-    cp(20, 38, 8, 6, 20, 16)      # top
-    cp(6, 44, 8, 12, 20, 20)      # front
-    cp(1, 44, 4, 12, 16, 20)      # right side (middle 4 of 6 px)
-    cp(15, 44, 4, 12, 28, 20)     # left side
-    cp(20, 44, 8, 12, 32, 20)     # back
+    bb = src.crop((6, 44, 14, 56)).getbbox()
+    if bb is None or bb[3] - bb[1] < 8:  # pillager: no jacket layer, use the body box at (16,20)
+        cp(22, 20, 8, 6, 20, 16)
+        cp(22, 26, 8, 12, 20, 20)
+        cp(17, 26, 4, 12, 16, 20)
+        cp(31, 26, 4, 12, 28, 20)
+        cp(36, 26, 8, 12, 32, 20)
+    else:
+      cp(20, 38, 8, 6, 20, 16)      # top
+      cp(6, 44, 8, 12, 20, 20)      # front
+      cp(1, 44, 4, 12, 16, 20)      # right side (middle 4 of 6 px)
+      cp(15, 44, 4, 12, 28, 20)     # left side
+      cp(20, 44, 8, 12, 32, 20)     # back
     # legs (0,22 box 4x12x4) -> right leg at 0,16 and left leg at 16,48
     cp(0, 22, 16, 16, 0, 16)
     cp(0, 22, 16, 16, 16, 48)

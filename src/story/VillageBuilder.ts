@@ -199,6 +199,9 @@ export function tiledBox(w: number, h: number, d: number, x: number, y: number, 
  * Builds the blocky daylight village of Lanternvale. Layout: dirt path along x = 0 from the south
  * entrance (z = +34) to the Labyrinth gate (z = -34), campfire at the centre, houses on both sides.
  */
+/** Where the Village Bell stands when the Raid episode shows it (x, z). */
+export const BELL: [number, number] = [-5, 7];
+
 export function buildVillage(): Village {
   const group = new THREE.Group();
   group.name = 'LanternvaleVillage';
@@ -394,12 +397,40 @@ export function buildVillage(): Village {
   allGeos.push(flameA.geometry, flameB.geometry);
   materials.push(flameB.material as THREE.Material);
 
+  // --- Village Bell (hidden until a story beat shows it; its collider only exists while visible) ---
+  const bellProp = new THREE.Group();
+  bellProp.position.set(BELL[0], 0, BELL[1]);
+  bellProp.visible = false;
+  const bellStone = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 });
+  const bellGold = new THREE.MeshStandardMaterial({ color: 0xf4c542, emissive: 0xc08a10, emissiveIntensity: 0.5, roughness: 0.5 });
+  materials.push(bellStone, bellGold);
+  const bellGeos: THREE.BufferGeometry[] = [];
+  const bellPart = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    bellGeos.push(g);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    bellProp.add(mesh);
+  };
+  bellPart(bellStone, 0.5, 2.6, 0.5, -0.9, 1.3, 0);
+  bellPart(bellStone, 0.5, 2.6, 0.5, 0.9, 1.3, 0);
+  bellPart(bellStone, 2.3, 0.4, 0.5, 0, 2.8, 0);
+  bellPart(bellGold, 0.9, 1.0, 0.9, 0, 2.0, 0);
+  bellPart(bellGold, 0.5, 0.3, 0.5, 0, 2.65, 0);
+  group.add(bellProp);
+  const bellCollider = { minX: BELL[0] - 1.3, maxX: BELL[0] + 1.3, minZ: BELL[1] - 0.5, maxZ: BELL[1] + 0.5 };
+
   return {
     group,
     colliders,
     bounds: 42,
-    props: {},
+    props: { bell: bellProp },
     update(time: number) {
+      const i = colliders.indexOf(bellCollider);
+      if (bellProp.visible && i < 0) colliders.push(bellCollider);
+      else if (!bellProp.visible && i >= 0) colliders.splice(i, 1);
+      bellProp.rotation.z = bellProp.visible ? Math.sin(time * 3) * 0.015 : 0;
       flameA.scale.y = 1 + Math.sin(time * 9) * 0.12;
       flameB.scale.y = 1 + Math.sin(time * 13 + 1) * 0.18;
       fireLight.intensity = 6 + Math.sin(time * 11) * 0.8 + Math.sin(time * 5.3) * 0.5;
@@ -407,6 +438,7 @@ export function buildVillage(): Village {
     },
     dispose() {
       allGeos.forEach((g) => g.dispose());
+      bellGeos.forEach((g) => g.dispose());
       clouds.children.forEach((c) => (c as THREE.Mesh).geometry.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

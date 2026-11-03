@@ -26,7 +26,7 @@ export type Shot =
 /** Item icons usable in `give` and `toast` beats (images in src/assets/items, registered in Skins.ts). */
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
-export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'creeper' | 'sheep' | 'cow' | 'pig';
+export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion';
 
 export interface ActorDef {
