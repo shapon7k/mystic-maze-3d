@@ -82,3 +82,6 @@ Real moon photos (transparent PNGs from the user, `src/assets/sky/moon/*.png`: f
 
 ## Raid on Woodland Mansion! (Minecraft Basics, ep 10)
 See Docs/woodland-mansion-map.md. Scene `mansion` (MansionBuilder.ts + mansionLayout.ts), episode `mansion` in episodeMansion.ts, mob kinds `vindicator` / `evoker` (Skins.ts, StoryDirector.ts). Tests: tests/mansion.test.ts.
+
+## Village Raid! (Minecraft Basics, ep 11)
+See Docs/village-raid-episode.md. Episode `raid` (episodeRaid.ts), Village Bell prop in VillageBuilder.ts, mob kind `pillager`.

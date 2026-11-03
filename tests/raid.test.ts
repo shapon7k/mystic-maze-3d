@@ -20,9 +20,7 @@ describe('Village Raid! (Minecraft Basics)', () => {
   it('every raider is defeated before the achievement', () => {
     const iAch = ep().beats.findIndex((b) => b.type === 'title' && b.sub === 'Hero of the Village');
     for (const id of ['pl1', 'pl2', 'pl3', 'v1', 'v2']) {
-      const k = ep().beats.findIndex((b) => b.type === 'anim' && b.who === 'hero' && b.anim === 'attack' && ep().beats.slice(0, iAch).some(() => true));
-      expect(k, id).toBeGreaterThan(0);
-      expect(ep().beats.some((b) => b.type === 'face' && b.who === id)).toBe(true);
+      expect(ep().beats.slice(0, iAch).some((b) => b.type === 'face' && b.who === id), id).toBe(true);
     }
     expect(ep().beats.some((b) => b.type === 'vanish' && b.who === 'evoker')).toBe(true);
   });
