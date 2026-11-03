@@ -13,9 +13,10 @@ import { episodeLP3 } from './episodeLP3';
 import { episodeLP4 } from './episodeLP4';
 import { episodeLP5 } from './episodeLP5';
 import { episodeLP6 } from './episodeLP6';
+import { episodeMansion } from './episodeMansion';
 
 /** All playable episodes, in order. Append new ones here. */
-export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6];
+export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6, episodeMansion];
 
 export function getEpisode(id: string): Episode | undefined {
   return EPISODES.find((e) => e.id === id);

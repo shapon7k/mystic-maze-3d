@@ -60,7 +60,7 @@ const TILES: Record<K, { url: string; color: number; tint?: number }> = {
   brick: { url: brickUrl, color: 0x2e1519 },
 };
 
-interface Tile {
+export interface Tile {
   tex: THREE.CanvasTexture | null;
   update(t: number): void;
 }
@@ -70,7 +70,7 @@ interface Tile {
  * the frames are stepped over time, otherwise only the first frame shows. No canvas (tests) gives a null texture
  * and the caller falls back to a flat colour.
  */
-function makeTile(url: string, anim?: { fps: number; pingpong?: boolean }): Tile {
+export function makeTile(url: string, anim?: { fps: number; pingpong?: boolean }): Tile {
   const none: Tile = { tex: null, update() {} };
   if (typeof document === 'undefined') return none;
   try {
