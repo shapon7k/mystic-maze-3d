@@ -120,3 +120,19 @@ describe('Level 2: The Abandoned Village map', () => {
     b.dispose();
   });
 });
+
+describe('Houses and leaves', () => {
+  it('every house has its doorway open (reachable inside the door) and solid walls elsewhere', () => {
+    const w = buildAbandonedVillage();
+    for (const h of A.houses) {
+      const dx = h.door === 'e' ? h.x1 - 0.25 : h.door === 'w' ? h.x0 + 0.25 : h.at;
+      const dz = h.door === 'n' ? h.z0 + 0.25 : h.door === 's' ? h.z1 - 0.25 : h.at;
+      expect(inside(w, dx, dz), `door of house at ${h.x0},${h.z0}`).toBe(false);
+      const wx = h.door === 'e' || h.door === 'w' ? dx : dx + 3.5;
+      const wz = h.door === 'e' || h.door === 'w' ? dz + 2.6 : dz;
+      // 2.6 m / 3.5 m along the same wall from the doorway is wall (windows are solid for movement)
+      if (h.door === 'e' || h.door === 'w') expect(inside(w, wx, Math.min(h.z1 - 0.25, wz)), 'wall beside door').toBe(true);
+    }
+    w.dispose();
+  });
+});

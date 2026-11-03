@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 import { createItemModel, disposeItemModel } from '../game/ItemModels';
 import { FOREST as F } from './forestLayout';
 import type { Vec2 } from './types';
@@ -40,13 +40,13 @@ export function buildForest(): Village {
   kinds.forEach((k, i) => {
     const t = paintTile(k, i + 1);
     if (t) textures.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? 0xffffff : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? tileTint(k) : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     materials.push(m);
     mats[k] = m;
   });
   // a deeper, older green than the village
   mats.grass.color.setHex(0x86b866);
-  mats.leaves.color.setHex(0x4f9a3a);
+  mats.leaves.color.setHex(0x6fb83e); // deeper forest green
   mats.stone.color.setHex(0x9a9aa6);
   const plain = (color: number, emissive = 0, ei = 0, opacity = 1) => {
     const m = new THREE.MeshStandardMaterial({

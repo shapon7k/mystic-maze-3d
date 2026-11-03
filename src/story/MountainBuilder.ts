@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 
 /**
  * The Mountain of Shadows for "The Lost Princess" level 3. One bounded map (x east, z south, bounds +-42)
@@ -39,13 +39,13 @@ export function buildMountain(): Village {
   kinds.forEach((k, i) => {
     const t = paintTile(k, i + 1);
     if (t) textures.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? 0xffffff : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? tileTint(k) : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     materials.push(m);
     mats[k] = m;
   });
   // gloomy tints: withered grass, cold dark rock, pale snow
   mats.grass.color.setHex(0x93a35f);
-  mats.leaves.color.setHex(0x6f8a4a);
+  mats.leaves.color.setHex(0x84a85a);
   mats.stone.color.setHex(0x6e6c84);
   mats.cobble.color.setHex(0x8c8ca2);
   mats.wool.color.setHex(0xdfe5f2);

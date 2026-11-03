@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, imageTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, imageTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 import craftFrontUrl from '../assets/blocks/crafting_front.png';
 import craftSideUrl from '../assets/blocks/crafting_side.png';
 import craftTopUrl from '../assets/blocks/crafting_top.png';
@@ -36,7 +36,7 @@ export function buildWild(): Village {
   kinds.forEach((k, i) => {
     const t = paintTile(k, i + 1);
     if (t) textures.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? 0xffffff : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? tileTint(k) : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     materials.push(m);
     mats[k] = m;
   });

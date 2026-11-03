@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paintTile, tiledBox, rng, TexKind, AabbCollider, Village } from './VillageBuilder';
+import { paintTile, tiledBox, rng, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 import { ABANDONED as A } from './abandonedLayout';
 import type { Vec2 } from './types';
 
@@ -35,13 +35,13 @@ export function buildAbandonedVillage(): Village {
   kinds.forEach((k, i) => {
     const t = paintTile(k, i + 1);
     if (t) textures.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? 0xffffff : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ map: t ?? undefined, color: t ? tileTint(k) : 0x888888, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     materials.push(m);
     mats[k] = m;
   });
   // withered, weathered, dusk-coloured
   mats.grass.color.setHex(0x9aa35e);
-  mats.leaves.color.setHex(0x7a8030);
+  mats.leaves.color.setHex(0xa6a040); // withered foliage
   mats.plank.color.setHex(0xa08a6e);
   mats.bark.color.setHex(0x8a7a66);
   mats.cobble.color.setHex(0xa4a4a4);
@@ -153,54 +153,106 @@ export function buildAbandonedVillage(): Village {
   for (let x = -2; x > -11; x -= 1.4) lay(x, 1 - (-2 - x) * 0.3, 2, 1.6);
   for (let x = 2; x < 11; x += 1.4) lay(x, -2.5, 2, 1.6);
 
-  // ---- ruined houses ----
-  const ruinWall = (x0: number, x1: number, z0: number, z1: number, h: number, rnd: () => number, gapAt: number | null) => {
-    const alongX = x1 - x0 > z1 - z0;
+  // ---- houses: proper walls with windows and a door, a stepped gable roof, a chimney; weathered, with a hole in the roof ----
+  const HH = 3.6; // wall height
+  const T = 0.5; // wall thickness
+  /** One wall of a house: foundation course, plank wall with window openings (sill + lintel), door opening with a lintel. */
+  const houseWall = (x0: number, x1: number, z0: number, z1: number, doorAt: number | null, rnd: () => number) => {
+    const alongX = x1 - x0 >= z1 - z0;
     const a0 = alongX ? x0 : z0;
     const a1 = alongX ? x1 : z1;
-    const gap: [number, number] | null = gapAt === null ? null : [gapAt - 1.2, gapAt + 1.2];
-    const cover: [number, number][] = gap ? [[a0, Math.max(a0, gap[0])], [Math.min(a1, gap[1]), a1]] : [[a0, a1]];
-    for (const [s0, s1] of cover) {
-      if (s1 - s0 < 0.2) continue;
-      if (alongX) collide(s0, s1, z0, z1);
-      else collide(x0, x1, s0, s1);
-      for (let s = s0; s < s1 - 0.01; s += 1.5) {
-        const e = Math.min(s + 1.5, s1);
-        const top = 0.9 + rnd() * (h - 0.9);
-        const w = e - s;
-        const c = (s + e) / 2;
-        const t = alongX ? [w, 0.9, z1 - z0] : [x1 - x0, 0.9, w];
-        block('cobble', t[0], 0.9, t[2], alongX ? c : (x0 + x1) / 2, 0.45, alongX ? (z0 + z1) / 2 : c);
-        if (top > 0.95) block('plank', alongX ? w : x1 - x0, top - 0.9, alongX ? z1 - z0 : w, alongX ? c : (x0 + x1) / 2, 0.9 + (top - 0.9) / 2, alongX ? (z0 + z1) / 2 : c);
+    const mid = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2;
+    const th = alongX ? z1 - z0 : x1 - x0;
+    const put = (k: TexKind, s0: number, s1: number, y0: number, y1: number) => {
+      if (s1 - s0 < 0.02 || y1 - y0 < 0.02) return;
+      if (alongX) block(k, s1 - s0, y1 - y0, th, (s0 + s1) / 2, (y0 + y1) / 2, mid);
+      else block(k, th, y1 - y0, s1 - s0, mid, (y0 + y1) / 2, (s0 + s1) / 2);
+    };
+    // openings along the wall: the door (floor to 2.7) and windows (1.3 to 2.5) about every 3 m
+    const open: [number, number, number, number][] = [];
+    if (doorAt !== null) open.push([doorAt - 1.1, doorAt + 1.1, 0, 2.7]);
+    const n = Math.max(1, Math.floor((a1 - a0 - 1.6) / 3));
+    for (let i = 0; i < n; i++) {
+      const c = a0 + 0.8 + ((a1 - a0 - 1.6) * (i + 0.5)) / n;
+      if (doorAt !== null && Math.abs(c - doorAt) < 2.4) continue;
+      open.push([c - 0.6, c + 0.6, 1.3, 2.5]);
+    }
+    open.sort((p, q) => p[0] - q[0]);
+    let cur = a0;
+    for (const [o0, o1, y0, y1] of open) {
+      put('plank', cur, o0, 0.5, HH);
+      put('plank', o0, o1, y1, HH); // lintel
+      if (y0 > 0) put('plank', o0, o1, 0.5, y0); // window sill
+      else put('bark', o0 - 0.12, o0, 0, y1 + 0.12), put('bark', o1, o1 + 0.12, 0, y1 + 0.12); // door posts
+      cur = o1;
+    }
+    put('plank', cur, a1, 0.5, HH);
+    put('cobble', a0, a1, 0, 0.5); // foundation
+    // collision: one box, split at the door
+    const gap = doorAt === null ? null : [doorAt - 1.1, doorAt + 1.1];
+    const cover: [number, number][] = gap ? [[a0, gap[0]], [gap[1], a1]] : [[a0, a1]];
+    for (const [s0, s1] of cover) if (s1 - s0 > 0.05) (alongX ? collide(s0, s1, z0, z1) : collide(x0, x1, s0, s1));
+    // a hanging shutter on one window, and a plank nailed across another
+    if (open.length > 1 && rnd() < 0.7) {
+      const w = open.find((o) => o[2] > 0);
+      if (w) {
+        const c = (w[0] + w[1]) / 2;
+        if (alongX) solid(plain(0x5a4630), 0.5, 1.1, 0.08, c + 0.7, 1.9, mid + (rnd() < 0.5 ? -1 : 1) * (th / 2 + 0.06));
+        else solid(plain(0x5a4630), 0.08, 1.1, 0.5, mid + (rnd() < 0.5 ? -1 : 1) * (th / 2 + 0.06), 1.9, c + 0.7);
       }
     }
   };
   for (const hd of A.houses) {
     const r = rng(hd.seed * 977);
-    const T = 0.5;
-    const H = 3.4;
-    const gx = (side: string) => (hd.door === side ? hd.at : null);
-    ruinWall(hd.x0, hd.x1, hd.z0, hd.z0 + T, H, r, gx('n'));
-    ruinWall(hd.x0, hd.x1, hd.z1 - T, hd.z1, H, r, gx('s'));
-    ruinWall(hd.x0, hd.x0 + T, hd.z0 + T, hd.z1 - T, H, r, gx('w'));
-    ruinWall(hd.x1 - T, hd.x1, hd.z0 + T, hd.z1 - T, H, r, gx('e'));
-    for (const [px, pz] of [[hd.x0, hd.z0], [hd.x1, hd.z0], [hd.x0, hd.z1], [hd.x1, hd.z1]] as [number, number][]) block('bark', 0.5, H + 0.5 - r() * 1.4, 0.5, px, (H + 0.5) / 2, pz);
+    ruinOne(hd, r);
+  }
+  function ruinOne(hd: (typeof A.houses)[number], r: () => number) {
+    const door = (side: string) => (hd.door === side ? hd.at : null);
+    houseWall(hd.x0, hd.x1, hd.z0, hd.z0 + T, door('n'), r);
+    houseWall(hd.x0, hd.x1, hd.z1 - T, hd.z1, door('s'), r);
+    houseWall(hd.x0, hd.x0 + T, hd.z0 + T, hd.z1 - T, door('w'), r);
+    houseWall(hd.x1 - T, hd.x1, hd.z0 + T, hd.z1 - T, door('e'), r);
+    for (const [px, pz] of [[hd.x0, hd.z0], [hd.x1, hd.z0], [hd.x0, hd.z1], [hd.x1, hd.z1]] as [number, number][]) {
+      const cx = px + (px === hd.x0 ? 0.2 : -0.2);
+      const cz = pz + (pz === hd.z0 ? 0.2 : -0.2);
+      block('bark', 0.5, HH + 0.15, 0.5, cx, (HH + 0.15) / 2, cz); // corner posts
+    }
     block('plank', hd.x1 - hd.x0 - 1, 0.06, hd.z1 - hd.z0 - 1, (hd.x0 + hd.x1) / 2, 0.05, (hd.z0 + hd.z1) / 2); // floor
-    // half-collapsed roof: a few panels and bare beams
+    // stepped gable roof: ridge along the longer side, a hole torn in it on the side away from the street
+    const alongX = hd.x1 - hd.x0 >= hd.z1 - hd.z0;
+    const L = alongX ? hd.x1 - hd.x0 : hd.z1 - hd.z0; // ridge length
+    const Sx = alongX ? hd.z1 - hd.z0 : hd.x1 - hd.x0; // span across
     const cxm = (hd.x0 + hd.x1) / 2;
     const czm = (hd.z0 + hd.z1) / 2;
-    for (let i = 0; i < 3; i++) block('bark', hd.x1 - hd.x0 + 0.6, 0.3, 0.3, cxm, H + 0.8, hd.z0 + 1.2 + ((hd.z1 - hd.z0 - 2.4) / 2) * i);
-    const side = r() < 0.5 ? -1 : 1;
-    block('roof', (hd.x1 - hd.x0) / 2, 0.3, hd.z1 - hd.z0 + 0.4, cxm + (side * (hd.x1 - hd.x0)) / 4, H + 1.0, czm);
+    const holeAt = (r() - 0.5) * (L - 4); // centre of the hole along the ridge
+    for (let i = 0; i * 0.9 * 2 < Sx + 1 - 0.8; i++) {
+      const w = Sx + 1 - i * 1.8;
+      const y = HH + 0.25 + i * 0.5;
+      const len = L + 1;
+      const hole = i === 1 || i === 2;
+      const parts: [number, number][] = hole ? [[-len / 2, holeAt - 1], [holeAt + 1, len / 2]] : [[-len / 2, len / 2]];
+      for (const [p0, p1] of parts) {
+        if (p1 - p0 < 0.05) continue;
+        if (alongX) block('roof', p1 - p0, 0.5, w, cxm + (p0 + p1) / 2, y, czm);
+        else block('roof', w, 0.5, p1 - p0, cxm, y, czm + (p0 + p1) / 2);
+      }
+      // gable ends: plank infill under the roof
+      const gw = Sx - i * 1.8 - 0.4;
+      if (gw > 0.4) for (const e of [-1, 1]) {
+        if (alongX) block('plank', 0.4, 0.5, gw, hd.x0 + (e < 0 ? 0.2 : L - 0.2), y, czm);
+        else block('plank', gw, 0.5, 0.4, cxm, y, hd.z0 + (e < 0 ? 0.2 : L - 0.2));
+      }
+    }
     // a table in the far corner (inside, away from the doorway)
     const tcx = hd.door === 'e' ? hd.x0 + 1.5 : hd.door === 'w' ? hd.x1 - 1.5 : cxm;
-    const tcz = hd.door === 'n' ? hd.z1 - 1.5 : hd.door === 's' ? hd.z0 + 1.5 : hd.door === 'e' || hd.door === 'w' ? hd.z0 + 1.5 : czm;
+    const tcz = hd.door === 'n' ? hd.z1 - 1.5 : hd.door === 's' ? hd.z0 + 1.5 : hd.z0 + 1.5;
     block('plank', 1.2, 0.8, 0.8, tcx, 0.4, tcz);
     collideAt(tcx, tcz, 1.3, 0.9);
-    // chimney in the corner away from the street
-    const chx = hd.x0 + 0.5 + (hd.x0 < 0 ? 0 : hd.x1 - hd.x0 - 1);
-    block('cobble', 1, 4.6, 1, chx, 2.3, hd.z0 + 0.5);
-    solid(ash, 0.5, 0.1, 0.5, chx, 4.65, hd.z0 + 0.5);
+    // chimney on the wall away from the street, rising above the roof
+    const chx = hd.x0 < 0 ? hd.x0 + 0.5 : hd.x1 - 0.5;
+    block('cobble', 1, HH + 2.6, 1, chx, (HH + 2.6) / 2, hd.z0 + 0.5);
+    block('cobble', 1.3, 0.3, 1.3, chx, HH + 2.75, hd.z0 + 0.5);
+    solid(ash, 0.5, 0.1, 0.5, chx, HH + 2.95, hd.z0 + 0.5);
     // broken door leaning on the frame
     const dx = hd.door === 'e' ? hd.x1 : hd.door === 'w' ? hd.x0 : hd.at;
     const dz = hd.door === 'n' ? hd.z0 : hd.door === 's' ? hd.z1 : hd.at;
