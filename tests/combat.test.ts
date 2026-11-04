@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { WEAPONS } from '../src/game/Skins';
 import { EPISODES } from '../src/story/episodes';
-import { DODGE_IFRAMES, HERO_MAX_HP, HeroTimers, WEAPON_STATS, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from '../src/story/Combat';
+import { mobVoiceGain, DODGE_IFRAMES, HERO_MAX_HP, HeroTimers, WEAPON_STATS, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from '../src/story/Combat';
 
 describe('Combat rules', () => {
   it('every weapon has stats; bows are ranged, swords are not', () => {
@@ -63,6 +63,15 @@ describe('Combat rules', () => {
     expect(t.canDodge).toBe(false);
     t.update(1);
     expect(t.canDodge).toBe(true);
+  });
+
+  it('mob voices are loud when near, fade out, and silent when far or absent', () => {
+    expect(mobVoiceGain(2)).toBe(1);
+    expect(mobVoiceGain(10)).toBeGreaterThan(0);
+    expect(mobVoiceGain(10)).toBeLessThan(1);
+    expect(mobVoiceGain(16)).toBe(0);
+    expect(mobVoiceGain(40)).toBe(0);
+    expect(mobVoiceGain(Infinity)).toBe(0);
   });
 
   it('episodes now contain real battles', () => {

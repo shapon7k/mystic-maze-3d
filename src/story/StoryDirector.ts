@@ -25,7 +25,7 @@ import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
-import { ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
+import { mobVoiceGain, ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
 
 export interface StoryCallbacks {
   /** Dialogue line (typed out progressively). `null` hides the box. */
@@ -74,6 +74,8 @@ interface Actor {
   ground: number;
   /** Speed (m/s) of a fight movement this frame (0 = none); drives the walking pose. */
   moving: number;
+  kind: string;
+  scale: number;
 }
 
 interface Foe {
@@ -110,6 +112,12 @@ const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcf
 /** How far the camera keeps away from a wall face (the near plane would otherwise show the wall's inside). */
 const CAM_WALL_MARGIN = 0.35;
 const HERO_RADIUS = 0.45;
+/** Sound effects that are a mob's voice, and the body kinds that can make each one. */
+const MOB_VOICES: Record<string, string[]> = {
+  'zombie-sounds': ['zombie', 'husk', 'bogged'],
+  'skeleton-noise': ['skeleton', 'ice_skeleton'],
+  'villager-sound-effect': ['human', 'vindicator', 'evoker', 'pillager'],
+};
 const WALKER_RADIUS = 0.35;
 const CAM_DIST = 4.2;
 const TYPE_CPS = 40;
@@ -253,7 +261,7 @@ export class StoryDirector {
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
       });
-      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3, moving: 0 });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3, moving: 0, kind, scale: def.scale ?? 1 });
     }
     if (typeof episode.startHour === 'number') {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
@@ -273,6 +281,34 @@ export class StoryDirector {
     if (!this.controlling) return;
     this.yaw -= dx * 0.005 * this.lookSensitivity;
     this.pitch = Math.max(-0.6, Math.min(0.45, this.pitch + dy * 0.004 * this.lookSensitivity));
+  }
+
+  /**
+   * Plays a sound effect. Mob voices (zombie, skeleton, villager/illager) only play near the mob that makes them:
+   * full volume within MOB_NEAR metres of the hero, fading out to silence at MOB_FAR, and nothing if no such mob is around.
+   */
+  private sfx(name: string, volume = 1, source?: Actor) {
+    const kinds = MOB_VOICES[name];
+    if (!kinds) {
+      this.cb.onSfx?.(name, volume);
+      return;
+    }
+    const hero = this.actors.get('hero');
+    if (!hero) return;
+    let best = Infinity;
+    const consider = (a: Actor) => {
+      const d = Math.hypot(a.x - hero.x, a.z - hero.z);
+      if (d < best) best = d;
+    };
+    if (source) consider(source);
+    else {
+      this.actors.forEach((a) => {
+        if (a === hero || !a.ch.root.visible || a.fall >= 1) return;
+        if (kinds.includes(a.kind) || (name === 'zombie-sounds' && a.scale > 1)) consider(a);
+      });
+    }
+    const v = volume * mobVoiceGain(best);
+    if (v > 0.03) this.cb.onSfx?.(name, v);
   }
 
   /** Attack button (only during a `battle` beat). */
@@ -534,7 +570,7 @@ export class StoryDirector {
         const total = beat.seconds ?? 1.2;
         if (a && !this.skipping) {
           if (beat.anim === 'attack') this.autoActionShot(beat.who);
-          if (beat.sfx) this.cb.onSfx?.(beat.sfx);
+          if (beat.sfx) this.sfx(beat.sfx);
           switch (beat.anim) {
             case 'wave': a.ch.triggerEmote(0); break;
             case 'cheer': a.ch.triggerEmote(1); break;
@@ -576,7 +612,7 @@ export class StoryDirector {
         return () => true;
       }
       case 'sfx':
-        if (!this.skipping) this.cb.onSfx?.(beat.name, beat.volume);
+        if (!this.skipping) this.sfx(beat.name, beat.volume);
         return () => true;
       case 'music':
         this.cb.onMusic?.(beat.name, beat.volume, beat.loop);
@@ -1112,7 +1148,7 @@ export class StoryDirector {
         f.a.walk = null;
         f.a.moving = 0;
         f.a.ch.setDefending(false);
-        if (beat.cry) this.cb.onSfx?.(beat.cry);
+        if (beat.cry) this.sfx(beat.cry, 1, f.a);
       } else {
         f.flinch = 0.28;
         f.wind = 0; // a hit interrupts the wind-up

@@ -147,3 +147,11 @@ export interface CombatUi {
   /** True when the hero has just fallen and the fight is about to restart. */
   down: boolean;
 }
+
+/** A mob's voice is heard at full volume within MOB_NEAR metres and fades to silence at MOB_FAR. */
+export const MOB_NEAR = 4;
+export const MOB_FAR = 16;
+export function mobVoiceGain(distance: number): number {
+  if (!isFinite(distance)) return 0;
+  return Math.max(0, Math.min(1, (MOB_FAR - distance) / (MOB_FAR - MOB_NEAR)));
+}
