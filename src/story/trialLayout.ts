@@ -16,7 +16,7 @@ export const TRIAL = {
   spawn: [0, 39] as Vec2,
   kiko: [1.6, 37] as Vec2,
   shell: { x0: -11, x1: 11, z0: -39, z1: 42 },
-  door1: { z: 25.5, half: 1.5, target: [0, 23.4] as Vec2 },
+  door1: { z: 25.5, half: 1.5, target: [0, 27.8] as Vec2 },
   roomA: { x0: -10, x1: 10, z0: 7, z1: 25 },
   door2: { z: 6.5, half: 1.5, target: [0, 8.6] as Vec2 },
   roomB: { x0: -10, x1: 10, z0: -24, z1: -6 },
