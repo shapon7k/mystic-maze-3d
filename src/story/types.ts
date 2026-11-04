@@ -27,7 +27,7 @@ export type Shot =
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal';
 
 export interface ActorDef {
   id: string;

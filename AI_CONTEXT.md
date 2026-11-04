@@ -91,3 +91,6 @@ See Docs/trial-chambers-map.md. Scene `trial` (TrialBuilder.ts, trialLayout.ts),
 
 ## Secret of the Desert Temple (Minecraft Basics, ep 13)
 See Docs/desert-temple-map.md. Scene `temple` (TempleBuilder.ts, templeLayout.ts), episode `temple` (episodeTemple.ts), mob kind `husk`. Tests: tests/temple.test.ts.
+
+## Map 6: The Crystal Cavern (lp6)
+Scene `crystal`: `CrystalBuilder.ts` + `crystalLayout.ts` + `episodeLP6.ts` (battle underground, Ending on the surface plaza). Doc: `Docs/level6-crystal-cavern-map.md`. Tests: `tests/crystal.test.ts`. `CastleBuilder` is no longer used by any episode.

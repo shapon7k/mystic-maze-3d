@@ -17,6 +17,7 @@ import { buildDarkCastle } from '../src/story/DarkCastleBuilder';
 import { buildForest } from '../src/story/ForestBuilder';
 import { buildAbandonedVillage } from '../src/story/AbandonedVillageBuilder';
 import { buildTower } from '../src/story/TowerBuilder';
+import { buildCrystal } from '../src/story/CrystalBuilder';
 import { SOUNDS } from '../src/game/Sounds';
 import { skyAtHour, clockLabel } from '../src/story/Atmosphere';
 
@@ -166,15 +167,16 @@ describe('The Lost Princess', () => {
     const forest = buildForest();
     const abandoned = buildAbandonedVillage();
     const tower = buildTower();
+    const crystal = buildCrystal();
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : ep.scene === 'mountain' ? mountain : ep.scene === 'darkcastle' ? darkcastle : ep.scene === 'forest' ? forest : ep.scene === 'abandoned' ? abandoned : ep.scene === 'tower' ? tower : village;
+      const world = ep.scene === 'kingdom' ? kingdom : ep.scene === 'castle' ? castle : ep.scene === 'wild' ? wild : ep.scene === 'mountain' ? mountain : ep.scene === 'darkcastle' ? darkcastle : ep.scene === 'forest' ? forest : ep.scene === 'abandoned' ? abandoned : ep.scene === 'tower' ? tower : ep.scene === 'crystal' ? crystal : village;
       for (const b of ep.beats) if (b.type === 'prop') expect(Object.keys(world.props)).toContain(b.name);
     }
   });
 
   it('no control target sits inside a collider', () => {
     for (const ep of lp) {
-      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : ep.scene === 'mountain' ? buildMountain() : ep.scene === 'darkcastle' ? buildDarkCastle() : ep.scene === 'forest' ? buildForest() : ep.scene === 'abandoned' ? buildAbandonedVillage() : ep.scene === 'tower' ? buildTower() : buildVillage();
+      const world = ep.scene === 'kingdom' ? buildKingdom() : ep.scene === 'castle' ? buildCastle() : ep.scene === 'wild' ? buildWild() : ep.scene === 'mountain' ? buildMountain() : ep.scene === 'darkcastle' ? buildDarkCastle() : ep.scene === 'forest' ? buildForest() : ep.scene === 'abandoned' ? buildAbandonedVillage() : ep.scene === 'tower' ? buildTower() : ep.scene === 'crystal' ? buildCrystal() : buildVillage();
       for (const b of ep.beats) {
         if (b.type !== 'control') continue;
         // props shown by earlier beats can add colliders; static ones must still leave the target free
@@ -199,11 +201,11 @@ describe('The Lost Princess', () => {
 });
 
 describe('Map 4: the Dark Castle', () => {
-  it('level 4 plays on its own map, level 5 on the tower map, level 6 keeps the interior castle', () => {
+  it('level 4 plays on its own map, level 5 on the tower map, level 6 on the Crystal Cavern map', () => {
     const lp = EPISODES.filter((e) => e.id.startsWith('lp'));
     expect(lp.find((e) => e.id === 'lp4')!.scene).toBe('darkcastle');
     expect(lp.find((e) => e.id === 'lp5')!.scene).toBe('tower');
-    expect(lp.find((e) => e.id === 'lp6')!.scene).toBe('castle');
+    expect(lp.find((e) => e.id === 'lp6')!.scene).toBe('crystal');
   });
 
   it('has every prop the level 4 beats use, and builds / updates / disposes cleanly', () => {
