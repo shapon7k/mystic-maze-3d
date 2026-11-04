@@ -97,3 +97,6 @@ Scene `crystal`: `CrystalBuilder.ts` + `crystalLayout.ts` + `episodeLP6.ts` (bat
 
 ## Combat
 Story fights are real-time (attack, dodge, weapon choice, health). See Docs/combat-system.md; rules in src/story/Combat.ts; `fight()` in lostPrincess.ts returns a `battle` beat.
+
+## Planned
+Offline 2-player co-op: see Docs/multiplayer-plan.md (not implemented).
