@@ -8,6 +8,8 @@ import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
 import { ITEM_ICONS, WEAPONS } from '../game/Skins';
 import { CombatUi } from '../story/Combat';
+import { gfxLog, GfxEntry } from '../story/GraphicsLog';
+import { Bug } from 'lucide-react';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
@@ -29,6 +31,7 @@ interface StoryHUDProps {
   onDodge: () => void;
   onWeapon: (index: number) => void;
   onSkip: () => void;
+  onMarkBug: () => void;
   onExit: () => void;
   onReplay: () => void;
   /** Title of the next story episode (end card shows a Next Story button when set). */
@@ -37,11 +40,23 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onSkip, onMarkBug, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
   const [weaponsOpen, setWeaponsOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [logs, setLogs] = useState<GfxEntry[]>(() => [...gfxLog.all()]);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => gfxLog.subscribe(() => setLogs([...gfxLog.all()])), []);
+  const copyLog = () => {
+    try {
+      void navigator.clipboard.writeText(gfxLog.toText()).then(() => setCopied(true));
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable: the text is still readable in the panel
+    }
+  };
   const inFight = !!ui.combat;
   const fightRef = useRef({ weapon: 0 });
   fightRef.current.weapon = ui.combat?.weapon ?? 0;
@@ -129,11 +144,42 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
           </button>
         )}
         {!ui.end && (
+          <button type="button" aria-label="Graphics bug log" onClick={() => setLogOpen((o) => !o)} className="relative h-9 px-2 rounded bg-slate-900/80 border border-slate-600/60 text-slate-200 flex items-center gap-1 text-xs cursor-pointer active:scale-95">
+            <Bug className="w-4 h-4" />
+            {logs.length > 0 && <span className="font-mono">{logs.length}</span>}
+          </button>
+        )}
+        {!ui.end && (
           <button type="button" aria-label="Exit story" onClick={onExit} className="w-9 h-9 rounded bg-slate-900/80 border border-slate-600/60 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95">
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
+
+
+      {/* Graphics bug log */}
+      {logOpen && (
+        <div className="absolute top-14 right-2 sm:right-3 w-[92%] max-w-lg max-h-[62%] z-40 pointer-events-auto flex flex-col rounded bg-slate-950/95 border border-slate-500/70 text-slate-100">
+          <div className="flex items-center gap-2 p-2 border-b border-slate-600/60 text-xs sm:text-sm">
+            <span className="font-bold mr-auto">Graphics log ({logs.length})</span>
+            <button type="button" onClick={onMarkBug} className="px-2 py-1 rounded bg-amber-600 text-black font-bold cursor-pointer active:scale-95">Mark bug here</button>
+            <button type="button" onClick={copyLog} className="px-2 py-1 rounded bg-slate-700 cursor-pointer active:scale-95">{copied ? 'Copied' : 'Copy'}</button>
+            <button type="button" onClick={() => gfxLog.clear()} className="px-2 py-1 rounded bg-slate-700 cursor-pointer active:scale-95">Clear</button>
+            <button type="button" aria-label="Close log" onClick={() => setLogOpen(false)} className="px-2 py-1 rounded bg-slate-700 cursor-pointer active:scale-95">X</button>
+          </div>
+          <div className="overflow-y-auto p-2 text-[10px] sm:text-xs font-mono leading-snug select-text" style={{ touchAction: 'pan-y' }}>
+            {logs.length === 0 && <div className="text-slate-400">No problems found yet.</div>}
+            {[...logs].reverse().map((e) => (
+              <div key={e.id} className="mb-1.5">
+                <span className={e.kind === 'blink' ? 'text-amber-300' : e.kind === 'error' ? 'text-red-400' : e.kind === 'manual' ? 'text-cyan-300' : 'text-fuchsia-300'}>[{e.kind}]</span> {e.at} {e.episode} beat {e.beat}
+                {e.cam ? ` cam(${e.cam.map((x) => x.toFixed(1)).join(',')})` : ''}
+                {e.hero ? ` hero(${e.hero.map((x) => x.toFixed(1)).join(',')})` : ''}
+                <div className="text-slate-300">{e.msg}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Time of day */}
       {ui.clock && (

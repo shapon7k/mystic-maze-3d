@@ -126,11 +126,19 @@ export function buildTrial(): Village {
       const s1 = cuts[i + 1];
       if (s1 - s0 < 0.05) continue;
       put('brick', s0, s1, 0, H);
-      put('ox', s0, s1, 3.4, 3.8);
+      // the oxidized band stands 6 cm proud of the wall and stops 2 cm short of each doorway edge: a band sharing the wall's
+      // faces made the two textures flicker ("z-fighting")
+      bandPut(s0 + 0.02, s1 - 0.02);
       if (alongX) collide(s0, s1, z0, z1);
       else collide(x0, x1, s0, s1);
     }
     for (const [a, b] of sorted) put('brick', a, b, 4.4, H); // lintel
+    function bandPut(s0: number, s1: number) {
+      if (s1 - s0 < 0.02) return;
+      const t = 0.12;
+      if (alongX) block('ox', s1 - s0, 0.4, z1 - z0 + t, (s0 + s1) / 2, 3.6, (z0 + z1) / 2);
+      else block('ox', x1 - x0 + t, 0.4, s1 - s0, (x0 + x1) / 2, 3.6, (s0 + s1) / 2);
+    }
   };
 
   // ---- floor and ceiling ----
@@ -141,8 +149,8 @@ export function buildTrial(): Village {
   block('tuff', S.x1 - S.x0 + 2, 0.4, lenZ + 2, 0, H + 0.2, midZ);
   block('tuff', 240, 0.2, 240, 0, -0.3, 0); // the rock around the chambers
   block('cut', 2.6, 0.04, 80, 0, 0.02, midZ - 0.5); // a copper-tiled walkway down the middle (visual only)
-  block('exp', 20, 0.04, 17, 0, 0.03, 16);
-  block('exp', 20, 0.04, 17, 0, 0.03, -15);
+  block('exp', 20, 0.04, 17, 0, 0.06, 16);
+  block('exp', 20, 0.04, 17, 0, 0.06, -15);
 
   // ---- walls ----
   wall(-4, -3, 26, 42); // C1
