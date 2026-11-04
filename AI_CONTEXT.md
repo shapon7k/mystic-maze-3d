@@ -88,3 +88,6 @@ See Docs/village-raid-episode.md. Episode `raid` (episodeRaid.ts), Village Bell 
 
 ## Trial Chambers (Minecraft Basics, ep 12)
 See Docs/trial-chambers-map.md. Scene `trial` (TrialBuilder.ts, trialLayout.ts), episode `trial` (episodeTrial.ts), mob kind `bogged`. Tests: tests/trial.test.ts.
+
+## Secret of the Desert Temple (Minecraft Basics, ep 13)
+See Docs/desert-temple-map.md. Scene `temple` (TempleBuilder.ts, templeLayout.ts), episode `temple` (episodeTemple.ts), mob kind `husk`. Tests: tests/temple.test.ts.
