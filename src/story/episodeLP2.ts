@@ -4,7 +4,7 @@
  */
 
 import { Episode } from './types';
-import { fight, approach } from './lostPrincess';
+import { fight, approach, chestShot } from './lostPrincess';
 import { ABANDONED as A } from './abandonedLayout';
 
 /**
@@ -71,6 +71,7 @@ export const episodeLP2: Episode = {
 
     // 4. health potion
     { type: 'control', objective: 'Open the chest in the market shed', target: A.potion.target, radius: A.potion.radius },
+    ...chestShot(A.potion.chest, 'left'),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest1', show: false },
     { type: 'prop', name: 'chest1Open', show: true },
@@ -81,6 +82,7 @@ export const episodeLP2: Episode = {
     // 5. castle map
     { type: 'time', hour: 20, seconds: 5 },
     { type: 'control', objective: 'Open the chest on the Map square', target: A.mapChest.target, radius: A.mapChest.radius },
+    ...chestShot(A.mapChest.chest),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest2', show: false },
     { type: 'prop', name: 'chest2Open', show: true },

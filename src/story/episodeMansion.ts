@@ -4,7 +4,7 @@
  */
 
 import { Episode } from './types';
-import { fight, approach, ouch } from './lostPrincess';
+import { fight, approach, ouch, chestShot } from './lostPrincess';
 import { MANSION as M } from './mansionLayout';
 
 /**
@@ -62,6 +62,7 @@ export const episodeMansion: Episode = {
     // library: Iron Key
     { type: 'say', who: 'hero', text: 'A locked iron door at the far end. There must be a key in one of the side rooms.', shot: { kind: 'close', on: 'hero' } },
     { type: 'control', objective: 'Search the library (west)', target: M.chests[1].target as [number, number], radius: M.chestRadius },
+    ...chestShot(M.chests[1].chest, 'left'),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest1', show: false },
     { type: 'prop', name: 'chest1Open', show: true },
@@ -70,6 +71,7 @@ export const episodeMansion: Episode = {
 
     // dining room: Golden Apple
     { type: 'control', objective: 'Search the dining room (east)', target: M.chests[2].target as [number, number], radius: M.chestRadius },
+    ...chestShot(M.chests[2].chest),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest2', show: false },
     { type: 'prop', name: 'chest2Open', show: true },
@@ -104,6 +106,7 @@ export const episodeMansion: Episode = {
 
     // the Totem
     { type: 'control', objective: 'Open the Totem chest', target: M.chests[3].target as [number, number], radius: M.chestRadius },
+    ...chestShot(M.chests[3].chest),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest3', show: false },
     { type: 'prop', name: 'chest3Open', show: true },

@@ -4,7 +4,7 @@
  */
 
 import { Episode } from './types';
-import { fight, approach, ouch } from './lostPrincess';
+import { fight, approach, ouch, chestShot } from './lostPrincess';
 import { TRIAL as T } from './trialLayout';
 
 const Z = T.zombies;
@@ -98,6 +98,7 @@ export const episodeTrial: Episode = {
     // vault 1
     { type: 'say', who: 'kiko', text: 'A Vault in the east wall! Use the key!', shot: { kind: 'two', a: 'hero', b: 'kiko' } },
     { type: 'control', objective: 'Open the Vault', target: T.vault1.target, radius: T.vaultRadius },
+    ...chestShot(T.vault1.at),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'toast', text: 'Used: Trial Key', icon: 'key' },
     { type: 'prop', name: 'vault1', show: false },
@@ -158,6 +159,7 @@ export const episodeTrial: Episode = {
     { type: 'control', objective: 'Enter the Vault chamber', target: T.chamber.enter, radius: 2.5 },
     { type: 'say', who: 'kiko', text: 'The Ominous Vault... the best loot in the whole Chamber!', shot: { kind: 'two', a: 'hero', b: 'kiko' } },
     { type: 'control', objective: 'Open the Ominous Vault', target: T.vault2.target, radius: T.vaultRadius },
+    ...chestShot(T.vault2.at),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'toast', text: 'Used: Ominous Trial Key', icon: 'key' },
     { type: 'prop', name: 'vault2', show: false },

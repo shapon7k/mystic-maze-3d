@@ -154,6 +154,23 @@ export class CameraDirector {
         }
         return true;
       }
+      case 'side': {
+        const a = poses(shot.a);
+        if (!a) return false;
+        const dx = shot.at[0] - a.x;
+        const dz = shot.at[1] - a.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len;
+        const uz = dz / len;
+        const sgn = shot.side === 'left' ? -1 : 1;
+        const mx = (a.x + shot.at[0]) / 2;
+        const mz = (a.z + shot.at[1]) / 2;
+        const dist = Math.max(3.4, len * 1.2 + 2.4);
+        // to the right (or left) of the line hero -> target, a little behind the hero, so both the hero's hands and the chest show
+        outPos.set(mx + -uz * sgn * dist - ux * 0.9, 1.7 + (a.y ?? 0), mz + ux * sgn * dist - uz * 0.9);
+        outLook.set(mx, 0.95 + (a.y ?? 0), mz);
+        return true;
+      }
       case 'crane': {
         const [cx, cz] = shot.at;
         const k = smooth(t / (shot.seconds ?? 8));

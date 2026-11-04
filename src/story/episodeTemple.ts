@@ -4,7 +4,7 @@
  */
 
 import { Episode, Beat, Vec2 } from './types';
-import { fight, approach, ouch } from './lostPrincess';
+import { fight, approach, ouch, chestShot } from './lostPrincess';
 import { TEMPLE as T } from './templeLayout';
 
 type HK = keyof typeof T.husks;
@@ -14,6 +14,7 @@ const come = (id: HK, wait = false): Beat => ({ type: 'walk', who: id, to: T.hus
 const kikoAt = (p: Vec2): Beat => ({ type: 'appear', who: 'kiko', at: p });
 const chest = (n: 1 | 2 | 3 | 4 | 5, objective: string, text: string, icon: 'key' | 'potion' | 'diamond' | 'apple' | 'ender-pearl'): Beat[] => [
   { type: 'control', objective, target: T.chests[n].target, radius: T.chestRadius },
+  ...chestShot(T.chests[n].chest, n === 1 ? 'left' : 'right'),
   { type: 'sfx', name: 'chest-open-and-close' },
   { type: 'prop', name: 'chest' + n, show: false },
   { type: 'prop', name: 'chest' + n + 'Open', show: true },

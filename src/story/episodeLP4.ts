@@ -4,7 +4,7 @@
  */
 
 import { Episode } from './types';
-import { fight, approach, ouch } from './lostPrincess';
+import { fight, approach, ouch, chestShot } from './lostPrincess';
 
 /**
  * THE LOST PRINCESS - Level 4: The Dark Castle (Map 4, scene `darkcastle`, night; see DarkCastleBuilder.ts).
@@ -69,6 +69,7 @@ export const episodeLP4: Episode = {
 
     // supplies: every item the hero picks up comes out of a chest
     { type: 'control', objective: 'Open the supply chest by the gate', target: [8.5, 19.8], radius: 1.6 },
+    ...chestShot([8.5, 18]),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest1', show: false },
     { type: 'prop', name: 'chest1Open', show: true },
@@ -97,6 +98,7 @@ export const episodeLP4: Episode = {
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 2/3' },
     { type: 'control', objective: 'Open the chest in the courtyard', target: [9, 1.4], radius: 1.6 },
+    ...chestShot([9, -1]),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest2', show: false },
     { type: 'prop', name: 'chest2Open', show: true },
@@ -108,6 +110,7 @@ export const episodeLP4: Episode = {
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Magic Seals 3/3' },
     { type: 'control', objective: 'Open the chest by the Tower', target: [26, -10], radius: 1.6 },
+    ...chestShot([28, -10]),
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'prop', name: 'chest3', show: false },
     { type: 'prop', name: 'chest3Open', show: true },

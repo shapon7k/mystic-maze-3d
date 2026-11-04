@@ -5,11 +5,13 @@
 
 import { Episode } from './types';
 import { TOWER as T } from './towerLayout';
+import { chestShot } from './lostPrincess';
 
 /** The three "open a chest, take a Magic Rune" steps: the Rune always comes out of its chest. */
 const runeFromChest = (n: 1 | 2 | 3, objective: string) =>
   [
     { type: 'control' as const, objective, target: T.chests[n].target, radius: T.chestRadius },
+    ...chestShot(T.chests[n].chest),
     { type: 'sfx' as const, name: 'chest-open-and-close' },
     { type: 'prop' as const, name: 'chest' + n, show: false },
     { type: 'prop' as const, name: 'chest' + n + 'Open', show: true },

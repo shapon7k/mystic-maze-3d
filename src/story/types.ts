@@ -18,6 +18,8 @@ export type Shot =
   | { kind: 'wide'; at?: Vec2 }
   | { kind: 'follow'; on: string }
   | { kind: 'fixed'; pos: Vec3; look: Vec3 | string }
+  /** Camera beside `a` looking across at the point `at` (a chest, a door...): a side view of what the player does there. */
+  | { kind: 'side'; a: string; at: Vec2; side?: 'left' | 'right' }
   | { kind: 'crane'; at: Vec2; from: number; to: number; seconds?: number }
   | { kind: 'orbit'; on: string; speed?: number }
   /** Side-on view of a fight or arrow shot: both actors stay in frame, so you can see where the hit lands. Chosen automatically for `attack` and `shoot` beats. */

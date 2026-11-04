@@ -4,7 +4,7 @@
  */
 
 import { Episode } from './types';
-import { fight, approach } from './lostPrincess';
+import { fight, approach, chestShot } from './lostPrincess';
 import { FOREST as F } from './forestLayout';
 
 /**
@@ -57,6 +57,7 @@ export const episodeLP1: Episode = {
     // optional-looking but required step: the hidden Supply Cave (Health Potion)
     { type: 'say', who: 'hero', text: 'Fresh tracks lead into the rocks. A hidden hideout?', shot: { kind: 'close', on: 'hero' } },
     { type: 'control', objective: 'Search the hidden Supply Cave', target: F.cave.potionTarget, radius: 2 },
+    ...chestShot(F.cave.chest, 'left'),
     { type: 'prop', name: 'potion', show: false },
     { type: 'sfx', name: 'chest-open-and-close' },
     { type: 'toast', text: 'Found: Health Potion', icon: 'potion' },
