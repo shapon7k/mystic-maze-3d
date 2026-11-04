@@ -64,9 +64,13 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
     };
   }, [ui.controlling, onMove, onAdvance]);
 
+  // a finger that vanished without a pointerup (cutscene started mid-drag, system gesture...) must never block the next touch
+  useEffect(() => {
+    lookId.current = null;
+  }, [ui.controlling]);
+
   const lookDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (lookId.current !== null) return;
-    lookId.current = e.pointerId;
+    lookId.current = e.pointerId; // the newest touch always takes over the look zone
     last.current = { x: e.clientX, y: e.clientY };
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -91,7 +95,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       {/* Tap anywhere during a cutscene to advance dialogue */}
       {cinematic && <div className="absolute inset-0 pointer-events-auto" onPointerDown={onAdvance} />}
       {ui.controlling && (
-        <div className="absolute top-0 right-0 w-1/2 h-full pointer-events-auto touch-none" onPointerDown={lookDown} onPointerMove={lookMove} onPointerUp={lookUp} onPointerCancel={lookUp} />
+        <div className="absolute top-0 right-0 w-1/2 h-full pointer-events-auto touch-none" onPointerDown={lookDown} onPointerMove={lookMove} onPointerUp={lookUp} onPointerCancel={lookUp} onLostPointerCapture={lookUp} />
       )}
 
       {/* Cinematic letterbox bars */}

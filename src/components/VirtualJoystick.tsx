@@ -43,8 +43,7 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({ onMove, classN
   }, [onMove]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    // Only bind to first unassigned touch pointer
-    if (activeTouchId.current !== null) return;
+    // The newest touch on the stick takes over, so a lost pointerup can never leave the stick dead
     activeTouchId.current = e.pointerId;
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -91,6 +90,7 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({ onMove, classN
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handlePointerUp}
       className={`relative w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full flex items-center justify-center touch-none select-none ${className}`}
       style={{
         background: isActive
