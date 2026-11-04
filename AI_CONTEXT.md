@@ -94,3 +94,6 @@ See Docs/desert-temple-map.md. Scene `temple` (TempleBuilder.ts, templeLayout.ts
 
 ## Map 6: The Crystal Cavern (lp6)
 Scene `crystal`: `CrystalBuilder.ts` + `crystalLayout.ts` + `episodeLP6.ts` (battle underground, Ending on the surface plaza). Doc: `Docs/level6-crystal-cavern-map.md`. Tests: `tests/crystal.test.ts`. `CastleBuilder` is no longer used by any episode.
+
+## Combat
+Story fights are real-time (attack, dodge, weapon choice, health). See Docs/combat-system.md; rules in src/story/Combat.ts; `fight()` in lostPrincess.ts returns a `battle` beat.

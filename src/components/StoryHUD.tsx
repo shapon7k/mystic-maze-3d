@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
-import { ITEM_ICONS } from '../game/Skins';
+import { ITEM_ICONS, WEAPONS } from '../game/Skins';
+import { CombatUi } from '../story/Combat';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
@@ -16,6 +17,7 @@ export interface StoryUiState {
   toast: { text: string; icon?: string } | null;
   clock: string | null;
   end: { text: string; sub?: string } | null;
+  combat: CombatUi | null;
 }
 
 interface StoryHUDProps {
@@ -23,6 +25,9 @@ interface StoryHUDProps {
   onMove: (x: number, y: number) => void;
   onLook: (dx: number, dy: number) => void;
   onAdvance: () => void;
+  onAttack: () => void;
+  onDodge: () => void;
+  onWeapon: (index: number) => void;
   onSkip: () => void;
   onExit: () => void;
   onReplay: () => void;
@@ -32,10 +37,14 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
+  const [weaponsOpen, setWeaponsOpen] = useState(false);
+  const inFight = !!ui.combat;
+  const fightRef = useRef({ weapon: 0 });
+  fightRef.current.weapon = ui.combat?.weapon ?? 0;
 
   // Keyboard steering (WASD / arrows) while in control; Space / Enter advances dialogue
   useEffect(() => {
@@ -47,6 +56,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
     };
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter') onAdvance();
+      if (inFight) {
+        if (e.code === 'KeyJ') onAttack();
+        else if (e.code === 'KeyK' || e.code === 'ShiftLeft') onDodge();
+        else if (e.code === 'KeyQ') onWeapon((fightRef.current.weapon + 1) % WEAPONS.length);
+      }
       if (!ui.controlling) return;
       keys.current.add(e.code);
       push();
@@ -62,7 +76,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       window.removeEventListener('keyup', up);
       keys.current.clear();
     };
-  }, [ui.controlling, onMove, onAdvance]);
+  }, [ui.controlling, inFight, onMove, onAdvance, onAttack, onDodge, onWeapon]);
+
+  useEffect(() => {
+    if (!inFight) setWeaponsOpen(false);
+  }, [inFight]);
 
   // a finger that vanished without a pointerup (cutscene started mid-drag, system gesture...) must never block the next touch
   useEffect(() => {
@@ -163,6 +181,96 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
         <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 pointer-events-auto touch-none">
           <VirtualJoystick onMove={onMove} />
         </div>
+      )}
+
+
+      {/* Combat HUD */}
+      {ui.combat && (
+        <>
+          <style>{'@keyframes mmHurt{from{opacity:.55}to{opacity:0}}'}</style>
+          {ui.combat.hurt > 0 && <div key={ui.combat.hurt} className="absolute inset-0 bg-red-600 pointer-events-none" style={{ opacity: 0, animation: 'mmHurt .4s ease-out' }} />}
+          {/* hero health */}
+          <div className="absolute top-12 left-2 sm:top-14 sm:left-3 w-40 sm:w-56">
+            <div className="text-[10px] sm:text-xs font-bold text-white drop-shadow mb-0.5">❤ {Math.ceil(ui.combat.heroHp)} / {ui.combat.heroMax}</div>
+            <div className="h-3 sm:h-4 rounded bg-slate-900/80 border border-slate-500/70 overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-[width] duration-150" style={{ width: `${(100 * ui.combat.heroHp) / ui.combat.heroMax}%` }} />
+            </div>
+          </div>
+          {/* foe health */}
+          <div className="absolute top-[5.5rem] sm:top-16 left-1/2 -translate-x-1/2 w-[46%] max-w-xs flex flex-col gap-1.5">
+            {ui.combat.foes.map((f, i) => (
+              <div key={i} className={f.hp <= 0 ? 'opacity-40' : ''}>
+                <div className="text-[10px] sm:text-xs font-bold text-white text-center drop-shadow">{f.name}</div>
+                <div className="h-2.5 sm:h-3 rounded bg-slate-900/80 border border-slate-500/70 overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-purple-600 to-fuchsia-400 transition-[width] duration-150" style={{ width: `${(100 * f.hp) / f.max}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* weapon picker */}
+          <div className="absolute right-3 bottom-40 sm:bottom-48 z-30 flex flex-col items-end gap-1.5 pointer-events-auto">
+            {weaponsOpen && (
+              <div className="flex flex-col gap-1 p-1.5 rounded bg-slate-950/90 border border-slate-500/70">
+                {WEAPONS.map((w, i) => (
+                  <button
+                    key={w.name}
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      onWeapon(i);
+                      setWeaponsOpen(false);
+                    }}
+                    className={`flex items-center gap-2 px-2 py-1 rounded text-xs sm:text-sm text-left cursor-pointer ${i === ui.combat!.weapon ? 'bg-amber-500/80 text-black font-bold' : 'bg-slate-800/80 text-slate-100'}`}
+                  >
+                    {w.url ? <img src={w.url} alt="" className="w-5 h-5 object-contain" style={{ imageRendering: 'pixelated' }} /> : <span className="w-5 text-center">⚔</span>}
+                    {w.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              aria-label="Choose weapon"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setWeaponsOpen((o) => !o);
+              }}
+              className="h-10 px-3 rounded bg-slate-900/85 border border-amber-400/70 text-amber-200 text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer active:scale-95"
+            >
+              {WEAPONS[ui.combat.weapon]?.url ? <img src={WEAPONS[ui.combat.weapon].url!} alt="" className="w-5 h-5 object-contain" style={{ imageRendering: 'pixelated' }} /> : <span>⚔</span>}
+              {WEAPONS[ui.combat.weapon]?.name}
+            </button>
+          </div>
+          {/* attack + dodge */}
+          <div className="absolute right-3 bottom-4 sm:right-6 sm:bottom-6 z-30 flex items-end gap-3 pointer-events-auto touch-none">
+            <button
+              type="button"
+              aria-label="Dodge"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onDodge();
+              }}
+              className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-sky-700/85 border-2 border-sky-300 text-white text-[11px] font-bold cursor-pointer active:scale-90 overflow-hidden"
+            >
+              <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.dodge * 100}%` }} />
+              <span className="relative">DODGE</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Attack"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onAttack();
+              }}
+              className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-700/90 border-2 border-red-300 text-white text-sm font-extrabold cursor-pointer active:scale-90 overflow-hidden"
+            >
+              <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.atk * 100}%` }} />
+              <span className="relative">ATTACK</span>
+            </button>
+          </div>
+        </>
       )}
 
       {/* End card */}

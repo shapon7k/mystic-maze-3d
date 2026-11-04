@@ -5,28 +5,17 @@
 
 import { Beat, Vec2 } from './types';
 
-/** Scripted sword fight: Aron and the foe trade blows, then the foe collapses and lies on the ground. No real combat logic. */
+/**
+ * A real-time fight with `foe`: the player steers the hero, attacks, dodges and may switch weapons (see Combat.ts).
+ * `hits` is how many Diamond Sword hits the foe takes (bosses 3-4). Ends with the foe lying on the ground.
+ */
 export function fight(foe: string, hits = 2, cry = 'zombie-sounds', hero = 'hero'): Beat[] {
-  const out: Beat[] = [
+  return [
     { type: 'face', who: hero, toward: foe },
     { type: 'face', who: foe, toward: hero },
+    { type: 'battle', foes: [{ id: foe, hits }], cry },
+    { type: 'wait', seconds: 0.4 },
   ];
-  // skeletons (bow in hand) shoot arrows instead of swinging
-  const archer = foe.startsWith('sk') || foe.startsWith('pl'); // ids starting with "sk" are skeletons, "pl" pillagers (crossbow)
-  for (let i = 0; i < hits; i++) {
-    if (archer) {
-      out.push({ type: 'shoot', who: foe, at: hero }); // the arrow itself plays the hit sound and makes the hero flinch
-    } else {
-      out.push({ type: 'anim', who: foe, anim: 'attack', seconds: 0.55 });
-    }
-    out.push({ type: 'anim', who: hero, anim: 'defend', seconds: 0.35 });
-    out.push({ type: 'anim', who: hero, anim: 'attack', seconds: 0.7, sfx: 'sword-swing' });
-    out.push({ type: 'sfx', name: 'hit_sound' });
-  }
-  out.push({ type: 'sfx', name: cry });
-  out.push({ type: 'defeat', who: foe });
-  out.push({ type: 'wait', seconds: 0.6 });
-  return out;
 }
 
 /** Walk the hero next to a foe (stops 1.6 m short of it). */

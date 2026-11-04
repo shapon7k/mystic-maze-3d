@@ -25,6 +25,7 @@ import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
+import { ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
 
 export interface StoryCallbacks {
   /** Dialogue line (typed out progressively). `null` hides the box. */
@@ -41,6 +42,8 @@ export interface StoryCallbacks {
   /** True while the hero walks (looping footsteps). */
   onFootsteps?: (active: boolean) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
+  /** Health bars / cooldowns while a `battle` beat runs; `null` when no fight is on. */
+  onCombat?: (c: CombatUi | null) => void;
 }
 
 export interface StoryOptions {
@@ -69,6 +72,35 @@ interface Actor {
   fall: number;
   /** Height of the ground under the actor (stairs, ledges). */
   ground: number;
+  /** Speed (m/s) of a fight movement this frame (0 = none); drives the walking pose. */
+  moving: number;
+}
+
+interface Foe {
+  a: Actor;
+  st: FoeStats;
+  hp: number;
+  max: number;
+  cd: number;
+  wind: number;
+  flinch: number;
+  dead: boolean;
+  deadT: number;
+  startX: number;
+  startZ: number;
+  mark: THREE.Group;
+}
+
+interface Arrow {
+  g: THREE.Group;
+  sx: number;
+  sz: number;
+  tx: number;
+  tz: number;
+  t: number;
+  dur: number;
+  foe: Foe | null; // set: the hero's arrow flying at this foe; null: a foe's arrow flying at the hero
+  dmg: number;
 }
 
 type Runner = (dt: number) => boolean;
@@ -125,6 +157,15 @@ export class StoryDirector {
   private cheatsAnnounced = false;
   private speedMul = 1;
   private cheatWeapon = -1;
+
+  // combat
+  private battling = false;
+  /** The hero's health, carried from fight to fight. */
+  private heroHp = HERO_MAX_HP;
+  private wantAttack = false;
+  private wantDodge = false;
+  private chosenWeapon: number | null = null;
+  private readonly weaponOf = new WeakMap<Body, number>();
   private curTarget: Vec2 | null = null;
   private markerBase = 7;
 
@@ -144,6 +185,12 @@ export class StoryDirector {
   constructor(episode: Episode, opts: StoryOptions) {
     this.episode = episode;
     this.cb = opts.callbacks ?? {};
+    try {
+      const w = Number(localStorage.getItem('mm3d-weapon'));
+      if (localStorage.getItem('mm3d-weapon') !== null && Number.isInteger(w) && w >= 0 && w < WEAPONS.length) this.chosenWeapon = w;
+    } catch {
+      // no storage: the story's own weapons are used
+    }
     this.camera = new THREE.PerspectiveCamera(60, opts.aspect, 0.1, 400);
 
     this.scene.background = new THREE.Color(0x87c9f5);
@@ -206,7 +253,7 @@ export class StoryDirector {
       ch.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
       });
-      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3 });
+      this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3, moving: 0 });
     }
     if (typeof episode.startHour === 'number') {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
@@ -226,6 +273,29 @@ export class StoryDirector {
     if (!this.controlling) return;
     this.yaw -= dx * 0.005 * this.lookSensitivity;
     this.pitch = Math.max(-0.6, Math.min(0.45, this.pitch + dy * 0.004 * this.lookSensitivity));
+  }
+
+  /** Attack button (only during a `battle` beat). */
+  public attack() {
+    if (this.battling) this.wantAttack = true;
+  }
+
+  /** Dodge button: a quick dash with a short invulnerable moment. */
+  public dodge() {
+    if (this.battling) this.wantDodge = true;
+  }
+
+  /** Equips weapon `index` (WEAPONS) during a fight; the choice is remembered for later fights. */
+  public selectWeapon(index: number) {
+    const hero = this.actors.get('hero');
+    if (!this.battling || !hero || index < 0 || index >= WEAPONS.length) return;
+    this.chosenWeapon = index;
+    this.applyWeapon(hero.ch, index);
+    try {
+      localStorage.setItem('mm3d-weapon', String(index));
+    } catch {
+      // storage unavailable: the choice just lasts for this session
+    }
   }
 
   /** Tap: finish typing the current line, or move on to the next. */
@@ -791,6 +861,8 @@ export class StoryDirector {
         }
         return () => true;
       }
+      case 'battle':
+        return this.beginBattle(beat);
       case 'defeat': {
         const a = this.actors.get(beat.who);
         if (!a || a.fall >= 1) return () => true;
@@ -820,6 +892,7 @@ export class StoryDirector {
       case 'give': {
         const a = this.actors.get(beat.who);
         if (a) this.applyWeapon(a.ch, beat.weapon);
+        if (a && a.id === 'hero') this.chosenWeapon = beat.weapon; // a reward is equipped at once
         if (beat.toast) this.cb.onToast?.(beat.toast, beat.icon);
         let t = beat.toast ? 0 : 99;
         return (dt) => {
@@ -901,6 +974,443 @@ export class StoryDirector {
         this.director.snapTo(this.camPos, this.camLook);
         return true;
       }
+      return false;
+    };
+  }
+
+
+  // ---------------------------------------------------------------- combat
+
+  /** Arrow sprite (same look as the `shoot` beat) flying from (sx,sz) to (tx,tz). */
+  private makeArrow(sx: number, sz: number, tx: number, tz: number, foe: Foe | null, dmg: number): Arrow {
+    const tex = getArrowTexture();
+    const mat = new THREE.MeshBasicMaterial({ map: tex ?? undefined, color: tex ? 0xffffff : 0xcaa46a, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+    const geo = new THREE.PlaneGeometry(0.8, 0.8);
+    const g = new THREE.Group();
+    const p1 = new THREE.Mesh(geo, mat);
+    p1.rotation.z = -Math.PI / 4;
+    const p2 = new THREE.Mesh(geo, mat);
+    p2.rotation.z = -Math.PI / 4;
+    p2.rotation.x = Math.PI / 2;
+    g.add(p1, p2);
+    g.rotation.y = Math.atan2(-(tz - sz), tx - sx);
+    g.position.set(sx, 1.3, sz);
+    this.scene.add(g);
+    const dist = Math.hypot(tx - sx, tz - sz);
+    return { g, sx, sz, tx, tz, t: 0, dur: Math.max(0.2, dist / 17), foe, dmg };
+  }
+
+  private disposeArrow(ar: Arrow) {
+    this.scene.remove(ar.g);
+    ar.g.children.forEach((c) => (c as THREE.Mesh).geometry?.dispose());
+    const m = (ar.g.children[0] as THREE.Mesh | undefined)?.material as THREE.Material | undefined;
+    m?.dispose();
+  }
+
+  /** Red "!" over a foe that is about to strike: the player's cue to dodge. */
+  private makeWarning(): THREE.Group {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, depthTest: false, transparent: true });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.2), mat);
+    bar.position.y = 0.4;
+    const dot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), mat);
+    g.add(bar, dot);
+    g.renderOrder = 10;
+    g.visible = false;
+    this.scene.add(g);
+    return g;
+  }
+
+  /**
+   * Real-time fight: the player steers the hero (joystick + camera), attacks, dodges and may switch weapons while the
+   * foes chase, wind up (red "!") and strike. Ends when every foe is down; if the hero falls the fight restarts.
+   */
+  private beginBattle(beat: Extract<Beat, { type: 'battle' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    const foes: Foe[] = [];
+    for (const spec of beat.foes) {
+      const a = this.actors.get(spec.id);
+      if (!a || a.fall >= 1 || !a.ch.root.visible) continue;
+      const st = foeStats(spec);
+      foes.push({ a, st, hp: st.hp, max: st.hp, cd: 0.9, wind: 0, flinch: 0, dead: false, deadT: 0, startX: a.x, startZ: a.z, mark: this.makeWarning() });
+    }
+    if (!hero || foes.length === 0) {
+      foes.forEach((f) => this.scene.remove(f.mark));
+      return () => true;
+    }
+    this.cb.onDialogue?.(null);
+    if (this.chosenWeapon !== null && this.weaponOf.get(hero.ch) !== this.chosenWeapon) this.applyWeapon(hero.ch, this.chosenWeapon);
+
+    const heroStart: Vec2 = [hero.x, hero.z];
+    let heroHp = this.heroHp;
+    const timers = new HeroTimers();
+    const arrows: Arrow[] = [];
+    let pending: { t: number; yaw: number } | null = null;
+    let dashDir: Vec2 = [0, 0];
+    let heroFlinch = 0;
+    let hurt = 0;
+    let phase: 'fight' | 'down' | 'won' = 'fight';
+    let phaseT = 0;
+    let uiT = 0;
+    const heroId = hero;
+
+    // camera behind the hero, looking at the nearest foe
+    const f0 = foes[0].a;
+    this.yaw = Math.atan2(-(f0.x - hero.x), -(f0.z - hero.z));
+    this.pitch = 0.28;
+    this.blend = 0;
+    this.controlling = true;
+    this.battling = true;
+    this.wantAttack = this.wantDodge = false;
+    this.cb.onControl?.(true);
+    this.cb.onObjective?.('Defeat ' + foes.map((f) => f.a.name).join(' & '));
+
+    const alive = () => foes.filter((f) => !f.dead);
+    const nearest = (): Foe | null => {
+      let best: Foe | null = null;
+      let bd = Infinity;
+      for (const f of alive()) {
+        const d = Math.hypot(f.a.x - heroId.x, f.a.z - heroId.z);
+        if (d < bd) {
+          bd = d;
+          best = f;
+        }
+      }
+      return best;
+    };
+    const emit = (force = false) => {
+      if (!force && uiT < 0.05) return;
+      uiT = 0;
+      const stats = weaponStats(this.weaponOf.get(heroId.ch) ?? 0);
+      this.cb.onCombat?.({
+        heroHp,
+        heroMax: HERO_MAX_HP,
+        foes: foes.map((f) => ({ name: f.a.name, hp: f.hp, max: f.max })),
+        weapon: this.weaponOf.get(heroId.ch) ?? 0,
+        atk: Math.min(1, timers.atk / stats.cooldown),
+        dodge: Math.min(1, timers.dodgeCd / DODGE_COOLDOWN),
+        hurt,
+        down: phase === 'down',
+      });
+    };
+    const hitFoe = (f: Foe, dmg: number) => {
+      if (f.dead) return;
+      f.hp = takeDamage(f.hp, dmg);
+      this.cb.onSfx?.('hit_sound');
+      const dx = f.a.x - heroId.x;
+      const dz = f.a.z - heroId.z;
+      const d = Math.hypot(dx, dz) || 1;
+      f.a.x += (dx / d) * 0.5;
+      f.a.z += (dz / d) * 0.5;
+      this.pushOut(f.a, WALKER_RADIUS);
+      if (f.hp <= 0) {
+        f.dead = true;
+        f.deadT = 0;
+        f.wind = 0;
+        f.mark.visible = false;
+        f.a.walk = null;
+        f.a.moving = 0;
+        f.a.ch.setDefending(false);
+        if (beat.cry) this.cb.onSfx?.(beat.cry);
+      } else {
+        f.flinch = 0.28;
+        f.wind = 0; // a hit interrupts the wind-up
+        f.cd = Math.max(f.cd, 0.5);
+        f.a.ch.setDefending(true);
+      }
+    };
+    const hurtHero = (dmg: number, fromX: number, fromZ: number) => {
+      if (phase !== 'fight' || !timers.vulnerable) return;
+      heroHp = takeDamage(heroHp, dmg);
+      hurt++;
+      timers.invuln = Math.max(timers.invuln, 0.5);
+      this.cb.onSfx?.('character-Taking-damage');
+      heroFlinch = 0.3;
+      heroId.ch.setDefending(true);
+      const dx = heroId.x - fromX;
+      const dz = heroId.z - fromZ;
+      const d = Math.hypot(dx, dz) || 1;
+      heroId.x += (dx / d) * 0.4;
+      heroId.z += (dz / d) * 0.4;
+      this.resolveHero(heroId);
+      if (heroHp <= 0) {
+        phase = 'down';
+        phaseT = 0;
+        heroId.walk = null;
+        this.moveX = this.moveY = 0;
+        heroId.ch.setDefending(false);
+        foes.forEach((f) => {
+          f.mark.visible = false;
+          f.wind = 0;
+          f.a.moving = 0;
+        });
+      }
+    };
+    const cleanup = () => {
+      arrows.forEach((ar) => this.disposeArrow(ar));
+      arrows.length = 0;
+      foes.forEach((f) => {
+        this.scene.remove(f.mark);
+        f.mark.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) {
+            m.geometry.dispose();
+            (m.material as THREE.Material).dispose();
+          }
+        });
+        f.a.moving = 0;
+        f.a.ch.setDefending(false);
+      });
+      heroId.moving = 0;
+      heroId.ch.setDefending(false);
+      this.battling = false;
+      this.controlling = false;
+      this.moveX = this.moveY = 0;
+      this.wantAttack = this.wantDodge = false;
+      this.cb.onControl?.(false);
+      this.cb.onObjective?.(null);
+      this.cb.onCombat?.(null);
+      this.director.snapTo(this.camPos, this.camLook);
+    };
+
+    return (dt) => {
+      uiT += dt;
+      timers.update(dt);
+      const stats = weaponStats(this.weaponOf.get(heroId.ch) ?? 0);
+
+      // ---- beaten foes topple over (also while the rest of the fight goes on)
+      for (const f of foes) {
+        if (!f.dead) continue;
+        f.deadT += dt;
+        const k = Math.min(1, f.deadT / 0.85);
+        f.a.fall = k < 0.8 ? Math.pow(k / 0.8, 2) * 1.04 : 1.04 - 0.04 * ((k - 0.8) / 0.2);
+        if (k >= 1) f.a.fall = 1;
+      }
+
+      if (phase === 'down') {
+        phaseT += dt;
+        const k = Math.min(1, phaseT / 0.85);
+        heroId.fall = k < 0.8 ? Math.pow(k / 0.8, 2) * 1.04 : 1.04 - 0.04 * ((k - 0.8) / 0.2);
+        if (phaseT === dt) this.cb.onToast?.('You fell! Try again');
+        if (phaseT >= 1.8) {
+          // restart the fight with full health
+          heroHp = HERO_MAX_HP;
+          heroId.fall = 0;
+          heroId.x = heroStart[0];
+          heroId.z = heroStart[1];
+          foes.forEach((f) => {
+            f.hp = f.max;
+            f.dead = false;
+            f.deadT = 0;
+            f.cd = 1.2;
+            f.wind = 0;
+            f.flinch = 0;
+            f.a.fall = 0;
+            f.a.x = f.startX;
+            f.a.z = f.startZ;
+          });
+          arrows.forEach((ar) => this.disposeArrow(ar));
+          arrows.length = 0;
+          timers.atk = timers.dodgeCd = timers.dash = 0;
+          timers.invuln = 1;
+          pending = null;
+          phase = 'fight';
+        }
+        emit(true);
+        return false;
+      }
+
+      if (phase === 'won') {
+        phaseT += dt;
+        emit();
+        if (phaseT >= 0.95) {
+          this.heroHp = healedAfterFight(heroHp);
+          cleanup();
+          return true;
+        }
+        return false;
+      }
+
+      // ---- hero: movement, dodge, attack
+      heroId.moving = 0;
+      if (heroFlinch > 0) {
+        heroFlinch -= dt;
+        if (heroFlinch <= 0) heroId.ch.setDefending(false);
+      }
+      const mag = Math.hypot(this.moveX, this.moveY);
+      if (this.wantDodge && timers.canDodge) {
+        const fx = -Math.sin(this.yaw);
+        const fz = -Math.cos(this.yaw);
+        const rx = Math.cos(this.yaw);
+        const rz = -Math.sin(this.yaw);
+        if (mag > 0.2) {
+          const dx = fx * this.moveY + rx * this.moveX;
+          const dz = fz * this.moveY + rz * this.moveX;
+          const l = Math.hypot(dx, dz) || 1;
+          dashDir = [dx / l, dz / l];
+        } else {
+          // no stick input: hop away from the nearest foe (or backwards)
+          const n = nearest();
+          const dx = n ? heroId.x - n.a.x : -fx;
+          const dz = n ? heroId.z - n.a.z : -fz;
+          const l = Math.hypot(dx, dz) || 1;
+          dashDir = [dx / l, dz / l];
+        }
+        timers.startDodge();
+        this.cb.onSfx?.('sword-swing', 0.3);
+      }
+      this.wantDodge = false;
+      if (timers.dash > 0) {
+        const sp = DODGE_DISTANCE / DODGE_TIME;
+        heroId.x += dashDir[0] * sp * dt;
+        heroId.z += dashDir[1] * sp * dt;
+        this.resolveHero(heroId);
+        heroId.turnDir = [dashDir[0], dashDir[1]];
+        heroId.turnTimer = 0.2;
+        heroId.moving = sp;
+      } else {
+        this.moveHero(heroId, dt);
+      }
+
+      if (this.wantAttack && timers.canAttack) {
+        const n = nearest();
+        let yaw: number;
+        if (n && Math.hypot(n.a.x - heroId.x, n.a.z - heroId.z) <= (stats.ranged ? 12 : stats.reach + AIM_ASSIST)) {
+          yaw = Math.atan2(n.a.x - heroId.x, n.a.z - heroId.z);
+        } else {
+          yaw = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw));
+        }
+        heroId.ch.setFacing(yaw);
+        heroId.turnDir = [Math.sin(yaw), Math.cos(yaw)];
+        heroId.turnTimer = 0.25;
+        heroId.ch.triggerAttack();
+        this.cb.onSfx?.('sword-swing');
+        timers.startAttack(stats);
+        pending = { t: ATTACK_HIT_DELAY, yaw };
+      }
+      this.wantAttack = false;
+      if (pending) {
+        pending.t -= dt;
+        if (pending.t <= 0) {
+          const yaw = pending.yaw;
+          pending = null;
+          if (stats.ranged) {
+            let best: Foe | null = null;
+            let bd = Infinity;
+            for (const f of alive()) {
+              if (!inCone(heroId.x, heroId.z, yaw, f.a.x, f.a.z, stats.reach, stats.arc)) continue;
+              const d = Math.hypot(f.a.x - heroId.x, f.a.z - heroId.z);
+              if (d < bd) {
+                bd = d;
+                best = f;
+              }
+            }
+            const tx = best ? best.a.x : heroId.x + Math.sin(yaw) * 8;
+            const tz = best ? best.a.z : heroId.z + Math.cos(yaw) * 8;
+            arrows.push(this.makeArrow(heroId.x + Math.sin(yaw) * 0.6, heroId.z + Math.cos(yaw) * 0.6, tx, tz, best, stats.dmg));
+            this.cb.onSfx?.('fire-ball', 0.5);
+          } else {
+            for (const f of alive()) if (inCone(heroId.x, heroId.z, yaw, f.a.x, f.a.z, stats.reach + 0.3, stats.arc)) hitFoe(f, stats.dmg);
+          }
+        }
+      }
+
+      // ---- foes
+      for (const f of foes) {
+        const a = f.a;
+        a.moving = 0;
+        if (f.dead) continue;
+        if (f.flinch > 0) {
+          f.flinch -= dt;
+          if (f.flinch <= 0) a.ch.setDefending(false);
+          continue;
+        }
+        const dx = heroId.x - a.x;
+        const dz = heroId.z - a.z;
+        const d = Math.hypot(dx, dz) || 1;
+        a.turnDir = [dx, dz];
+        a.turnTimer = 0.2;
+        a.walk = null;
+        f.cd -= dt;
+        const sc = a.ch.root.scale.y;
+        const reach = 1.7 + (sc - 1) * 0.6;
+        if (f.wind > 0) {
+          f.wind -= dt;
+          f.mark.visible = true;
+          f.mark.position.set(a.x, a.ground + 2.3 * sc, a.z);
+          f.mark.scale.setScalar(1 + 0.25 * Math.sin(this.time * 30));
+          if (f.wind <= 0) {
+            f.mark.visible = false;
+            a.ch.setFacing(Math.atan2(dx, dz));
+            a.ch.triggerAttack();
+            if (f.st.ranged) {
+              arrows.push(this.makeArrow(a.x + (dx / d) * 0.6, a.z + (dz / d) * 0.6, heroId.x, heroId.z, null, f.st.dmg));
+              this.cb.onSfx?.('fire-ball', 0.6);
+            } else {
+              this.cb.onSfx?.('sword-swing', 0.5);
+              if (d <= reach + 0.5) hurtHero(f.st.dmg, a.x, a.z);
+            }
+          }
+          continue;
+        }
+        const step = f.st.speed * dt;
+        if (f.st.ranged) {
+          if (d < 4) {
+            a.x -= (dx / d) * step * 0.9;
+            a.z -= (dz / d) * step * 0.9;
+            a.moving = f.st.speed * 0.9;
+          } else if (d > 8) {
+            a.x += (dx / d) * step;
+            a.z += (dz / d) * step;
+            a.moving = f.st.speed;
+          } else if (f.cd <= 0) {
+            f.wind = f.st.windup;
+            f.cd = f.st.rest + f.st.windup;
+          }
+        } else if (d > reach - 0.2) {
+          a.x += (dx / d) * step;
+          a.z += (dz / d) * step;
+          a.moving = f.st.speed;
+        } else if (f.cd <= 0) {
+          f.wind = f.st.windup;
+          f.cd = f.st.rest + f.st.windup;
+        }
+        this.pushOut(a, WALKER_RADIUS);
+        for (const o of foes) {
+          if (o === f || o.dead) continue;
+          const ox = a.x - o.a.x;
+          const oz = a.z - o.a.z;
+          const od = Math.hypot(ox, oz);
+          if (od < 0.8 && od > 1e-4) {
+            a.x = o.a.x + (ox / od) * 0.8;
+            a.z = o.a.z + (oz / od) * 0.8;
+          }
+        }
+      }
+
+      // ---- arrows in flight
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const ar = arrows[i];
+        ar.t += dt;
+        const k = Math.min(1, ar.t / ar.dur);
+        ar.g.position.set(ar.sx + (ar.tx - ar.sx) * k, 1.3 - 0.15 * k + Math.sin(Math.PI * k) * 0.35, ar.sz + (ar.tz - ar.sz) * k);
+        if (k < 1) continue;
+        if (ar.foe) {
+          if (!ar.foe.dead && Math.hypot(ar.foe.a.x - ar.tx, ar.foe.a.z - ar.tz) < 1.2) hitFoe(ar.foe, ar.dmg);
+        } else if (Math.hypot(heroId.x - ar.tx, heroId.z - ar.tz) < 0.8) {
+          hurtHero(ar.dmg, ar.sx, ar.sz);
+        }
+        this.disposeArrow(ar);
+        arrows.splice(i, 1);
+      }
+
+      if (phase === 'fight' && alive().length === 0) {
+        phase = 'won';
+        phaseT = 0;
+        foes.forEach((f) => (f.mark.visible = false));
+      }
+      emit();
       return false;
     };
   }
@@ -1027,6 +1537,7 @@ export class StoryDirector {
   }
 
   private applyWeapon(ch: Body, index: number) {
+    this.weaponOf.set(ch, index);
     const def = WEAPONS[index];
     const tex = def ? getWeaponTexture(index) : null;
     ch.setWeapon(def && tex ? { texture: tex, size: def.size, grip: def.grip } : null);
@@ -1144,8 +1655,8 @@ export class StoryDirector {
 
   private poseAll(dt: number) {
     this.actors.forEach((a) => {
-      const walking = a.walk !== null || (a.id === 'hero' && this.controlling && Math.hypot(this.moveX, this.moveY) > 0.05);
-      const speed = a.walk ? a.walk.speed : a.moveSpeed;
+      const walking = a.walk !== null || a.moving > 0 || (a.id === 'hero' && this.controlling && Math.hypot(this.moveX, this.moveY) > 0.05);
+      const speed = a.walk ? a.walk.speed : a.moving > 0 ? a.moving : a.moveSpeed;
       if (a.turnTimer > 0 && a.turnDir) {
         a.turnTimer -= dt;
         const len = Math.hypot(a.turnDir[0], a.turnDir[1]) || 1;

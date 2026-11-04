@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   isMuted: false,
 };
 
-const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null };
+const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null };
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
@@ -114,6 +114,7 @@ export default function App() {
       onFootsteps: (on) => audioManagerRef.current?.setFootsteps(on),
       onClock: (clock) => setStoryUi((u) => ({ ...u, clock })),
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
+      onCombat: (combat) => setStoryUi((u) => ({ ...u, combat })),
     });
     setGameState('STORY');
   }, []);
@@ -145,6 +146,9 @@ export default function App() {
           onMove={(x, y) => story()?.setMove(x, y)}
           onLook={(dx, dy) => story()?.addLook(dx, dy)}
           onAdvance={() => story()?.advance()}
+          onAttack={() => story()?.attack()}
+          onDodge={() => story()?.dodge()}
+          onWeapon={(i) => story()?.selectWeapon(i)}
           onSkip={() => story()?.skip()}
           onExit={handleExitStory}
           onReplay={handleReplay}

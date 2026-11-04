@@ -85,6 +85,11 @@ export type Beat =
   | { type: 'fly'; who: string; to: Vec2; height?: number; speed?: number; shot?: Shot }
   | { type: 'appear'; who: string; at?: Vec2 }
   | { type: 'vanish'; who: string }
+  /**
+   * Real-time fight: the player attacks, dodges and picks weapons while `foes` (existing actors) fight back. Ends when
+   * all are down; if the hero falls the fight restarts. `cry` is the sound when a foe dies.
+   */
+  | { type: 'battle'; foes: { id: string; hits?: number; hp?: number; dmg?: number; speed?: number; ranged?: boolean }[]; cry?: string }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
   | { type: 'defeat'; who: string }
   | { type: 'end'; text: string; sub?: string };
