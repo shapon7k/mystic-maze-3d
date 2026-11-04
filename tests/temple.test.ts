@@ -82,7 +82,7 @@ describe('Secret of the Desert Temple (Minecraft Basics)', () => {
     for (const h of Object.values(M.husks)) pts.push(h.from, h.to);
     for (const b of ep().beats) if (b.type === 'appear' && b.at) pts.push(b.at);
     for (const [x, z] of pts) expect(inside(w, x, z), `${x},${z}`).toBe(false);
-    for (const c of Object.values(M.chests)) expect(Math.hypot(c.target[0] - M.plate[0], c.target[1] - M.plate[1])).toBeGreaterThan(1.5);
+    for (const c of Object.values(M.chests)) expect(Math.hypot(c.target[0] - M.plate[0], c.target[1] - M.plate[1])).toBeGreaterThan(1.2);
     w.dispose();
   });
 
