@@ -28,7 +28,7 @@ type K = 'cobble' | 'dark' | 'log' | 'birch' | 'carpet' | 'shelf' | 'leaves' | '
  * One storey with a stepped dark-oak roof; the hall, four side rooms, two back rooms and the Evoker's chamber have doorways;
  * the front door and the Evoker's iron door are props whose colliders exist only while they are visible.
  * Props: frontDoor / frontDoorOpen, evokerDoor / evokerDoorOpen, chest1-3 / chest1Open-3Open (items come out of chests).
- * Torches (stick + flame, one merged mesh) and 6 warm point lights.
+ * Torches (stick + flame, one merged mesh) and 8 warm point lights.
  */
 export function buildMansion(): Village {
   const group = new THREE.Group();
@@ -406,14 +406,14 @@ export function buildMansion(): Village {
     solid(fern, 0.5, 0.45, 0.5, x, 0.22, z);
   }
 
-  // ---- lights: 6 warm points (they shine through walls, so every room is lit by the hall and its neighbours) ----
+  // ---- lights: 8 warm points (they shine through walls, so every room is lit by the hall and its neighbours) ----
   const warm = (x: number, y: number, z: number, i: number, d: number) => {
     const l = new THREE.PointLight(0xffa24a, i, d, 1.3);
     l.position.set(x, y, z);
     return l;
   };
-  const lights = [warm(0, 4.5, 18, 9, 22), warm(0, 4.5, 5, 9, 24), warm(0, 4.5, -8, 9, 24), warm(0, 4.5, -20, 9, 22), warm(-14, 4.5, 2, 8, 22), warm(14, 4.5, 2, 8, 22)];
-  const base = [9, 9, 9, 9, 8, 8];
+  const lights = [warm(0, 4.5, 18, 9, 22), warm(0, 4.5, 5, 9, 24), warm(0, 4.5, -8, 9, 24), warm(0, 4.5, -20, 9, 22), warm(-14, 4.5, 2, 8, 22), warm(14, 4.5, 2, 8, 22), warm(-13, 4.5, -18, 7, 18), warm(13, 4.5, -18, 7, 18)];
+  const base = [9, 9, 9, 9, 8, 8, 7, 7];
   group.add(...lights);
 
   // ---- merge ----

@@ -73,6 +73,8 @@ type Runner = (dt: number) => boolean;
 
 const ZOMBIE: CharacterPalette = { skin: 0x5f9e4c, hair: 0x3d6b2f, shirt: 0x2a7ab0, pants: 0x3a3a8a, shoe: 0x2b2b2b };
 const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcfcfc4, pants: 0xbdbdb2, shoe: 0xa8a89e };
+/** How far the camera keeps away from a wall face (the near plane would otherwise show the wall's inside). */
+const CAM_WALL_MARGIN = 0.35;
 const HERO_RADIUS = 0.45;
 const WALKER_RADIUS = 0.35;
 const CAM_DIST = 4.2;
@@ -1166,6 +1168,49 @@ export class StoryDirector {
     return a ? { x: a.x, z: a.z, y: a.y + a.ground, yaw: a.ch.root.rotation.y } : undefined;
   };
 
+  /**
+   * Pulls the camera in front of any wall / pillar / tree between it and what it looks at, so it never ends up inside
+   * or behind solid geometry. Only below roof height: crane shots above the roofs are left alone.
+   */
+  private keepCameraOutOfWalls(pos: THREE.Vector3, look: THREE.Vector3) {
+    if (pos.y > 7.5) return;
+    const M = CAM_WALL_MARGIN;
+    const dx = pos.x - look.x;
+    const dz = pos.z - look.z;
+    if (dx * dx + dz * dz < 1e-6) return;
+    let tHit = 1;
+    for (const c of this.village.colliders) {
+      const x0 = c.minX - M;
+      const x1 = c.maxX + M;
+      const z0 = c.minZ - M;
+      const z1 = c.maxZ + M;
+      if (look.x > x0 && look.x < x1 && look.z > z0 && look.z < z1) continue; // the look target itself is touching it
+      let t0 = 0;
+      let t1 = tHit;
+      if (Math.abs(dx) < 1e-9) {
+        if (look.x <= x0 || look.x >= x1) continue;
+      } else {
+        const a = (x0 - look.x) / dx;
+        const b = (x1 - look.x) / dx;
+        t0 = Math.max(t0, Math.min(a, b));
+        t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (Math.abs(dz) < 1e-9) {
+        if (look.z <= z0 || look.z >= z1) continue;
+      } else {
+        const a = (z0 - look.z) / dz;
+        const b = (z1 - look.z) / dz;
+        t0 = Math.max(t0, Math.min(a, b));
+        t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (t0 <= t1 && t0 < tHit) tHit = t0;
+    }
+    if (tHit >= 1) return;
+    const len = Math.hypot(dx, dz);
+    const s = Math.max(0.12, tHit - 0.02 / Math.max(len, 0.1));
+    pos.set(look.x + (pos.x - look.x) * s, look.y + (pos.y - look.y) * s, look.z + (pos.z - look.z) * s);
+  }
+
   private updateCamera(dt: number) {
     this.director.update(dt, this.poseOf);
     this.tmpPos.copy(this.director.position);
@@ -1187,6 +1232,7 @@ export class StoryDirector {
         this.tmpLook.lerp(this.orbitLook, k);
       }
     }
+    this.keepCameraOutOfWalls(this.tmpPos, this.tmpLook);
     this.camPos.copy(this.tmpPos);
     this.camLook.copy(this.tmpLook);
     this.camera.position.copy(this.camPos);

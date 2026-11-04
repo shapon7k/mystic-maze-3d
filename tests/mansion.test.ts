@@ -123,7 +123,7 @@ describe('Raid on Woodland Mansion (Minecraft Basics)', () => {
       if ((o as { isMesh?: boolean }).isMesh) meshes++;
       if ((o as { isPointLight?: boolean }).isPointLight) lights++;
     });
-    expect(lights).toBeLessThanOrEqual(7);
+    expect(lights).toBeLessThanOrEqual(8);
     expect(meshes).toBeLessThan(260);
     a.dispose();
     b.dispose();
