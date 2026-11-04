@@ -17,6 +17,7 @@ import { buildForest } from './ForestBuilder';
 import { buildAbandonedVillage } from './AbandonedVillageBuilder';
 import { buildTower } from './TowerBuilder';
 import { buildMansion } from './MansionBuilder';
+import { buildTrial } from './TrialBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
@@ -157,7 +158,7 @@ export class StoryDirector {
     this.scene.add(this.moon.sprite);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : buildVillage();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -174,7 +175,7 @@ export class StoryDirector {
       const kind = def.kind ?? 'human';
       if (isQuadMob(kind)) {
         ch = createMob(kind);
-      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager') {
+      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager' || kind === 'bogged') {
         const zt = getMobTexture(kind);
         const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' ? ZOMBIE : SKELETON);
         if (kind === 'vindicator') this.applyWeapon(pc, 5);

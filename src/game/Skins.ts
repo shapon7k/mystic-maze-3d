@@ -21,6 +21,7 @@ import iceSkeletonUrl from '../assets/mobs/ice_skeleton.png';
 import vindicatorUrl from '../assets/mobs/vindicator.png';
 import evokerUrl from '../assets/mobs/evoker.png';
 import pillagerUrl from '../assets/mobs/pillager.png';
+import boggedUrl from '../assets/mobs/bogged.png';
 import masterSwordUrl from '../assets/weapons/master_sword.png';
 import darkBladeUrl from '../assets/weapons/dark_blade.png';
 import iceBowUrl from '../assets/weapons/ice_bow.png';
@@ -137,8 +138,8 @@ export function getSkinTexture(index: number): THREE.Texture | null {
 }
 
 /** Enemy / mob skins used by story monsters. They are not selectable by the player. */
-export type MobSkin = 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager';
-const MOB_URLS: Record<MobSkin, string> = { zombie: zombieUrl, skeleton: skeletonUrl, ice_skeleton: iceSkeletonUrl, vindicator: vindicatorUrl, evoker: evokerUrl, pillager: pillagerUrl };
+export type MobSkin = 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged';
+const MOB_URLS: Record<MobSkin, string> = { zombie: zombieUrl, skeleton: skeletonUrl, ice_skeleton: iceSkeletonUrl, vindicator: vindicatorUrl, evoker: evokerUrl, pillager: pillagerUrl, bogged: boggedUrl };
 const mobCache = new Map<MobSkin, THREE.Texture>();
 export function getMobTexture(name: MobSkin): THREE.Texture | null {
   const hit = mobCache.get(name);

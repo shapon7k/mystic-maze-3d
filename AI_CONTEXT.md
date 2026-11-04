@@ -85,3 +85,6 @@ See Docs/woodland-mansion-map.md. Scene `mansion` (MansionBuilder.ts + mansionLa
 
 ## Village Raid! (Minecraft Basics, ep 11)
 See Docs/village-raid-episode.md. Episode `raid` (episodeRaid.ts), Village Bell prop in VillageBuilder.ts, mob kind `pillager`.
+
+## Trial Chambers (Minecraft Basics, ep 12)
+See Docs/trial-chambers-map.md. Scene `trial` (TrialBuilder.ts, trialLayout.ts), episode `trial` (episodeTrial.ts), mob kind `bogged`. Tests: tests/trial.test.ts.
