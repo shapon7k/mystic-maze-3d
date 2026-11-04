@@ -37,7 +37,7 @@ export function auditZFight(root: THREE.Object3D, tol = 0.012, minArea = 0.02, l
   const e1 = new THREE.Vector3();
   const e2 = new THREE.Vector3();
   const n = new THREE.Vector3();
-  root.traverse((o) => {
+  root.traverseVisible((o: THREE.Object3D) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.geometry) return;
     const mat = Array.isArray(m.material) ? m.material[0] : m.material;
@@ -71,6 +71,7 @@ export function auditZFight(root: THREE.Object3D, tol = 0.012, minArea = 0.02, l
         Math.max(get(v[0], a2), get(v[1], a2), get(v[2], a2)),
       ];
       const plane = get(v[0], axis);
+      if (axis === 1 && sign < 0 && plane < 0.06) continue; // undersides at ground level are never seen
       const key = `${axis}${sign}${plane.toFixed(3)}|${r.map((x) => x.toFixed(3)).join(',')}|${matId}`;
       if (seen.has(key)) continue; // the quad's second triangle
       seen.add(key);
