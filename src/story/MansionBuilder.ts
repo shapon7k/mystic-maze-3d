@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintTile, tiledBox, rng, AabbCollider, Village } from './VillageBuilder';
 import { makeTile } from './DarkCastleBuilder';
+import { makeChestKit, addChest, chestFacing } from './ChestModel';
 import { MANSION as M } from './mansionLayout';
 import type { Vec2 } from './types';
 
@@ -330,23 +331,17 @@ export function buildMansion(): Village {
   // the Totem of Undying shrine in the middle of the dais (decoration; the real totem is in the chest)
   solid(totemMat, 0.3, 0.9, 0.3, 0, 0.9, -23.4);
 
-  // ---- chests (closed / open pairs) ----
+  // ---- chests (closed / open pairs, the Minecraft chest model) ----
+  const chestKit = makeChestKit();
   const chestRunes: Record<number, THREE.Material> = { 1: plain(0xc0c4d0, 0xc0c4d0, 0.4), 2: plain(0xffd84a, 0xffb800, 0.6), 3: totemMat };
   ([1, 2, 3] as const).forEach((i) => {
     const [x, z] = M.chests[i].chest;
+    const face = chestFacing([x, z], M.chests[i].target);
     const mk = (g: THREE.Group, open: boolean) => {
-      pbox(g, 'dark', 1.3, 0.75, 0.9, 0, 0.38, 0);
-      pbox(g, iron, 1.36, 0.14, 0.96, 0, 0.62, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, -0.45, 0.38, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, 0.45, 0.38, 0);
-      const lid = pbox(g, 'dark', 1.3, 0.3, 0.9, 0, 0.9, 0);
+      addChest(g, chestKit, open, geometries, face);
       if (open) {
-        lid.position.set(0, 1.22, -0.55);
-        lid.rotation.x = -1.7;
-        pbox(g, chestGlow, 1.0, 0.1, 0.6, 0, 0.78, 0);
-        pbox(g, chestRunes[i], 0.3, 0.4, 0.2, 0, 1.15, 0.05); // the item inside
-      } else {
-        pbox(g, gold, 0.2, 0.22, 0.08, 0, 0.8, 0.47);
+        pbox(g, chestGlow, 0.8, 0.08, 0.6, 0, 0.72, 0);
+        pbox(g, chestRunes[i], 0.3, 0.4, 0.2, 0, 1.15, 0);
       }
     };
     mk(newProp('chest' + i, true, x, z), false);
@@ -460,6 +455,7 @@ export function buildMansion(): Village {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((tx) => tx.dispose());
+      chestKit.dispose();
     },
   };
 }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintTile, tiledBox, rng, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 import { ABANDONED as A } from './abandonedLayout';
+import { makeChestKit, addChest, chestFacing } from './ChestModel';
 import type { Vec2 } from './types';
 
 /**
@@ -313,22 +314,16 @@ export function buildAbandonedVillage(): Village {
   solid(hay, 1.1, 1.1, 1.1, S.x1 - 1.2, 0.55, S.z1 - 1.2);
   collideAt(S.x1 - 1.2, S.z1 - 1.2, 1.2);
 
-  // ---- chests (closed / open pairs) ----
-  const chests: [number, Vec2][] = [[1, A.potion.chest], [2, A.mapChest.chest]];
-  for (const [i, [x, z]] of chests) {
+  // ---- chests (closed / open pairs, the Minecraft chest model) ----
+  const chestKit = makeChestKit();
+  const chests: [number, Vec2, Vec2][] = [[1, A.potion.chest, A.potion.target], [2, A.mapChest.chest, A.mapChest.target]];
+  for (const [i, [x, z], target] of chests) {
+    const face = chestFacing([x, z], target);
     const mk = (g: THREE.Group, open: boolean) => {
-      pbox(g, 'plank', 1.3, 0.75, 0.9, 0, 0.38, 0);
-      pbox(g, iron, 1.36, 0.14, 0.96, 0, 0.62, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, -0.45, 0.38, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, 0.45, 0.38, 0);
-      const lid = pbox(g, 'plank', 1.3, 0.3, 0.9, 0, 0.9, 0);
+      addChest(g, chestKit, open, geometries, face);
       if (open) {
-        lid.position.set(0, 1.22, -0.55);
-        lid.rotation.x = -1.7;
-        pbox(g, chestGlow, 1.0, 0.1, 0.6, 0, 0.78, 0);
+        pbox(g, chestGlow, 0.8, 0.08, 0.6, 0, 0.72, 0);
         if (i === 2) pbox(g, paper, 0.5, 0.04, 0.4, 0, 1.0, 0.05); // the rolled map
-      } else {
-        pbox(g, gold, 0.2, 0.22, 0.08, 0, 0.8, 0.47);
       }
     };
     mk(newProp('chest' + i, true, x, z), false);
@@ -533,6 +528,7 @@ export function buildAbandonedVillage(): Village {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((tx) => tx.dispose());
+      chestKit.dispose();
     },
   };
 }

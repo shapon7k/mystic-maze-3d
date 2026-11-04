@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tiledBox, rng, AabbCollider, Village } from './VillageBuilder';
 import { makeTile } from './DarkCastleBuilder';
+import { makeChestKit, addChest, chestFacing } from './ChestModel';
 import { TEMPLE as T } from './templeLayout';
 import type { Vec2 } from './types';
 
@@ -233,28 +234,20 @@ export function buildTemple(): Village {
   pbox(blast, blastMat, 5, 11, 5, 0, 5.5, 0);
   pbox(blast, smokeMat, 12, 4, 12, 0, 9, 0);
 
-  // ---- chests ----
+  // ---- chests (the Minecraft chest model) ----
+  const chestKit = makeChestKit();
   ([1, 2, 3, 4, 5] as const).forEach((i) => {
     const [x, z] = T.chests[i].chest;
+    const face = chestFacing([x, z], T.chests[i].target);
     const mk = (g: THREE.Group, open: boolean) => {
-      pbox(g, 'plank', 1.3, 0.75, 0.9, 0, 0.38, 0);
-      pbox(g, iron, 1.36, 0.14, 0.96, 0, 0.62, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, -0.45, 0.38, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, 0.45, 0.38, 0);
-      const lid = pbox(g, 'plank', 1.3, 0.3, 0.9, 0, 0.9, 0);
+      addChest(g, chestKit, open, geometries, face);
       if (open) {
-        lid.position.set(0, 1.22, -0.55);
-        lid.rotation.x = -1.7;
-        pbox(g, chestGlow, 1.0, 0.1, 0.6, 0, 0.78, 0);
-        pbox(g, itemMat[i], 0.3, 0.4, 0.2, 0, 1.15, 0.05);
-      } else pbox(g, gold, 0.2, 0.22, 0.08, 0, 0.8, 0.47);
+        pbox(g, chestGlow, 0.8, 0.08, 0.6, 0, 0.72, 0);
+        pbox(g, itemMat[i], 0.3, 0.4, 0.2, 0, 1.15, 0);
+      }
     };
-    const closed = newProp('chest' + i, true, x, z);
-    mk(closed, false);
-    const open = newProp('chest' + i + 'Open', false, x, z);
-    mk(open, true);
-    // chests face the room's centre
-    closed.rotation.y = open.rotation.y = x < -1 ? Math.PI / 2 : x > 1 ? -Math.PI / 2 : z < -16 ? 0 : 0;
+    mk(newProp('chest' + i, true, x, z), false);
+    mk(newProp('chest' + i + 'Open', false, x, z), true);
     collideAt(x, z, 1.5, 1.1);
   });
 
@@ -350,6 +343,7 @@ export function buildTemple(): Village {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((tx) => tx.dispose());
+      chestKit.dispose();
     },
   };
 }

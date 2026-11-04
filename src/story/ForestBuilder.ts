@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintTile, tiledBox, rng, leafCanopy, TexKind, AabbCollider, Village, tileTint } from './VillageBuilder';
 import { createItemModel, disposeItemModel } from '../game/ItemModels';
+import { makeChestKit, addChest } from './ChestModel';
 import { FOREST as F } from './forestLayout';
 import type { Vec2 } from './types';
 
@@ -23,6 +24,7 @@ import type { Vec2 } from './types';
  */
 export function buildForest(): Village {
   const group = new THREE.Group();
+  const chestKit = makeChestKit();
   group.name = 'ForgottenForest';
   const colliders: AabbCollider[] = [];
   const textures: THREE.Texture[] = [];
@@ -259,9 +261,10 @@ export function buildForest(): Village {
     solid(flameMat, 0.24, 0.26, 0.24, R.x0 + 0.3, 2.5, tz);
   }
   const [cxp, czp] = F.cave.chest;
-  block('plank', 1.4, 0.8, 1.0, cxp, 0.4, czp);
-  block('bark', 1.5, 0.15, 1.1, cxp, 0.85, czp);
-  solid(goldMat, 0.22, 0.2, 0.1, cxp + 0.7, 0.55, czp);
+  const caveChest = new THREE.Group(); // the hideout's chest: the Minecraft chest model, closed, front towards the cave mouth
+  caveChest.position.set(cxp, 0, czp);
+  addChest(caveChest, chestKit, false, geometries, Math.PI / 2);
+  group.add(caveChest);
   collideAt(cxp, czp, 1.5, 1.1);
   for (const [bx, bz] of [[-33.2, 11], [-33.2, 17.2], [-32, 17.6]] as [number, number][]) {
     block('plank', 0.9, 1.1, 0.9, bx, 0.55, bz);
@@ -592,6 +595,7 @@ export function buildForest(): Village {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((tx) => tx.dispose());
+      chestKit.dispose();
     },
   };
 }

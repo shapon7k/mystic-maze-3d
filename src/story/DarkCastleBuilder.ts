@@ -22,6 +22,7 @@ import soilUrl from '../assets/minecraft/block/soul_soil.png';
 import brickUrl from '../assets/minecraft/block/nether_bricks.png';
 import lavaUrl from '../assets/minecraft/block/lava_still.png';
 import soulFireUrl from '../assets/minecraft/block/soul_fire_0.png';
+import { makeChestKit, addChest } from './ChestModel';
 
 /**
  * MAP 4: Malgrath's Dark Castle, built for "The Lost Princess" level 4 (scene `darkcastle`).
@@ -405,22 +406,13 @@ export function buildDarkCastle(): Village {
   for (const dx of [-2.2, 2.2]) wallTorch(22 + dx, 2.6, -22 + 8 + 0.1, 0, 1); // by the tower door
   for (const x of [-22.6, -15.4]) wallTorch(x, 2.6, -16 + 0.1, 0, 1); // by the keep arch
 
-  // loot chests: dark oak with iron bands, closed (chestN) and open with a glow (chestNOpen). Solid, so the hero stands in front.
-  const chestAt: [number, number, number][] = [[1, 8.5, 18], [2, 9, -1], [3, 28, -10]];
-  for (const [i, x, z] of chestAt) {
+  // loot chests (the Minecraft chest model): closed (chestN) and open with a glow (chestNOpen). Solid, so the hero stands in front.
+  const chestKit = makeChestKit();
+  const chestAt: [number, number, number, number][] = [[1, 8.5, 18, 0], [2, 9, -1, 0], [3, 28, -10, -Math.PI / 2]]; // last: front yaw
+  for (const [i, x, z, face] of chestAt) {
     const mk = (g: THREE.Group, open: boolean) => {
-      pbox(g, 'plank', 1.3, 0.75, 0.9, 0, 0.38, 0);
-      pbox(g, iron, 1.36, 0.14, 0.96, 0, 0.62, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, -0.45, 0.38, 0);
-      pbox(g, iron, 0.14, 0.76, 0.96, 0.45, 0.38, 0);
-      const lid = pbox(g, 'plank', 1.3, 0.3, 0.9, 0, 0.9, 0);
-      if (open) {
-        lid.position.set(0, 1.22, -0.55);
-        lid.rotation.x = -1.7;
-        pbox(g, chestGlow, 1.0, 0.1, 0.6, 0, 0.78, 0);
-      } else {
-        pbox(g, gold, 0.2, 0.22, 0.08, 0, 0.8, 0.47);
-      }
+      addChest(g, chestKit, open, geometries, face);
+      if (open) pbox(g, chestGlow, 0.8, 0.08, 0.6, 0, 0.72, 0);
     };
     mk(newProp('chest' + i, true, x, z), false);
     mk(newProp('chest' + i + 'Open', false, x, z), true);
@@ -582,6 +574,7 @@ export function buildDarkCastle(): Village {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
+      chestKit.dispose();
     },
   };
 }
