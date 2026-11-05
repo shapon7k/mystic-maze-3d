@@ -57,8 +57,8 @@ export function collectFaces(root: THREE.Object3D): Face<Ref>[] {
       const len = n.length();
       if (len < 1e-9) continue;
       n.divideScalar(len);
-      const ax: Axis = Math.abs(n.x) > 0.9999 ? 0 : Math.abs(n.y) > 0.9999 ? 1 : Math.abs(n.z) > 0.9999 ? 2 : (3 as Axis);
-      if (ax === 3) continue;
+      const ax: Axis | -1 = Math.abs(n.x) > 0.9999 ? 0 : Math.abs(n.y) > 0.9999 ? 1 : Math.abs(n.z) > 0.9999 ? 2 : -1;
+      if (ax === -1) continue;
       const comp = ax === 0 ? n.x : ax === 1 ? n.y : n.z;
       const get = (v: THREE.Vector3, k: number) => (k === 0 ? v.x : k === 1 ? v.y : v.z);
       const o = ([0, 1, 2] as number[]).filter((k) => k !== ax);
