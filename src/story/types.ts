@@ -29,7 +29,7 @@ export type Shot =
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm';
 
 export interface ActorDef {
   id: string;
@@ -89,7 +89,12 @@ export type Beat =
    * Real-time fight: the player attacks, dodges and picks weapons while `foes` (existing actors) fight back. Ends when
    * all are down; if the hero falls the fight restarts. `cry` is the sound when a foe dies.
    */
-  | { type: 'battle'; foes: { id: string; hits?: number; hp?: number; dmg?: number; speed?: number; ranged?: boolean }[]; cry?: string }
+  | { type: 'battle'; foes: { id: string; hits?: number; hp?: number; dmg?: number; speed?: number; ranged?: boolean; cry?: string }[]; cry?: string }
+  /**
+   * Open world: the player roams freely and reaches the `goals` in any order. `foes` (existing actors) wait where they stand and
+   * start a real-time fight when the hero comes within `aggro` metres (default 9). Ends when every goal is reached.
+   */
+  | { type: 'explore'; objective: string; goals: { id: string; label: string; at: Vec2; radius: number }[]; foes?: { id: string; hits?: number; ranged?: boolean; cry?: string }[]; aggro?: number }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
   | { type: 'defeat'; who: string }
   | { type: 'end'; text: string; sub?: string };

@@ -38,6 +38,10 @@ describe('Story episodes', () => {
       for (const b of ep.beats) {
         if ('who' in b) expect(ids.has(b.who)).toBe(true);
         if (b.type === 'shoot' && typeof b.at === 'string') expect(ids.has(b.at)).toBe(true);
+        if (b.type === 'explore') {
+          b.goals.forEach((g) => expect(Math.abs(g.at[0])).toBeLessThan(60));
+          (b.foes ?? []).forEach((f) => expect(ids.has(f.id)).toBe(true));
+        }
         if (b.type === 'battle') {
           expect(b.foes.length).toBeGreaterThan(0);
           b.foes.forEach((f) => expect(ids.has(f.id)).toBe(true));

@@ -103,3 +103,6 @@ Offline 2-player co-op: see Docs/multiplayer-plan.md (not implemented).
 
 ## Graphic Bug Logger (added)
 Blink / z-fighting catcher: see `Docs/graphic-bug-logger.md`. Settings → Graphic Bug Logger. User sends the copied report; fix by making decoration blocks stick out ≥ 0.03 m or polygonOffset. Not yet run against real three.js (sandbox had no npm access): run `npm test` and try it in a story first.
+
+## Open world
+Episode `realm` (The Emerald Realm): generated terrain, `explore` beat. See Docs/open-world.md.

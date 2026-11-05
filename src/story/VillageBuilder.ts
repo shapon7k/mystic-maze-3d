@@ -48,6 +48,8 @@ export interface Village {
   props: Record<string, THREE.Object3D>;
   /** Ground height at (x, z) for scenes with stairs / ledges (default 0). Actors and the camera follow it. */
   heightAt?(x: number, z: number): number;
+  /** Terrain scenes: true when an actor standing at height `fromG` cannot step to (x, z) (border wall, lake, a step over 1 block). */
+  blockedAt?(x: number, z: number, fromG: number): boolean;
   update(time: number): void;
   dispose(): void;
 }

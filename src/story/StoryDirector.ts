@@ -21,6 +21,7 @@ import { buildMansion } from './MansionBuilder';
 import { buildTrial } from './TrialBuilder';
 import { buildTemple } from './TempleBuilder';
 import { buildCrystal } from './CrystalBuilder';
+import { buildRealm } from './RealmBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
@@ -89,6 +90,7 @@ interface Foe {
   flinch: number;
   dead: boolean;
   deadT: number;
+  cry?: string;
   startX: number;
   startZ: number;
   mark: THREE.Group;
@@ -170,6 +172,7 @@ export class StoryDirector {
 
   // combat
   private battling = false;
+  private exploring = false;
   /** The hero's health, carried from fight to fight. */
   private heroHp = HERO_MAX_HP;
   private wantAttack = false;
@@ -220,7 +223,7 @@ export class StoryDirector {
     this.scene.add(this.moon.sprite);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : buildVillage();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -316,18 +319,18 @@ export class StoryDirector {
 
   /** Attack button (only during a `battle` beat). */
   public attack() {
-    if (this.battling) this.wantAttack = true;
+    if (this.battling || this.exploring) this.wantAttack = true;
   }
 
   /** Dodge button: a quick dash with a short invulnerable moment. */
   public dodge() {
-    if (this.battling) this.wantDodge = true;
+    if (this.battling || this.exploring) this.wantDodge = true;
   }
 
   /** Equips weapon `index` (WEAPONS) during a fight; the choice is remembered for later fights. */
   public selectWeapon(index: number) {
     const hero = this.actors.get('hero');
-    if (!this.battling || !hero || index < 0 || index >= WEAPONS.length) return;
+    if (!(this.battling || this.exploring) || !hero || index < 0 || index >= WEAPONS.length) return;
     this.chosenWeapon = index;
     this.applyWeapon(hero.ch, index);
     try {
@@ -926,6 +929,8 @@ export class StoryDirector {
       }
       case 'battle':
         return this.beginBattle(beat);
+      case 'explore':
+        return this.beginExplore(beat);
       case 'defeat': {
         const a = this.actors.get(beat.who);
         if (!a || a.fall >= 1) return () => true;
@@ -1042,6 +1047,193 @@ export class StoryDirector {
   }
 
 
+
+  /** Moves an actor by (dx, dz); on terrain worlds a lake, the border wall or a step over 1 block stops it (it slides along the obstacle). */
+  private terrainMove(a: Actor, dx: number, dz: number) {
+    const blocked = this.village.blockedAt;
+    if (!blocked) {
+      a.x += dx;
+      a.z += dz;
+      return;
+    }
+    const g = this.village.heightAt?.(a.x, a.z) ?? 0;
+    const lead = 0.3;
+    const sx = Math.sign(dx) * lead;
+    const sz = Math.sign(dz) * lead;
+    const b = (x: number, z: number) => blocked.call(this.village, x, z, g);
+    if (!b(a.x + dx + sx, a.z + dz + sz)) {
+      a.x += dx;
+      a.z += dz;
+    } else if (dx !== 0 && !b(a.x + dx + sx, a.z)) {
+      a.x += dx;
+    } else if (dz !== 0 && !b(a.x, a.z + dz + sz)) {
+      a.z += dz;
+    }
+  }
+
+  /** Terrain worlds: the camera never ends up below the ground or behind a hill between it and what it looks at. */
+  private keepCameraAboveTerrain(pos: THREE.Vector3, look: THREE.Vector3) {
+    const hf = this.village.blockedAt ? this.village.heightAt : undefined;
+    if (!hf) return;
+    let keep = 1;
+    for (let i = 1; i <= 10; i++) {
+      const t = i / 10;
+      const x = look.x + (pos.x - look.x) * t;
+      const z = look.z + (pos.z - look.z) * t;
+      const y = look.y + (pos.y - look.y) * t;
+      if (y < hf.call(this.village, x, z) + 0.45) {
+        keep = (i - 1) / 10;
+        break;
+      }
+    }
+    if (keep < 1) {
+      const k = Math.max(0.12, keep);
+      pos.set(look.x + (pos.x - look.x) * k, look.y + (pos.y - look.y) * k, look.z + (pos.z - look.z) * k);
+    }
+    pos.y = Math.max(pos.y, hf.call(this.village, pos.x, pos.z) + 0.5);
+  }
+
+  /**
+   * Open world: free roaming until every goal is reached. Foes that stand in the world start a real-time fight (beginBattle)
+   * when the hero walks up to them; the Attack / Dodge / weapon buttons stay on screen while roaming.
+   */
+  private beginExplore(beat: Extract<Beat, { type: 'explore' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    if (!hero) return () => true;
+    this.cb.onDialogue?.(null);
+    const goals = beat.goals.map((g) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 14, 0.5), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false }));
+      const y = (this.village.heightAt?.(g.at[0], g.at[1]) ?? 0) + 7;
+      m.position.set(g.at[0], y, g.at[1]);
+      this.scene.add(m);
+      return { ...g, done: false, mesh: m, base: y };
+    });
+    const objective = () => `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length}): ` + goals.map((g) => (g.done ? '✓ ' : '') + g.label).join(' · ');
+    const foes = (beat.foes ?? []).filter((f) => this.actors.has(f.id));
+    const aggro = beat.aggro ?? 9;
+    const timers = new HeroTimers();
+    let inner: Runner | null = null;
+    let dashDir: Vec2 = [0, 0];
+    let uiT = 0;
+    const emit = () => {
+      const stats = weaponStats(this.weaponOf.get(hero.ch) ?? 0);
+      this.cb.onCombat?.({ heroHp: this.heroHp, heroMax: HERO_MAX_HP, foes: [], weapon: this.weaponOf.get(hero.ch) ?? 0, atk: Math.min(1, timers.atk / stats.cooldown), dodge: Math.min(1, timers.dodgeCd / DODGE_COOLDOWN), hurt: 0, down: false });
+    };
+    const take = () => {
+      this.controlling = true;
+      this.exploring = true;
+      this.battling = false;
+      this.cb.onControl?.(true);
+      this.cb.onObjective?.(objective());
+    };
+    this.yaw = Math.atan2(-(beat.goals[0].at[0] - hero.x), -(beat.goals[0].at[1] - hero.z));
+    this.pitch = 0.25;
+    this.blend = 0;
+    take();
+    if (this.chosenWeapon !== null && this.weaponOf.get(hero.ch) !== this.chosenWeapon) this.applyWeapon(hero.ch, this.chosenWeapon);
+    this.wantAttack = this.wantDodge = false;
+    const cleanup = () => {
+      goals.forEach((g) => {
+        this.scene.remove(g.mesh);
+        g.mesh.geometry.dispose();
+        (g.mesh.material as THREE.Material).dispose();
+      });
+      this.controlling = false;
+      this.exploring = false;
+      this.moveX = this.moveY = 0;
+      hero.moving = 0;
+      this.cb.onControl?.(false);
+      this.cb.onObjective?.(null);
+      this.cb.onCombat?.(null);
+      this.director.snapTo(this.camPos, this.camLook);
+    };
+    return (dt) => {
+      if (inner) {
+        if (inner(dt)) {
+          inner = null;
+          this.blend = 1;
+          take();
+          this.wantAttack = this.wantDodge = false;
+        }
+        return false;
+      }
+      timers.update(dt);
+      goals.forEach((g) => (g.mesh.position.y = g.base + Math.sin(this.time * 2.4) * 0.3));
+      hero.moving = 0;
+      this.heroHp = Math.min(HERO_MAX_HP, this.heroHp + dt * 2); // slow regeneration while roaming
+      if (this.wantDodge && timers.canDodge) {
+        const mag = Math.hypot(this.moveX, this.moveY);
+        const fx = -Math.sin(this.yaw);
+        const fz = -Math.cos(this.yaw);
+        const rx = Math.cos(this.yaw);
+        const rz = -Math.sin(this.yaw);
+        const dx = mag > 0.2 ? fx * this.moveY + rx * this.moveX : fx;
+        const dz = mag > 0.2 ? fz * this.moveY + rz * this.moveX : fz;
+        const l = Math.hypot(dx, dz) || 1;
+        dashDir = [dx / l, dz / l];
+        timers.startDodge();
+        this.cb.onSfx?.('sword-swing', 0.3);
+      }
+      this.wantDodge = false;
+      if (timers.dash > 0) {
+        const sp = DODGE_DISTANCE / DODGE_TIME;
+        this.terrainMove(hero, dashDir[0] * sp * dt, dashDir[1] * sp * dt);
+        this.resolveHero(hero);
+        hero.turnDir = [dashDir[0], dashDir[1]];
+        hero.turnTimer = 0.2;
+        hero.moving = sp;
+      } else {
+        this.moveHero(hero, dt);
+      }
+      if (this.wantAttack && timers.canAttack) {
+        const yaw = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw));
+        hero.ch.setFacing(yaw);
+        hero.turnDir = [Math.sin(yaw), Math.cos(yaw)];
+        hero.turnTimer = 0.25;
+        hero.ch.triggerAttack();
+        this.cb.onSfx?.('sword-swing');
+        timers.startAttack(weaponStats(this.weaponOf.get(hero.ch) ?? 0));
+      }
+      this.wantAttack = false;
+
+      for (const g of goals) {
+        if (g.done || Math.hypot(hero.x - g.at[0], hero.z - g.at[1]) > g.radius) continue;
+        g.done = true;
+        g.mesh.visible = false;
+        this.cb.onSfx?.('Unlocked_achievement', 0.6);
+        this.cb.onToast?.('Discovered: ' + g.label);
+        this.cb.onObjective?.(objective());
+      }
+      if (goals.every((g) => g.done)) {
+        cleanup();
+        return true;
+      }
+
+      // a foe notices the hero: fight everyone standing close to it
+      for (const f of foes) {
+        const a = this.actors.get(f.id)!;
+        if (a.fall >= 1 || !a.ch.root.visible || Math.hypot(hero.x - a.x, hero.z - a.z) > aggro) continue;
+        const group = foes.filter((o) => {
+          const b = this.actors.get(o.id)!;
+          return b.fall < 1 && b.ch.root.visible && Math.hypot(b.x - a.x, b.z - a.z) < 8;
+        });
+        this.moveX = this.moveY = 0;
+        hero.moving = 0;
+        this.cb.onCombat?.(null);
+        inner = this.beginBattle({ type: 'battle', foes: group });
+        this.exploring = false;
+        break;
+      }
+      uiT += dt;
+      if (uiT >= 0.1) {
+        uiT = 0;
+        if (inner === null) emit();
+      }
+      return false;
+    };
+  }
+
   // ---------------------------------------------------------------- combat
 
   /** Arrow sprite (same look as the `shoot` beat) flying from (sx,sz) to (tx,tz). */
@@ -1096,7 +1288,7 @@ export class StoryDirector {
       const a = this.actors.get(spec.id);
       if (!a || a.fall >= 1 || !a.ch.root.visible) continue;
       const st = foeStats(spec);
-      foes.push({ a, st, hp: st.hp, max: st.hp, cd: 0.9, wind: 0, flinch: 0, dead: false, deadT: 0, startX: a.x, startZ: a.z, mark: this.makeWarning() });
+      foes.push({ a, st, hp: st.hp, max: st.hp, cd: 0.9, wind: 0, flinch: 0, dead: false, deadT: 0, cry: spec.cry ?? beat.cry, startX: a.x, startZ: a.z, mark: this.makeWarning() });
     }
     if (!hero || foes.length === 0) {
       foes.forEach((f) => this.scene.remove(f.mark));
@@ -1175,7 +1367,7 @@ export class StoryDirector {
         f.a.walk = null;
         f.a.moving = 0;
         f.a.ch.setDefending(false);
-        if (beat.cry) this.sfx(beat.cry, 1, f.a);
+        if (f.cry) this.sfx(f.cry, 1, f.a);
       } else {
         f.flinch = 0.28;
         f.wind = 0; // a hit interrupts the wind-up
@@ -1326,8 +1518,7 @@ export class StoryDirector {
       this.wantDodge = false;
       if (timers.dash > 0) {
         const sp = DODGE_DISTANCE / DODGE_TIME;
-        heroId.x += dashDir[0] * sp * dt;
-        heroId.z += dashDir[1] * sp * dt;
+        this.terrainMove(heroId, dashDir[0] * sp * dt, dashDir[1] * sp * dt);
         this.resolveHero(heroId);
         heroId.turnDir = [dashDir[0], dashDir[1]];
         heroId.turnTimer = 0.2;
@@ -1420,20 +1611,17 @@ export class StoryDirector {
         const step = f.st.speed * dt;
         if (f.st.ranged) {
           if (d < 4) {
-            a.x -= (dx / d) * step * 0.9;
-            a.z -= (dz / d) * step * 0.9;
+            this.terrainMove(a, -(dx / d) * step * 0.9, -(dz / d) * step * 0.9);
             a.moving = f.st.speed * 0.9;
           } else if (d > 8) {
-            a.x += (dx / d) * step;
-            a.z += (dz / d) * step;
+            this.terrainMove(a, (dx / d) * step, (dz / d) * step);
             a.moving = f.st.speed;
           } else if (f.cd <= 0) {
             f.wind = f.st.windup;
             f.cd = f.st.rest + f.st.windup;
           }
         } else if (d > reach - 0.2) {
-          a.x += (dx / d) * step;
-          a.z += (dz / d) * step;
+          this.terrainMove(a, (dx / d) * step, (dz / d) * step);
           a.moving = f.st.speed;
         } else if (f.cd <= 0) {
           f.wind = f.st.windup;
@@ -1620,8 +1808,7 @@ export class StoryDirector {
     const pz = a.z;
     const ux = dx / dist;
     const uz = dz / dist;
-    a.x += ux * step;
-    a.z += uz * step;
+    this.terrainMove(a, ux * step, uz * step);
     // walkers can no longer pass through trees, walls or houses: they slide around them
     this.pushOut(a, WALKER_RADIUS);
     if (step > 1e-4 && Math.hypot(a.x - px, a.z - pz) < step * 0.5) {
@@ -1661,8 +1848,7 @@ export class StoryDirector {
     const rz = -Math.sin(this.yaw);
     const dirX = (fx * my + rx * mx) / mag;
     const dirZ = (fz * my + rz * mx) / mag;
-    hero.x += dirX * speed * dt;
-    hero.z += dirZ * speed * dt;
+    this.terrainMove(hero, dirX * speed * dt, dirZ * speed * dt);
     this.resolveHero(hero);
     hero.turnDir = [dirX, dirZ];
     hero.turnTimer = 0.2;
@@ -1809,6 +1995,7 @@ export class StoryDirector {
       }
     }
     this.keepCameraOutOfWalls(this.tmpPos, this.tmpLook);
+    this.keepCameraAboveTerrain(this.tmpPos, this.tmpLook);
     this.camPos.copy(this.tmpPos);
     this.camLook.copy(this.tmpLook);
     this.camera.position.copy(this.camPos);

@@ -51,6 +51,8 @@ export interface FoeSpec {
   dmg?: number;
   speed?: number;
   ranged?: boolean;
+  /** Sound played when this foe dies (overrides the beat's). */
+  cry?: string;
 }
 
 export interface FoeStats {
