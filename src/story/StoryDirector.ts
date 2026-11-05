@@ -25,8 +25,6 @@ import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
-import { auditZFight, ZFight } from './GraphicsAudit';
-import { gfxLog } from './GraphicsLog';
 import { mobVoiceGain, ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
 
 export interface StoryCallbacks {
@@ -168,14 +166,6 @@ export class StoryDirector {
   private speedMul = 1;
   private cheatWeapon = -1;
 
-  // graphics bug log
-  private zfights: ZFight[] = [];
-  private gfxTimer = 0;
-  private fpsAcc = 0;
-  private fpsN = 0;
-  private readonly frustum = new THREE.Frustum();
-  private readonly projM = new THREE.Matrix4();
-
   // combat
   private battling = false;
   /** The hero's health, carried from fight to fight. */
@@ -229,15 +219,6 @@ export class StoryDirector {
     this.village =
       episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : buildVillage();
     this.scene.add(this.village.group);
-    gfxLog.context = () => ({ episode: this.episode.id, beat: this.beatIndex, cam: [this.camPos.x, this.camPos.y, this.camPos.z], hero: this.heroXZ() });
-    // look for blinking (z-fighting) faces once the scene exists; the player is told where when one comes into view
-    setTimeout(() => {
-      try {
-        this.zfights = auditZFight(this.village.group);
-      } catch {
-        this.zfights = [];
-      }
-    }, 50);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
     this.scene.add(this.cheats.group);
@@ -368,45 +349,6 @@ export class StoryDirector {
     this.camera.updateProjectionMatrix();
   }
 
-  private heroXZ(): [number, number] | undefined {
-    const h = this.actors.get('hero');
-    return h ? [h.x, h.z] : undefined;
-  }
-
-  /** The 🐞 button: marks the current spot in the graphics log. */
-  public markBug(note = 'marked by player') {
-    gfxLog.add('manual', note);
-  }
-
-  /** ~2x a second: logs blinking faces that are in view, slow frames and a camera that ended up inside a wall. */
-  private watchGraphics(rawDelta: number, dt: number) {
-    if (rawDelta > 0 && rawDelta < 1) {
-      this.fpsAcc += rawDelta;
-      this.fpsN++;
-    }
-    this.gfxTimer += dt;
-    if (this.gfxTimer < 0.5) return;
-    this.gfxTimer = 0;
-    const avg = this.fpsN ? this.fpsAcc / this.fpsN : 0;
-    if (avg > 0.05) gfxLog.add('slow', `slow frames: ${(1 / avg).toFixed(0)} fps`, undefined, `slow:${this.beatIndex}`);
-    this.fpsAcc = 0;
-    this.fpsN = 0;
-    this.camera.updateMatrixWorld();
-    this.projM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    this.frustum.setFromProjectionMatrix(this.projM);
-    const p = new THREE.Vector3();
-    this.zfights.forEach((z, i) => {
-      p.set(z.center[0], z.center[1], z.center[2]);
-      if (p.distanceTo(this.camera.position) > 14 || !this.frustum.containsPoint(p)) return;
-      gfxLog.add('blink', `blinking ${z.axis}${z.sign > 0 ? '+' : '-'} face at (${z.center.map((x) => x.toFixed(1)).join(', ')}) ${z.a} / ${z.b}, ${z.area.toFixed(2)} m2`, undefined, 'z:' + i);
-    });
-    const cx = this.camera.position.x;
-    const cz = this.camera.position.z;
-    if (this.camera.position.y < 7 && this.village.colliders.some((c) => cx > c.minX && cx < c.maxX && cz > c.minZ && cz < c.maxZ)) {
-      gfxLog.add('camera', 'camera inside a wall/collider', undefined, `cam:${Math.round(cx)},${Math.round(cz)}`);
-    }
-  }
-
   public get heroPosition(): { x: number; z: number } {
     const h = this.actors.get('hero');
     return h ? { x: h.x, z: h.z } : { x: 0, z: 0 };
@@ -433,7 +375,6 @@ export class StoryDirector {
     this.updateFootsteps();
     this.poseAll(dt);
     this.updateCamera(dt);
-    this.watchGraphics(delta, dt);
   }
 
   public render(renderer: THREE.WebGLRenderer) {

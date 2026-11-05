@@ -9,7 +9,6 @@ import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
-import { installGfxCapture } from './story/GraphicsLog';
 import { SettingsModal } from './components/SettingsModal';
 import { EPISODES, getEpisode } from './story/episodes';
 
@@ -24,7 +23,6 @@ const DEFAULT_SETTINGS: GameSettings = {
 const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null };
 
 export default function App() {
-  useEffect(() => installGfxCapture(), []);
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const audioManagerRef = useRef<AudioManager | null>(null);
@@ -152,7 +150,6 @@ export default function App() {
           onDodge={() => story()?.dodge()}
           onWeapon={(i) => story()?.selectWeapon(i)}
           onSkip={() => story()?.skip()}
-          onMarkBug={() => story()?.markBug()}
           onExit={handleExitStory}
           onReplay={handleReplay}
           nextTitle={nextEpisode?.title}
