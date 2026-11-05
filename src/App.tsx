@@ -10,6 +10,7 @@ import { GameState, GameSettings } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { SettingsModal } from './components/SettingsModal';
+import { GfxBugPanel } from './components/GfxBugPanel';
 import { EPISODES, getEpisode } from './story/episodes';
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.6,
   quality: 'medium',
   isMuted: false,
+  gfxDebug: false,
 };
 
 const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null };
@@ -30,6 +32,7 @@ export default function App() {
   const lastEpisodeRef = useRef<string>('day1');
 
   const [gameState, setGameState] = useState<GameState>('TITLE');
+  const [engine, setEngine] = useState<GameEngine | null>(null);
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => {
@@ -44,6 +47,7 @@ export default function App() {
           musicVolume: typeof parsed.musicVolume === 'number' ? parsed.musicVolume : DEFAULT_SETTINGS.musicVolume,
           quality: ['low', 'medium', 'high'].includes(parsed.quality) ? parsed.quality : 'medium',
           isMuted: !!parsed.isMuted,
+          gfxDebug: !!parsed.gfxDebug,
         };
       }
     } catch {
@@ -59,6 +63,7 @@ export default function App() {
     const engine = new GameEngine(canvasMountRef.current, audioMgr);
     engineRef.current = engine;
     engine.applySettings(settings);
+    setEngine(engine);
     return () => {
       engine.dispose();
       audioMgr.dispose();
@@ -156,6 +161,8 @@ export default function App() {
           onNext={nextEpisode ? () => handleStartStory(nextEpisode.id) : undefined}
         />
       )}
+
+      {settings.gfxDebug && engine && <GfxBugPanel logger={engine.gfx} inStory={gameState === 'STORY'} />}
 
       {isSettingsOpen && (
         <SettingsModal settings={settings} onUpdateSettings={handleUpdateSettings} onClose={() => setIsSettingsOpen(false)} />

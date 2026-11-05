@@ -11,4 +11,6 @@ export interface GameSettings {
   musicVolume: number;      // 0 to 1
   quality: 'low' | 'medium' | 'high';
   isMuted: boolean;
+  /** Graphic bug logger (blink / z-fighting catcher) on or off. */
+  gfxDebug: boolean;
 }

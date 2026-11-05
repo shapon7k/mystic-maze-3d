@@ -8,6 +8,7 @@ import { StoryDirector, StoryCallbacks } from '../story/StoryDirector';
 import { Episode } from '../story/types';
 import { GameState, GameSettings } from '../types/game';
 import { AudioManager } from './AudioManager';
+import { GfxBugLogger } from '../debug/GfxBugLogger';
 
 /**
  * Thin renderer shell: owns the WebGL renderer and the render loop, and plays story episodes.
@@ -21,6 +22,8 @@ export class GameEngine {
   private clock = new THREE.Clock();
   private audioManager: AudioManager;
   private story: StoryDirector | null = null;
+  /** Graphic bug logger (blinking blocks etc.); enabled from Settings or ?gfx=1. */
+  public readonly gfx = new GfxBugLogger();
 
   private lookSensitivity = 1;
 
@@ -88,6 +91,7 @@ export class GameEngine {
     this.story.lookSensitivity = this.lookSensitivity;
     this.gameState = 'STORY';
     this.clock.getDelta();
+    this.gfx.bind(this.story, this.renderer.domElement);
   }
 
   public get storyDirector(): StoryDirector | null {
@@ -95,6 +99,7 @@ export class GameEngine {
   }
 
   public endStory() {
+    this.gfx.unbind();
     if (this.story) {
       this.story.dispose();
       this.story = null;
@@ -105,6 +110,7 @@ export class GameEngine {
   public applySettings(settings: GameSettings) {
     this.lookSensitivity = settings.lookSensitivity;
     if (this.story) this.story.lookSensitivity = this.lookSensitivity;
+    this.gfx.setEnabled(settings.gfxDebug || /[?&]gfx=1/.test(window.location.search));
     this.audioManager.setVolumes(settings.soundVolume, settings.musicVolume, settings.isMuted);
 
     if (settings.quality === 'low') {
@@ -174,6 +180,7 @@ export class GameEngine {
       if (this.gameState === 'STORY' && this.story) {
         this.story.update(delta);
         this.story.render(this.renderer);
+        this.gfx.afterRender(performance.now());
       } else {
         this.renderer.render(this.titleScene, this.titleCamera);
       }

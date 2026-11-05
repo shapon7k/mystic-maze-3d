@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { GfxContext } from '../debug/gfxCore';
 import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
@@ -150,6 +151,7 @@ export class StoryDirector {
   private hourDur = 1;
 
   private beatIndex = 0;
+  private lastObjective: string | null = null;
   private cur: Runner | null = null;
   private time = 0;
   private skipping = false;
@@ -192,7 +194,8 @@ export class StoryDirector {
 
   constructor(episode: Episode, opts: StoryOptions) {
     this.episode = episode;
-    this.cb = opts.callbacks ?? {};
+    const userCb = opts.callbacks ?? {};
+    this.cb = { ...userCb, onObjective: (t) => { this.lastObjective = t; userCb.onObjective?.(t); } };
     try {
       const w = Number(localStorage.getItem('mm3d-weapon'));
       if (localStorage.getItem('mm3d-weapon') !== null && Number.isInteger(w) && w >= 0 && w < WEAPONS.length) this.chosenWeapon = w;
@@ -347,6 +350,30 @@ export class StoryDirector {
   public resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Snapshot for the graphic bug logger (src/debug). */
+  public getDebugInfo(): GfxContext {
+    const beat = this.episode.beats[this.beatIndex - 1];
+    let info = '';
+    if (beat) {
+      try { info = JSON.stringify(beat).slice(0, 110); } catch { info = beat.type; }
+    }
+    const h = this.heroPosition;
+    const c = this.camera.position;
+    return {
+      episode: this.episode.id,
+      title: this.episode.title,
+      scene: this.episode.scene ?? 'village',
+      beat: this.beatIndex - 1,
+      beatInfo: info,
+      objective: this.lastObjective,
+      controlling: this.controlling,
+      hero: [Math.round(h.x * 100) / 100, Math.round(h.z * 100) / 100],
+      camera: [Math.round(c.x * 100) / 100, Math.round(c.y * 100) / 100, Math.round(c.z * 100) / 100],
+      yaw: Math.round(this.yaw * 100) / 100,
+      pitch: Math.round(this.pitch * 100) / 100,
+    };
   }
 
   public get heroPosition(): { x: number; z: number } {

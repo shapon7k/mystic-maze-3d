@@ -55,6 +55,7 @@ export function buildTrial(): Village {
     if (t.tex) textures.push(t.tex);
     tiles.push(t);
     const m = new THREE.MeshStandardMaterial({ map: t.tex ?? undefined, color: t.tex ? (k === 'tuff' ? 0xb8b8b0 : 0xffffff) : FALLBACK[k], roughness: 1, metalness: 0 });
+    m.name = k;
     if (k === 'bulb') {
       m.emissive.setHex(0xffb060);
       m.emissiveMap = t.tex ?? null;
@@ -68,6 +69,13 @@ export function buildTrial(): Village {
     materials.push(m);
     mats[k] = m;
   });
+  // Decoration materials that sit on walls / floors: pushed slightly towards the camera in the depth buffer
+  // so they never fight with the surface under them, even on 16-bit depth GPUs.
+  for (const k of ['ox', 'exp', 'cut'] as K[]) {
+    mats[k].polygonOffset = true;
+    mats[k].polygonOffsetFactor = -1;
+    mats[k].polygonOffsetUnits = -1;
+  }
   const plain = (color: number, emissive = 0, ei = 0, opacity = 1) => {
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, emissive, emissiveIntensity: ei, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
     materials.push(m);
@@ -101,6 +109,7 @@ export function buildTrial(): Village {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.visible = visible;
+    g.name = name;
     props[name] = g;
     group.add(g);
     return g;
@@ -116,17 +125,21 @@ export function buildTrial(): Village {
     const a1 = alongX ? x1 : z1;
     const sorted = [...gaps].sort((p, q) => p[0] - q[0]);
     const cuts = [a0, ...sorted.flatMap(([a, b]) => [a, b]), a1];
-    const put = (k: K, s0: number, s1: number, y0: number, y1: number) => {
+    // `grow` makes a decoration band stick out of the wall faces (same-plane faces blink = z-fighting);
+    // `inset` pulls its ends back so they do not share the door jamb / corner planes either.
+    const put = (k: K, s0: number, s1: number, y0: number, y1: number, grow = 0, inset = 0) => {
+      s0 += inset;
+      s1 -= inset;
       if (s1 - s0 < 0.02 || y1 - y0 < 0.02) return;
-      if (alongX) block(k, s1 - s0, y1 - y0, z1 - z0, (s0 + s1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-      else block(k, x1 - x0, y1 - y0, s1 - s0, (x0 + x1) / 2, (y0 + y1) / 2, (s0 + s1) / 2);
+      if (alongX) block(k, s1 - s0, y1 - y0, z1 - z0 + grow * 2, (s0 + s1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      else block(k, x1 - x0 + grow * 2, y1 - y0, s1 - s0, (x0 + x1) / 2, (y0 + y1) / 2, (s0 + s1) / 2);
     };
     for (let i = 0; i < cuts.length; i += 2) {
       const s0 = cuts[i];
       const s1 = cuts[i + 1];
       if (s1 - s0 < 0.05) continue;
       put('brick', s0, s1, 0, H);
-      put('ox', s0, s1, 3.4, 3.8);
+      put('ox', s0, s1, 3.4, 3.8, 0.03, 0.02);
       if (alongX) collide(s0, s1, z0, z1);
       else collide(x0, x1, s0, s1);
     }
@@ -141,8 +154,8 @@ export function buildTrial(): Village {
   block('tuff', S.x1 - S.x0 + 2, 0.4, lenZ + 2, 0, H + 0.2, midZ);
   block('tuff', 240, 0.2, 240, 0, -0.3, 0); // the rock around the chambers
   block('cut', 2.6, 0.04, 80, 0, 0.02, midZ - 0.5); // a copper-tiled walkway down the middle (visual only)
-  block('exp', 20, 0.04, 17, 0, 0.03, 16);
-  block('exp', 20, 0.04, 17, 0, 0.03, -15);
+  block('exp', 20, 0.04, 17, 0, 0.07, 16); // 5 cm above the copper walkway (0.04 top): no shared depth
+  block('exp', 20, 0.04, 17, 0, 0.07, -15);
 
   // ---- walls ----
   wall(-4, -3, 26, 42); // C1
@@ -182,6 +195,7 @@ export function buildTrial(): Village {
     block('cut', 1.1, H, 1.1, x, H / 2, z);
     block('ox', 1.3, 0.4, 1.3, x, 1.2, z);
     block('ox', 1.3, 0.4, 1.3, x, 4.6, z);
+    // (rings are wider than the pillar: no shared faces)
     collideAt(x, z, 1.3);
   };
   for (const z of [9, 23, -8, -22]) for (const x of [-9, 9]) {

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { X, Volume2, Sliders, Monitor, Sparkles } from 'lucide-react';
+import { X, Volume2, Sliders, Monitor, Sparkles, Bug } from 'lucide-react';
 import { GameSettings } from '../types/game';
 
 interface SettingsModalProps {
@@ -127,6 +127,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 : settings.quality === 'medium'
                 ? 'Balanced performance with soft shadows.'
                 : 'High fidelity with full shadows and enhanced fog.'}
+            </p>
+          </div>
+
+          {/* Graphic bug logger */}
+          <div>
+            <div className="flex items-center justify-between text-xs text-slate-300 font-medium">
+              <span className="flex items-center gap-1.5">
+                <Bug className="w-3.5 h-3.5 text-slate-400" />
+                <span>Graphic Bug Logger</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ ...settings, gfxDebug: !settings.gfxDebug })}
+                className={`px-4 py-1.5 text-xs font-semibold uppercase tracking-wider rounded border transition cursor-pointer ${
+                  settings.gfxDebug ? 'bg-rose-950/80 border-rose-400 text-rose-300' : 'bg-slate-800/80 border-slate-700 text-slate-400'
+                }`}
+              >
+                {settings.gfxDebug ? 'On' : 'Off'}
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500 italic">
+              Catches blinking / broken blocks while you play. A bug button appears in the story; tap it to see and copy the log.
             </p>
           </div>
         </div>

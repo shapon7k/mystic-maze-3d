@@ -85,6 +85,7 @@ export function makeTile(url: string, anim?: { fps: number; pingpong?: boolean }
     tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.name = (url.split('/').pop() ?? url).split('?')[0]; // readable name for the graphic bug logger
     let loaded: HTMLImageElement | null = null;
     let frames = 1;
     let shown = -1;
