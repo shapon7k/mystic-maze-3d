@@ -42,7 +42,7 @@ describe('world generator', () => {
       expect(w.surface[k * w.size]).toBe(Surface.Border);
     }
     expect(w.blockedAt(-47.5, 0, 6)).toBe(true);
-    expect(w.blockedAt(46.5, 10, 6)).toBe(true);
+    expect(w.blockedAt(47.5, 10, 6)).toBe(true);
   });
 
   it('has a lake, hills, trees', () => {

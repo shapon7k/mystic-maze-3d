@@ -132,28 +132,46 @@ export function generateWorld(spec: WorldSpec): World {
   const border = (i: number, j: number) => i === 0 || j === 0 || i === size - 1 || j === size - 1;
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) if (border(i, j)) h[idx(i, j)] = spec.borderHeight;
 
-  // 5. walkable slopes: neighbouring columns differ by at most 1 block (a site's height is never changed)
-  for (let pass = 0; pass < 500; pass++) {
-    let changed = false;
+  // 5. walkable slopes: neighbouring columns differ by at most 1 block, and a site keeps exactly its height.
+  //    Lip = the tallest 1-Lipschitz surface under the noise (hills get shaved, never fenced in); L / U = the lowest / highest
+  //    surfaces still reachable from the sites; the result max(L, min(Lip, U)) is Lipschitz and equals each site's height.
+  const INF = 1 << 20;
+  const relaxMin = (a: Int32Array) => {
     for (let j = 1; j < size - 1; j++) {
       for (let i = 1; i < size - 1; i++) {
-        const a = idx(i, j);
-        for (const b of [idx(i + 1, j), idx(i, j + 1)]) {
-          const bi = b % size;
-          const bj = Math.floor(b / size);
-          if (border(bi, bj)) continue;
-          const d = h[a] - h[b];
-          if (d <= 1 && d >= -1) continue;
-          if (fixed[a] && fixed[b]) continue;
-          if (fixed[a]) h[b] = h[a] - Math.sign(d);
-          else if (fixed[b]) h[a] = h[b] + Math.sign(d);
-          else if (d > 0) h[a] = h[b] + 1;
-          else h[b] = h[a] + 1;
-          changed = true;
-        }
+        const k = idx(i, j);
+        a[k] = Math.min(a[k], i > 1 ? a[k - 1] + 1 : INF, j > 1 ? a[k - size] + 1 : INF);
       }
     }
-    if (!changed) break;
+    for (let j = size - 2; j >= 1; j--) {
+      for (let i = size - 2; i >= 1; i--) {
+        const k = idx(i, j);
+        a[k] = Math.min(a[k], i < size - 2 ? a[k + 1] + 1 : INF, j < size - 2 ? a[k + size] + 1 : INF);
+      }
+    }
+  };
+  const lip = new Int32Array(n).fill(INF);
+  const lo = new Int32Array(n).fill(INF);
+  const up = new Int32Array(n).fill(INF);
+  for (let j = 1; j < size - 1; j++) {
+    for (let i = 1; i < size - 1; i++) {
+      const k = idx(i, j);
+      lip[k] = h[k];
+      if (fixed[k]) {
+        lo[k] = -h[k];
+        up[k] = h[k];
+      }
+    }
+  }
+  relaxMin(lip);
+  relaxMin(lo);
+  relaxMin(up);
+  for (let j = 1; j < size - 1; j++) {
+    for (let i = 1; i < size - 1; i++) {
+      const k = idx(i, j);
+      const low = lo[k] >= INF / 2 ? -INF : -lo[k];
+      h[k] = Math.max(low, Math.min(lip[k], up[k]));
+    }
   }
 
   // 6. surface blocks
