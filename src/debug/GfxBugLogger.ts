@@ -213,7 +213,7 @@ export class GfxBugLogger {
       const y = halton(i, 3) * 2 - 1;
       n++;
       const r = this.probe(x, y);
-      if (r) this.record(r, 'auto');
+      if (r && r.kind !== 'samemat') this.record(r, 'auto'); // same-material overlaps are only listed by Scan view / Scan level
     }
   }
 
@@ -297,6 +297,8 @@ export class GfxBugLogger {
     const dir = this.rc.ray.direction;
     const a = faceInfoFromHit(r.hits[0], dir);
     const b = faceInfoFromHit(r.hits[1], dir);
+    // Thin overlay layers on small models (items, mobs, chests) are intended: skip 'near' on them.
+    if (r.kind === 'near' && a.box && b.box && Math.max(...a.box.size, ...b.box.size) < 0.7) return;
     const key = dedupeKey(r.point, a.material, b.material);
     const old = this.index.get(key);
     if (old) {

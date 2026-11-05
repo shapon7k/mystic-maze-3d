@@ -21,7 +21,21 @@ const KIND_STYLE: Record<GfxKind, string> = {
   error: 'bg-fuchsia-700 text-white',
 };
 
-function download(name: string, text: string, mime: string) {
+/**
+ * Android WebView ignores <a download>. Order: native share sheet with the file (WhatsApp, Drive, Files...),
+ * then the normal download link. Returns how it went so the panel can fall back to the text view / Copy.
+ */
+async function saveFile(name: string, text: string, mime: string): Promise<'shared' | 'link'> {
+  try {
+    const file = new File([text], name, { type: mime });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare && nav.canShare({ files: [file] })) {
+      await nav.share({ files: [file], title: name });
+      return 'shared';
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'shared'; // user closed the sheet
+  }
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = document.createElement('a');
   a.href = url;
@@ -30,6 +44,7 @@ function download(name: string, text: string, mime: string) {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return 'link';
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -128,8 +143,8 @@ export const GfxBugPanel: React.FC<Props> = ({ logger, inStory }) => {
           <div className="flex flex-wrap gap-1.5 px-3 py-2 border-b border-slate-800">
             <button type="button" className={btn} onClick={async () => flash((await copyText(logger.reportText())) ? 'Report copied' : 'Copy failed: use Text view')}><Copy className="w-3.5 h-3.5" />Copy report</button>
             <button type="button" className={btn} onClick={() => setTextView((v) => !v)}><FileText className="w-3.5 h-3.5" />{textView ? 'List' : 'Text'}</button>
-            <button type="button" className={btn} onClick={() => download('graphic-bugs.md', logger.reportText(), 'text/markdown')}><Download className="w-3.5 h-3.5" />.md</button>
-            <button type="button" className={btn} onClick={() => download('graphic-bugs.json', logger.reportJson(), 'application/json')}><Download className="w-3.5 h-3.5" />.json + shots</button>
+            <button type="button" className={btn} onClick={async () => { if ((await saveFile('graphic-bugs.md', logger.reportText(), 'text/markdown')) === 'link') { setTextView(true); flash('If no file was saved (phone), use Copy report or select the text below'); } }}><Download className="w-3.5 h-3.5" />.md</button>
+            <button type="button" className={btn} onClick={async () => { if ((await saveFile('graphic-bugs.json', logger.reportJson(), 'application/json')) === 'link') flash('If no file was saved (phone), use .md / Copy report'); }}><Download className="w-3.5 h-3.5" />.json + shots</button>
             <button type="button" className={btn} onClick={() => setFilter(filter === 'all' ? 'sure' : 'all')}>{filter === 'all' ? 'Show: all' : 'Show: sure only'}</button>
             <button type="button" className={btn + ' !border-rose-500/70'} onClick={() => { if (window.confirm('Clear the whole log?')) logger.clear(); }}><Trash2 className="w-3.5 h-3.5" />Clear</button>
           </div>
