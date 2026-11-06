@@ -30,6 +30,15 @@ type K = 'grassTop' | 'grassSide' | 'dirt' | 'sand' | 'stone' | 'snow' | 'bedroc
 const URLS: Record<Exclude<K, 'grassSide'>, string> = { grassTop: grassTopUrl, dirt: dirtUrl, sand: sandUrl, stone: stoneUrl, snow: snowUrl, bedrock: bedrockUrl, water: waterUrl, log: logUrl, leaves: leavesUrl, brick: brickUrl, mossy: mossyUrl, planks: planksUrl, wool: woolUrl };
 const FALLBACK: Record<K, number> = { grassTop: 0x6aa84f, grassSide: 0x6f8f45, dirt: 0x8a6a45, sand: 0xdccf8f, stone: 0x8b8b8b, snow: 0xf2f6f8, bedrock: 0x2a2a2a, water: 0x3a6fd8, log: 0x6a5230, leaves: 0x3f7a2a, brick: 0x7a7a7a, mossy: 0x667a5a, planks: 0xb58a4f, wool: 0xb02e26 };
 
+/** Half the width of an actor's footprint (m). */
+const FOOT = 0.34;
+const footprint = (x: number, z: number): [number, number][] => [[x, z], [x - FOOT, z - FOOT], [x + FOOT, z - FOOT], [x - FOOT, z + FOOT], [x + FOOT, z + FOOT]];
+function footprintHeight(world: World, x: number, z: number): number {
+  let h = -Infinity;
+  for (const [px, pz] of footprint(x, z)) h = Math.max(h, world.heightAt(px, pz));
+  return h;
+}
+
 /** Grass side = dirt with the tinted grass fringe on top (the overlay PNG is grey and takes the biome colour). */
 function makeGrassSide(): { tex: THREE.CanvasTexture | null } {
   if (typeof document === 'undefined' || typeof Image === 'undefined') return { tex: null };
@@ -175,14 +184,16 @@ export function buildRealm(world: World = generateWorld(REALM_SPEC)): Village & 
     }
   }
 
-  // ---- trees (trunk collides, leaves do not) ----
+  // ---- trees (the trunk stops walkers; trunk and canopy also keep the camera out) ----
   const rnd = rng(REALM.seed + 3);
+  const solids: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }[] = [];
   for (const t of world.trees) {
     box('log', 0.9, t.trunk, 0.9, t.x, t.h + t.trunk / 2, t.z);
     box('leaves', 5, 1.6, 5, t.x, t.h + t.trunk - 0.6, t.z);
     box('leaves', 3, 1.4, 3, t.x, t.h + t.trunk + 0.9, t.z);
     if (rnd() < 0.5) box('leaves', 1.4, 1, 1.4, t.x, t.h + t.trunk + 1.9, t.z);
     colliders.push({ minX: t.x - 0.5, maxX: t.x + 0.5, minZ: t.z - 0.5, maxZ: t.z + 0.5 });
+    solids.push({ x0: t.x - 0.5, x1: t.x + 0.5, y0: t.h, y1: t.h + t.trunk, z0: t.z - 0.5, z1: t.z + 0.5 }, { x0: t.x - 2.6, x1: t.x + 2.6, y0: t.h + t.trunk - 1.5, y1: t.h + t.trunk + 1.7, z0: t.z - 2.6, z1: t.z + 2.6 });
   }
 
   // ---- chunk border: yellow poles at every chunk corner on the inside of the wall, like Minecraft's chunk-border view ----
@@ -297,8 +308,10 @@ export function buildRealm(world: World = generateWorld(REALM_SPEC)): Village & 
     bounds: REALM.bounds,
     props: {},
     world,
-    heightAt: (x, z) => world.heightAt(x, z),
-    blockedAt: (x, z, g) => world.blockedAt(x, z, g),
+    // an actor stands on the tallest block under its footprint (like Minecraft), so it never sinks into a block beside it
+    heightAt: (x, z) => footprintHeight(world, x, z),
+    blockedAt: (x, z, g) => footprint(x, z).some(([px, pz]) => world.blockedAt(px, pz, g)),
+    solidAt: (x, y, z) => solids.some((s) => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1),
     update(t: number) {
       lights.forEach((l, i) => (l.intensity = 1.5 + Math.sin(t * 9 + i * 2) * 0.25 + Math.sin(t * 23 + i) * 0.12));
       fireMat.emissiveIntensity = 1.9 + Math.sin(t * 11) * 0.3;

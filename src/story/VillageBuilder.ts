@@ -50,6 +50,8 @@ export interface Village {
   heightAt?(x: number, z: number): number;
   /** Terrain scenes: true when an actor standing at height `fromG` cannot step to (x, z) (border wall, lake, a step over 1 block). */
   blockedAt?(x: number, z: number, fromG: number): boolean;
+  /** Terrain scenes: true when (x, y, z) is inside a tree trunk or canopy (the camera stays out of it). */
+  solidAt?(x: number, y: number, z: number): boolean;
   update(time: number): void;
   dispose(): void;
 }

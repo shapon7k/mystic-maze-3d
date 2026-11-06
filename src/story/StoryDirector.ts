@@ -1057,9 +1057,8 @@ export class StoryDirector {
       return;
     }
     const g = this.village.heightAt?.(a.x, a.z) ?? 0;
-    const lead = 0.3;
-    const sx = Math.sign(dx) * lead;
-    const sz = Math.sign(dz) * lead;
+    const sx = 0; // the village's blockedAt already checks the whole footprint
+    const sz = 0;
     const b = (x: number, z: number) => blocked.call(this.village, x, z, g);
     if (!b(a.x + dx + sx, a.z + dz + sz)) {
       a.x += dx;
@@ -1081,7 +1080,7 @@ export class StoryDirector {
       const x = look.x + (pos.x - look.x) * t;
       const z = look.z + (pos.z - look.z) * t;
       const y = look.y + (pos.y - look.y) * t;
-      if (y < hf.call(this.village, x, z) + 0.45) {
+      if (y < hf.call(this.village, x, z) + 0.45 || this.village.solidAt?.(x, y, z)) {
         keep = (i - 1) / 10;
         break;
       }

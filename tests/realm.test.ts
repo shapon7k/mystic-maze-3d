@@ -104,6 +104,29 @@ describe('Emerald Realm map and episode', () => {
     v.dispose();
   });
 
+  it('actors stand on the tallest block under their footprint and the camera stays out of trees', () => {
+    const v = buildRealm(w);
+    // find a column that is one block higher than its +x neighbour: standing just beside the edge must give the higher ground
+    const n = w.size;
+    let found = false;
+    for (let j = 6; j < n - 6 && !found; j++) {
+      for (let i = 6; i < n - 6 && !found; i++) {
+        const a = w.heights[j * n + i];
+        const b = w.heights[j * n + i + 1];
+        if (a === b + 1 && !w.blockedAt(i - w.half + 1.5, j - w.half + 0.5, a)) {
+          const x = i - w.half + 1 + 0.1; // 0.1 m into the lower column, inside the footprint of the higher one
+          expect(v.heightAt!(x, j - w.half + 0.5)).toBe(a);
+          found = true;
+        }
+      }
+    }
+    expect(found).toBe(true);
+    const t = w.trees[0];
+    expect(v.solidAt!(t.x, t.h + t.trunk, t.z)).toBe(true);
+    expect(v.solidAt!(t.x + 4, t.h + 1, t.z)).toBe(false);
+    v.dispose();
+  });
+
   it('the explore beat names real actors, goals are inside the border, and the episode ends', () => {
     const ids = new Set(episodeRealm.actors.map((a) => a.id));
     const ex = episodeRealm.beats.find((b) => b.type === 'explore');

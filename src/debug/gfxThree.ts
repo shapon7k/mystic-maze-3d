@@ -40,7 +40,8 @@ export function objectPath(o: THREE.Object3D): string {
 export function visibleTargets(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   const walk = (o: THREE.Object3D) => {
-    if (!o.visible || o.userData.gfxDebug) return;
+    // characters wear thin overlay layers (hat, jacket, sleeves) on purpose: not level geometry
+    if (!o.visible || o.userData.gfxDebug || o.name === 'PlayerCharacter') return;
     const m = o as THREE.Mesh;
     if (m.isMesh && m.geometry) {
       const mats = Array.isArray(m.material) ? m.material : [m.material];
