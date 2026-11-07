@@ -11,9 +11,9 @@ describe('The Harvest Road (Season 2)', () => {
     expect(hr.map((e) => e.number)).toEqual([15, 16, 17, 18, 19, 20]);
   });
 
-  it('uses no Minecraft mob kinds for its villains and only bundled sounds', () => {
+  it('uses no hostile Minecraft mob kinds (only people and farm animals) and only bundled sounds', () => {
     for (const ep of hr) {
-      for (const a of ep.actors) expect(a.kind === undefined || a.kind === 'human').toBe(true);
+      for (const a of ep.actors) expect(['human', 'cow', 'sheep', 'pig'].includes(a.kind ?? 'human')).toBe(true);
       for (const b of ep.beats) {
         if (b.type === 'sfx' || (b.type === 'music' && b.name)) expect((b as { name: string }).name in SOUNDS).toBe(true);
         if (b.type === 'anim' && b.sfx) expect(b.sfx in SOUNDS).toBe(true);
