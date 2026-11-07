@@ -5,6 +5,7 @@ Story documents for Mystic Maze 3D. Each story is a Markdown file here; the play
 | Story | Document | Episode files |
 | --- | --- | --- |
 | The Lost Princess (6 levels + ending) | [the-lost-princess.md](the-lost-princess.md) | `src/story/episodeLP1.ts` to `episodeLP6.ts` |
+| The Harvest Road (Season 2: prologue + 5 levels) | [the-harvest-road.md](the-harvest-road.md) | `src/story/episodeHR0.ts` to `episodeHR5.ts` |
 
 ## Who the hero is, and what he holds
 

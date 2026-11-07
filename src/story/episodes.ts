@@ -18,9 +18,15 @@ import { episodeRaid } from './episodeRaid';
 import { episodeTrial } from './episodeTrial';
 import { episodeTemple } from './episodeTemple';
 import { episodeRealm } from './episodeRealm';
+import { episodeHR0 } from './episodeHR0';
+import { episodeHR1 } from './episodeHR1';
+import { episodeHR2 } from './episodeHR2';
+import { episodeHR3 } from './episodeHR3';
+import { episodeHR4 } from './episodeHR4';
+import { episodeHR5 } from './episodeHR5';
 
 /** All playable episodes, in order. Append new ones here. */
-export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6, episodeMansion, episodeRaid, episodeTrial, episodeTemple, episodeRealm];
+export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6, episodeMansion, episodeRaid, episodeTrial, episodeTemple, episodeRealm, episodeHR0, episodeHR1, episodeHR2, episodeHR3, episodeHR4, episodeHR5];
 
 export function getEpisode(id: string): Episode | undefined {
   return EPISODES.find((e) => e.id === id);
