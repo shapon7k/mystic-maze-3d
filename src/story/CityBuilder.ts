@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, AabbCollider, Village } from './VillageBuilder';
+import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 
 /**
  * A GTA-style OPEN-WORLD city: a big finite map (about 576 m square, walkable bounds +-288, perimeter wall) made of
@@ -119,6 +120,20 @@ export function buildCity(): Village {
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex ?? undefined, vertexColors: true, emissiveMap: litTex ?? undefined, emissive: litTex ? 0xffffff : 0x000000, emissiveIntensity: 0.35, roughness: 0.95 });
   const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   materials.push(wallMat, staticMat);
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  materials.push(glowMat);
+  const schoolLabels = new Map<SchoolLabelKey, THREE.Material>();
+  const schoolLabel = (key: SchoolLabelKey): THREE.Material => {
+    let m = schoolLabels.get(key);
+    if (!m) {
+      const made = makeSchoolLabel(key);
+      m = made.material;
+      materials.push(m);
+      if (made.texture) textures.push(made.texture);
+      schoolLabels.set(key, m);
+    }
+    return m;
+  };
   const wallColors = [0xc9b79c, 0xa8b4c0, 0xb9a0a0, 0x9fb59f, 0xd6cdbd, 0x8f98a8];
 
   const CURB = 0.14;
@@ -206,6 +221,8 @@ export function buildCity(): Village {
     const walls: THREE.BufferGeometry[] = [];
     const cols: AabbCollider[] = [];
     const rects: number[][] = [];
+    let schoolGlow: THREE.BufferGeometry[] = [];
+    let schoolSigns: SchoolSign[] = [];
     const x0 = S * i;
     const z0 = S * j;
     // centre dashes on the west and north roads of this cell, skipping the intersections
@@ -244,7 +261,16 @@ export function buildCity(): Village {
         cols.push({ minX: ax0, maxX: ax1, minZ: az0, maxZ: az1 });
         rects.push([ax0, az0, ax1, az1]);
       };
-      if (!spawnBlock && kind < 0.12) {
+      const schoolBlock = i === SCHOOL.cell[0] && j === SCHOOL.cell[1];
+      if (schoolBlock) {
+        // the hand-built, walk-in School replaces the random block of cell 0,0
+        const school = buildSchool(CURB, r);
+        stat.push(...school.stat);
+        cols.push(...school.colliders);
+        rects.push(school.rect);
+        schoolGlow = school.glow;
+        schoolSigns = school.signs;
+      } else if (!spawnBlock && kind < 0.12) {
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x4f9a3a)); // park
         for (let t = 0; t < 7; t++) {
           const x = ix0 + 2 + r() * (ix1 - ix0 - 4);
@@ -294,6 +320,16 @@ export function buildCity(): Village {
     stat.forEach((g) => g.dispose());
     ch.geos.push(ms);
     ch.group.add(new THREE.Mesh(ms, staticMat));
+    if (schoolGlow.length) {
+      const mg = mergeGeometries(schoolGlow, false)!;
+      schoolGlow.forEach((g) => g.dispose());
+      ch.geos.push(mg);
+      ch.group.add(new THREE.Mesh(mg, glowMat));
+    }
+    for (const sg of schoolSigns) {
+      ch.geos.push(sg.geo);
+      ch.group.add(new THREE.Mesh(sg.geo, schoolLabel(sg.key)));
+    }
     return ch;
   };
   const refreshLists = () => {

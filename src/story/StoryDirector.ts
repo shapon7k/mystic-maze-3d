@@ -23,6 +23,7 @@ import { buildTemple } from './TempleBuilder';
 import { buildCrystal } from './CrystalBuilder';
 import { buildRealm } from './RealmBuilder';
 import { buildCity, createCar } from './CityBuilder';
+import { buildStadium } from './StadiumBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
@@ -240,7 +241,7 @@ export class StoryDirector {
     this.scene.add(this.moon.sprite);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : episode.scene === 'city' ? buildCity() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : episode.scene === 'city' ? buildCity() : episode.scene === 'stadium' ? buildStadium() : buildVillage();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));

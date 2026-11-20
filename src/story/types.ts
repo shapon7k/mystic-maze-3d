@@ -33,7 +33,7 @@ export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carro
  * used only by the City Courier hero; the others are blocky mobs.
  */
 export type MobKind = 'human' | 'human_3d' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm' | 'city';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm' | 'city' | 'stadium';
 
 export interface ActorDef {
   id: string;
