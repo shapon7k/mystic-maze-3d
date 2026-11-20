@@ -33,6 +33,13 @@ describe('City (open-world GTA-style map)', () => {
     }
   });
 
+  it('sidewalks are raised and the road is flat, so lamp posts stand on the sidewalk, not the road', () => {
+    const city = buildCity();
+    expect(city.heightAt!(-17, 6.2)).toBeGreaterThan(0.1); // sidewalk next to the garage road
+    expect(city.heightAt!(-17, 0)).toBe(0); // the road
+    expect(city.heightAt!(0, 0)).toBe(0); // an intersection
+  });
+
   it('has traffic that moves', () => {
     const city = buildCity();
     const a = JSON.stringify(city.movers!().map((m) => [m.x, m.z]));

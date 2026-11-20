@@ -121,6 +121,12 @@ export function buildCity(): Village {
   materials.push(wallMat, staticMat);
   const wallColors = [0xc9b79c, 0xa8b4c0, 0xb9a0a0, 0x9fb59f, 0xd6cdbd, 0x8f98a8];
 
+  const CURB = 0.14;
+  const slabGeo = (x0: number, z0: number, x1: number, z1: number, h: number, color: number) => {
+    const g = new THREE.BoxGeometry(x1 - x0, h, z1 - z0);
+    g.translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+    return colored(g, color);
+  };
   const flatGeo = (x0: number, z0: number, x1: number, z1: number, y: number, color: number) => {
     const g = new THREE.BoxGeometry(x1 - x0, 0.04, z1 - z0);
     g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
@@ -223,7 +229,8 @@ export function buildCity(): Village {
       const iz0 = bz0 + 2.5;
       const ix1 = bx1 - 2.5;
       const iz1 = bz1 - 2.5;
-      stat.push(flatGeo(bx0, bz0, bx1, bz1, 0.03, 0xb4b6b8));
+      stat.push(slabGeo(bx0, bz0, bx1, bz1, CURB, 0xb4b6b8)); // raised sidewalk (the kerb separates it from the road)
+      stat.push(slabGeo(bx0, bz0, bx1, bz0 + 0.25, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz1 - 0.25, bx1, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz0, bx0 + 0.25, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx1 - 0.25, bz0, bx1, bz1, CURB + 0.01, 0xd9dbdd));
       const cxm = (ix0 + ix1) / 2;
       const czm = (iz0 + iz1) / 2;
       const downtown = Math.exp(-Math.hypot(cxm, czm) / 170);
@@ -238,7 +245,7 @@ export function buildCity(): Village {
         rects.push([ax0, az0, ax1, az1]);
       };
       if (!spawnBlock && kind < 0.12) {
-        stat.push(flatGeo(ix0, iz0, ix1, iz1, 0.04, 0x4f9a3a)); // park
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x4f9a3a)); // park
         for (let t = 0; t < 7; t++) {
           const x = ix0 + 2 + r() * (ix1 - ix0 - 4);
           const z = iz0 + 2 + r() * (iz1 - iz0 - 4);
@@ -248,7 +255,7 @@ export function buildCity(): Village {
         stat.push(cbox(3, 0.5, 3, cxm, 0.3, czm, 0xa0a4a8), cbox(1.2, 1.2, 1.2, cxm, 1, czm, 0x4aa8ff));
         cols.push({ minX: cxm - 1.5, maxX: cxm + 1.5, minZ: czm - 1.5, maxZ: czm + 1.5 });
       } else if (!spawnBlock && kind < 0.2) {
-        stat.push(flatGeo(ix0, iz0, ix1, iz1, 0.04, 0xcfc6b0)); // plaza
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0xcfc6b0)); // plaza
         stat.push(cbox(1.2, 6, 1.2, cxm, 3, czm, 0xd8d8d8));
         cols.push({ minX: cxm - 0.6, maxX: cxm + 0.6, minZ: czm - 0.6, maxZ: czm + 0.6 });
       } else if (kind < 0.5) {
@@ -271,8 +278,9 @@ export function buildCity(): Village {
         }
       }
       // street lamps on the sidewalk corners
-      for (const [px, pz] of [[bx0 + 0.8, bz0 + 0.8], [bx1 - 0.8, bz0 + 0.8], [bx0 + 0.8, bz1 - 0.8], [bx1 - 0.8, bz1 - 0.8], [cxm, bz0 + 0.8], [bx0 + 0.8, czm]]) {
-        stat.push(cbox(0.2, 4.4, 0.2, px, 2.2, pz, 0x3a3d42), cbox(0.7, 0.3, 0.7, px, 4.5, pz, 0xfff0b8));
+      // (well inside the sidewalk, never on the road or the crosswalks)
+      for (const [px, pz] of [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]]) {
+        stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
       }
     }
     const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects };
@@ -420,7 +428,7 @@ export function buildCity(): Village {
       const base = hash(k, p.slot + 9, p.side) * PW + t * speed * dir;
       const q = base - PW * Math.round((base - along) / PW);
       const fixed = S * k + p.side * (H + 1.6);
-      p.g.position.set(p.axis === 'x' ? q : fixed, 0, p.axis === 'x' ? fixed : q);
+      p.g.position.set(p.axis === 'x' ? q : fixed, CURB, p.axis === 'x' ? fixed : q);
       p.g.rotation.y = p.axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : dir > 0 ? 0 : Math.PI;
       const sw = Math.sin(t * 6 * speed + p.slot) * 0.7;
       p.legs[0].rotation.x = sw;
@@ -444,6 +452,11 @@ export function buildCity(): Village {
     colliders,
     bounds: B,
     props: { garageCar: own.group },
+    heightAt(x: number, z: number) {
+      const mx = (((x % S) + S) % S);
+      const mz = (((z % S) + S) % S);
+      return mx >= H && mx <= S - H && mz >= H && mz <= S - H && Math.abs(x) < B && Math.abs(z) < B ? CURB : 0;
+    },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
     focus(x: number, z: number) {
