@@ -47,7 +47,7 @@ describe('City Courier: the School', () => {
 
   it('is a block of the city with a minimap footprint and colliders', () => {
     expect(city.map!.buildings.some((b) => b[0] === SCHOOL.x0 && b[1] === SCHOOL.z0 && b[2] === SCHOOL.x1 && b[3] === SCHOOL.z1)).toBe(true);
-    expect(touches(city.colliders, 15, 22 + 5)).toBe(false); // classroom floor is free ...
+    expect(touches(city.colliders, 13.55, 22 + 5)).toBe(false); // classroom aisle is free (desks stand either side) ...
     expect(touches(city.colliders, 10.2, 22)).toBe(true); // ... the west wall is solid
     expect(touches(city.colliders, 20, 31.7)).toBe(true); // ... and so is the back wall
   });
