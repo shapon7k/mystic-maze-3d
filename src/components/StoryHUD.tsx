@@ -8,6 +8,7 @@ import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
 import { ITEM_ICONS, WEAPONS } from '../game/Skins';
 import { CombatUi } from '../story/Combat';
+import type { MapUi } from '../story/StoryDirector';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
@@ -18,7 +19,77 @@ export interface StoryUiState {
   clock: string | null;
   end: { text: string; sub?: string } | null;
   combat: CombatUi | null;
+  map: MapUi | null;
 }
+
+/** GTA-style minimap: roads and buildings of the city, the car (arrow, always pointing up) and the mission markers. */
+const MiniMap: React.FC<{ map: MapUi }> = ({ map }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext('2d');
+    if (!c || !g) return;
+    const S = c.width;
+    const view = 44; // metres shown from the centre to an edge
+    const k = S / 2 / view;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, S, S);
+    g.save();
+    g.beginPath();
+    g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = '#1b2430';
+    g.fillRect(0, 0, S, S);
+    // rotate so the car's forward direction points up the screen
+    g.translate(S / 2, S / 2);
+    g.rotate(map.heading);
+    g.translate(-map.x * k, -map.z * k);
+    g.fillStyle = '#3a4352';
+    for (const r of map.roads) g.fillRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k);
+    g.fillStyle = '#2b3442';
+    for (const b of map.buildings) g.fillRect(b[0] * k, b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k);
+    for (const m of map.goals) {
+      if (m.done) continue;
+      g.fillStyle = m.current ? '#facc15' : '#8a7a2a';
+      g.beginPath();
+      g.arc(m.x * k, m.z * k, m.current ? 7 : 4, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // the car
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(S / 2, S / 2 - 9);
+    g.lineTo(S / 2 + 6, S / 2 + 7);
+    g.lineTo(S / 2, S / 2 + 3);
+    g.lineTo(S / 2 - 6, S / 2 + 7);
+    g.closePath();
+    g.fill();
+    // pointer to the current goal when it is off the map
+    const cur = map.goals.find((m) => m.current);
+    if (cur) {
+      const dx = cur.x - map.x;
+      const dz = cur.z - map.z;
+      const rx = dx * Math.cos(map.heading) - dz * Math.sin(map.heading);
+      const rz = dx * Math.sin(map.heading) + dz * Math.cos(map.heading);
+      if (Math.hypot(rx, rz) * k > S / 2 - 8) {
+        const a = Math.atan2(rz, rx);
+        g.fillStyle = '#facc15';
+        g.beginPath();
+        g.arc(S / 2 + Math.cos(a) * (S / 2 - 8), S / 2 + Math.sin(a) * (S / 2 - 8), 5, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }, [map]);
+  const cur = map.goals.find((m) => m.current);
+  const dist = cur ? Math.round(Math.hypot(cur.x - map.x, cur.z - map.z)) : 0;
+  return (
+    <div className="absolute right-2 top-14 sm:top-16 pointer-events-none flex flex-col items-center gap-1">
+      <canvas ref={ref} width={150} height={150} className="rounded-full border-2 border-slate-300/70 shadow-lg" style={{ width: 'min(30vw, 150px)', height: 'min(30vw, 150px)' }} />
+      <div className="text-[11px] sm:text-xs font-bold text-white drop-shadow bg-black/50 rounded px-2 py-0.5">{Math.round(Math.abs(map.speed) * 3.6)} km/h{cur ? ` · ${dist} m` : ''}</div>
+    </div>
+  );
+};
 
 interface StoryHUDProps {
   ui: StoryUiState;
@@ -143,6 +214,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       )}
 
       {/* Objective banner */}
+      {ui.map && <MiniMap map={ui.map} />}
       {ui.objective && (
         <div className="absolute top-12 sm:top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-slate-900/80 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-semibold tracking-wide text-center max-w-[70%]">
           ★ {ui.objective}

@@ -22,6 +22,7 @@ import { buildTrial } from './TrialBuilder';
 import { buildTemple } from './TempleBuilder';
 import { buildCrystal } from './CrystalBuilder';
 import { buildRealm } from './RealmBuilder';
+import { buildCity, createCar } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
@@ -46,6 +47,21 @@ export interface StoryCallbacks {
   onEnd?: (e: { text: string; sub?: string }) => void;
   /** Health bars / cooldowns while a `battle` beat runs; `null` when no fight is on. */
   onCombat?: (c: CombatUi | null) => void;
+  /** Minimap data while a `drive` beat runs; `null` hides the map. */
+  onMap?: (m: MapUi | null) => void;
+}
+
+/** Minimap state: static layout of the city plus the car and the mission markers. */
+export interface MapUi {
+  bounds: number;
+  roads: number[][];
+  buildings: number[][];
+  x: number;
+  z: number;
+  /** Heading as used by the scene (forward = (-sin h, -cos h)). */
+  heading: number;
+  speed: number;
+  goals: { x: number; z: number; done: boolean; current: boolean; label: string }[];
 }
 
 export interface StoryOptions {
@@ -173,6 +189,7 @@ export class StoryDirector {
   // combat
   private battling = false;
   private exploring = false;
+  private camDist = CAM_DIST;
   /** The hero's health, carried from fight to fight. */
   private heroHp = HERO_MAX_HP;
   private wantAttack = false;
@@ -223,7 +240,7 @@ export class StoryDirector {
     this.scene.add(this.moon.sprite);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : episode.scene === 'city' ? buildCity() : buildVillage();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -931,6 +948,8 @@ export class StoryDirector {
         return this.beginBattle(beat);
       case 'explore':
         return this.beginExplore(beat);
+      case 'drive':
+        return this.beginDrive(beat);
       case 'defeat': {
         const a = this.actors.get(beat.who);
         if (!a || a.fall >= 1) return () => true;
@@ -1228,6 +1247,181 @@ export class StoryDirector {
       if (uiT >= 0.1) {
         uiT = 0;
         if (inner === null) emit();
+      }
+      return false;
+    };
+  }
+
+  /**
+   * GTA-style driving section. The hero (hidden) rides inside a blocky car: joystick up/down = gas/brake-reverse,
+   * left/right = steer. The orbit camera trails behind the car. Mission markers are reached with the car.
+   */
+  private beginDrive(beat: Extract<Beat, { type: 'drive' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    if (!hero) return () => true;
+    this.cb.onDialogue?.(null);
+    const parts = createCar(beat.car.color ?? 0x2f6fe0);
+    this.flyDisposables.push(...parts.geometries, ...parts.materials);
+    const car = parts.group;
+    if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
+    let h = beat.car.yaw ?? 0; // heading: forward = (-sin h, -cos h)
+    let cx = beat.car.at[0];
+    let cz = beat.car.at[1];
+    car.position.set(cx, 0, cz);
+    car.rotation.y = h;
+    this.scene.add(car);
+    const ordered = beat.ordered !== false;
+    const goals = beat.goals.map((g) => {
+      const grp = new THREE.Group();
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.6, 22, 0.6), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.5, depthWrite: false }));
+      beam.position.y = 11;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(g.radius, g.radius, 0.12, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      ring.position.y = 0.2;
+      grp.add(beam, ring);
+      grp.position.set(g.at[0], 0, g.at[1]);
+      grp.visible = false;
+      this.scene.add(grp);
+      return { ...g, done: false, grp };
+    });
+    const current = () => goals.findIndex((g) => !g.done);
+    const showMarkers = () => {
+      const cur = current();
+      goals.forEach((g, i) => (g.grp.visible = !g.done && (!ordered || i === cur)));
+    };
+    const objective = () => {
+      const cur = goals[current()];
+      return cur ? `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length}): ${cur.label}` : beat.objective;
+    };
+    const layout = this.village.map ?? { roads: [], buildings: [] };
+    const emitMap = (speed: number) =>
+      this.cb.onMap?.({
+        bounds: this.village.bounds,
+        roads: layout.roads,
+        buildings: layout.buildings,
+        x: cx,
+        z: cz,
+        heading: h,
+        speed,
+        goals: goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === current(), label: g.label })),
+      });
+    // the hero rides in the car
+    hero.walk = null;
+    hero.moving = 0;
+    hero.ch.root.visible = false;
+    hero.x = cx;
+    hero.z = cz;
+    this.cb.onSfx?.('door-close', 0.8);
+    this.controlling = true;
+    this.exploring = false;
+    this.battling = false;
+    this.yaw = h;
+    this.pitch = 0.3;
+    this.camDist = 8.5;
+    this.blend = 0;
+    this.cb.onControl?.(true);
+    this.cb.onObjective?.(objective());
+    showMarkers();
+    let speed = 0;
+    let bumpCd = 0;
+    let uiT = 0;
+    const MAX_FWD = 17 * this.speedMul;
+    const MAX_REV = -6;
+    const fake = { x: 0, z: 0 } as unknown as Actor;
+    const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    return (dt) => {
+      const gas = this.moveY;
+      const steer = this.moveX;
+      if (gas > 0.05) speed += gas * 14 * dt;
+      else if (gas < -0.05) speed += gas * (speed > 0 ? 24 : 9) * dt;
+      else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 6 * dt);
+      speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
+      h -= steer * 1.9 * Math.min(1, Math.abs(speed) / 5) * Math.sign(speed) * dt;
+      cx += -Math.sin(h) * speed * dt;
+      cz += -Math.cos(h) * speed * dt;
+      const b = this.village.bounds - 1.5;
+      cx = Math.max(-b, Math.min(b, cx));
+      cz = Math.max(-b, Math.min(b, cz));
+      bumpCd -= dt;
+      const bx = cx;
+      const bz = cz;
+      fake.x = cx;
+      fake.z = cz;
+      this.pushOut(fake, 1.35);
+      cx = fake.x;
+      cz = fake.z;
+      for (const m of this.village.movers?.() ?? []) {
+        const dx = cx - m.x;
+        const dz = cz - m.z;
+        const d = Math.hypot(dx, dz);
+        if (d < m.r + 1.2 && d > 1e-4) {
+          cx = m.x + (dx / d) * (m.r + 1.2);
+          cz = m.z + (dz / d) * (m.r + 1.2);
+          speed *= 0.5;
+          if (bumpCd <= 0) {
+            this.cb.onSfx?.('hit_sound', 0.7);
+            bumpCd = 0.6;
+          }
+        }
+      }
+      if (Math.hypot(cx - bx, cz - bz) > 0.02 && Math.abs(speed) > 2) {
+        speed *= 0.55;
+        if (bumpCd <= 0) {
+          this.cb.onSfx?.('tool-break', 0.5);
+          bumpCd = 0.6;
+        }
+      }
+      car.position.set(cx, 0, cz);
+      car.rotation.y = h;
+      car.rotation.z = -steer * Math.min(1, Math.abs(speed) / 14) * 0.05;
+      hero.x = cx;
+      hero.z = cz;
+      hero.moving = 0;
+      hero.walk = null;
+      // the camera swings in behind the car
+      this.yaw += angleDiff(h, this.yaw) * Math.min(1, dt * 3.2);
+      this.pitch = 0.3;
+
+      for (const g of goals) {
+        if (g.done || !g.grp.visible) continue;
+        if (Math.hypot(cx - g.at[0], cz - g.at[1]) > g.radius) continue;
+        g.done = true;
+        this.cb.onSfx?.('Unlocked_achievement', 0.7);
+        this.cb.onToast?.('Reached: ' + g.label);
+        showMarkers();
+        this.cb.onObjective?.(objective());
+      }
+      goals.forEach((g) => (g.grp.position.y = Math.sin(this.time * 2.2) * 0.15));
+      uiT += dt;
+      if (uiT >= 0.08) {
+        uiT = 0;
+        emitMap(speed);
+      }
+      if (goals.every((g) => g.done)) {
+        // step out beside the car
+        const sx = Math.cos(h);
+        const sz = -Math.sin(h);
+        hero.x = cx + sx * 2.4;
+        hero.z = cz + sz * 2.4;
+        hero.ch.root.visible = true;
+        hero.ch.setFacing(Math.atan2(-sx, -sz));
+        this.cb.onSfx?.('door-open', 0.8);
+        goals.forEach((g) => {
+          this.scene.remove(g.grp);
+          g.grp.children.forEach((c) => {
+            (c as THREE.Mesh).geometry.dispose();
+            ((c as THREE.Mesh).material as THREE.Material).dispose();
+          });
+        });
+        car.rotation.z = 0;
+        this.camDist = CAM_DIST;
+        this.controlling = false;
+        this.moveX = this.moveY = 0;
+        this.cb.onControl?.(false);
+        this.cb.onObjective?.(null);
+        this.cb.onMap?.(null);
+        this.director.snapTo(this.camPos, this.camLook);
+        return true;
       }
       return false;
     };
@@ -1983,9 +2177,9 @@ export class StoryDirector {
         const cp = Math.cos(this.pitch);
         this.orbitLook.set(hero.x, 1.35 + hero.ground, hero.z);
         this.orbitPos.set(
-          hero.x + Math.sin(this.yaw) * cp * CAM_DIST,
-          hero.ground + Math.max(0.5, 1.35 + Math.sin(this.pitch) * CAM_DIST),
-          hero.z + Math.cos(this.yaw) * cp * CAM_DIST
+          hero.x + Math.sin(this.yaw) * cp * this.camDist,
+          hero.ground + Math.max(0.5, 1.35 + Math.sin(this.pitch) * this.camDist),
+          hero.z + Math.cos(this.yaw) * cp * this.camDist
         );
         this.blend = Math.min(1, this.blend + dt / 0.8);
         const k = this.blend * this.blend * (3 - 2 * this.blend);

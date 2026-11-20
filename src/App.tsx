@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   gfxDebug: false,
 };
 
-const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null };
+const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null };
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
@@ -120,6 +120,7 @@ export default function App() {
       onClock: (clock) => setStoryUi((u) => ({ ...u, clock })),
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
       onCombat: (combat) => setStoryUi((u) => ({ ...u, combat })),
+      onMap: (map) => setStoryUi((u) => ({ ...u, map })),
     });
     setGameState('STORY');
   }, []);

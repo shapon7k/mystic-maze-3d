@@ -29,7 +29,7 @@ export type Shot =
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
 export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
-export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm';
+export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm' | 'city';
 
 export interface ActorDef {
   id: string;
@@ -94,6 +94,11 @@ export type Beat =
    * Open world: the player roams freely and reaches the `goals` in any order. `foes` (existing actors) wait where they stand and
    * start a real-time fight when the hero comes within `aggro` metres (default 9). Ends when every goal is reached.
    */
+  /**
+   * GTA-style drive: the hero takes the car at `car.at` and the player steers it (joystick / WASD) to the mission markers.
+   * `ordered` shows one marker at a time. Ends beside the car when every marker is reached. Needs scene `city`.
+   */
+  | { type: 'drive'; objective: string; car: { at: Vec2; yaw?: number; color?: number; /** Scene prop (a parked copy of the car) hidden when the drive starts. */ prop?: string }; goals: { id: string; label: string; at: Vec2; radius: number }[]; ordered?: boolean }
   | { type: 'explore'; objective: string; goals: { id: string; label: string; at: Vec2; radius: number }[]; foes?: { id: string; hits?: number; ranged?: boolean; cry?: string }[]; aggro?: number }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
   | { type: 'defeat'; who: string }

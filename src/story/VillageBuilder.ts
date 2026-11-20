@@ -52,6 +52,10 @@ export interface Village {
   blockedAt?(x: number, z: number, fromG: number): boolean;
   /** Terrain scenes: true when (x, y, z) is inside a tree trunk or canopy (the camera stays out of it). */
   solidAt?(x: number, y: number, z: number): boolean;
+  /** City scenes: road and building rectangles [x0, z0, x1, z1] for the minimap. */
+  map?: { roads: number[][]; buildings: number[][] };
+  /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */
+  movers?(): { x: number; z: number; r: number }[];
   update(time: number): void;
   dispose(): void;
 }
