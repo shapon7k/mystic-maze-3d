@@ -10,6 +10,7 @@ import { Episode } from './types';
  * with scripted traffic and pedestrians. Mia hands Jay a delivery job; he walks to his blue car, then DRIVES wherever he likes
  * to four mission markers, in any order (the minimap shows the way). Nothing violent: it is a courier run.
  * Avenues are every 40 m, so markers sit on intersections; the garage car is parked at (-21, 4.3).
+ * Jay is the realistic rigged human from Docs/humans.gltf (`kind: 'human_3d'`, HumanModel.ts); this is the only map that uses it. Mia is still a blocky skin.
  */
 export const episodeCity: Episode = {
   id: 'city',
@@ -22,7 +23,7 @@ export const episodeCity: Episode = {
   startHour: 10,
   noCheats: true,
   actors: [
-    { id: 'hero', name: 'Jay', skin: 4, pos: [-17, 6.2], yaw: Math.PI, hero: true },
+    { id: 'hero', name: 'Jay', skin: 4, pos: [-17, 6.2], yaw: Math.PI, hero: true, kind: 'human_3d' },
     { id: 'mia', name: 'Mia', skin: 1, pos: [-14.6, 6.4], yaw: Math.PI * 0.75 },
   ],
   beats: [
