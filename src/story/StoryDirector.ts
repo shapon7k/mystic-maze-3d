@@ -290,6 +290,8 @@ export class StoryDirector {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
       this.applyHour(episode.startHour);
     }
+    const h0 = this.actors.get('hero');
+    if (h0) this.village.focus?.(h0.x, h0.z);
     this.poseAll(0);
   }
 
@@ -414,6 +416,8 @@ export class StoryDirector {
     }
     this.advanceRequested = false;
     this.time += dt;
+    const hz = this.actors.get('hero');
+    if (hz) this.village.focus?.(hz.x, hz.z);
     this.village.update(this.time);
     const hero = this.actors.get('hero');
     if (hero) this.cheats.update(this.time, hero.x, hero.z, this.controlling);
@@ -1284,14 +1288,28 @@ export class StoryDirector {
       this.scene.add(grp);
       return { ...g, done: false, grp };
     });
-    const current = () => goals.findIndex((g) => !g.done);
+    const current = () => {
+      if (ordered) return goals.findIndex((g) => !g.done);
+      let best = -1;
+      let bd = Infinity;
+      goals.forEach((g, i) => {
+        const dd = Math.hypot(g.at[0] - cx, g.at[1] - cz);
+        if (!g.done && dd < bd) {
+          bd = dd;
+          best = i;
+        }
+      });
+      return best;
+    };
     const showMarkers = () => {
       const cur = current();
       goals.forEach((g, i) => (g.grp.visible = !g.done && (!ordered || i === cur)));
     };
     const objective = () => {
+      const n = `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length})`;
+      if (!ordered) return `${n}: ` + goals.map((g) => (g.done ? '\u2713 ' : '') + g.label).join(' \u00b7 ');
       const cur = goals[current()];
-      return cur ? `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length}): ${cur.label}` : beat.objective;
+      return cur ? `${n}: ${cur.label}` : beat.objective;
     };
     const layout = this.village.map ?? { roads: [], buildings: [] };
     const emitMap = (speed: number) =>
@@ -1308,7 +1326,7 @@ export class StoryDirector {
     // the hero rides in the car
     hero.walk = null;
     hero.moving = 0;
-    hero.ch.root.visible = false;
+    hero.ch.root.scale.setScalar(0.001); // update() keeps root.visible true, so shrink the hero away while he rides in the car
     hero.x = cx;
     hero.z = cz;
     this.cb.onSfx?.('door-close', 0.8);
@@ -1403,7 +1421,7 @@ export class StoryDirector {
         const sz = -Math.sin(h);
         hero.x = cx + sx * 2.4;
         hero.z = cz + sz * 2.4;
-        hero.ch.root.visible = true;
+        hero.ch.root.scale.setScalar(hero.scale);
         hero.ch.setFacing(Math.atan2(-sx, -sz));
         this.cb.onSfx?.('door-open', 0.8);
         goals.forEach((g) => {

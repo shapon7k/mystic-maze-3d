@@ -8,12 +8,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { rng, AabbCollider, Village } from './VillageBuilder';
 
 /**
- * A small GTA-style city: ONE bounded map (x east, z south, walkable bounds +-60 m, a perimeter wall at +-62).
- * Three avenues run each way (centres at -30, 0, +30, 10 m wide, two lanes) and the 16 blocks between them hold
- * blocky towers with lit windows, a park and plazas. Scripted traffic circles the avenues and pedestrians stroll the
- * sidewalks; nothing is simulated beyond that. `map` feeds the minimap, `movers()` the traffic obstacles for `drive`.
+ * A GTA-style OPEN-WORLD city: a big finite map (about 576 m square, walkable bounds +-288, perimeter wall) made of
+ * 15 x 15 road cells (roads every 40 m, 10 m wide). Only the cells near the player are built (chunk streaming, 7 x 7 cells),
+ * so the map stays light on a phone. Each cell is generated from its coordinates (towers, shops, parks, plazas, lamps,
+ * crosswalks), so the city is always the same. Traffic and pedestrians are a small pool that follows the player along the
+ * avenues, all scripted. `map` feeds the minimap, `movers()` the traffic obstacles used by `drive`.
  */
-export const CITY = { bounds: 60, roads: [-30, 0, 30], roadHalf: 5 } as const;
+export const CITY = { spacing: 40, roadHalf: 5, grid: 7, bounds: 288, viewCells: 3 } as const;
 
 export type CarParts = { group: THREE.Group; geometries: THREE.BufferGeometry[]; materials: THREE.Material[] };
 
@@ -70,18 +71,18 @@ export function createCar(color: number): CarParts {
 export function buildCity(): Village {
   const group = new THREE.Group();
   group.name = 'City';
-  const r = rng(77);
+  const S = CITY.spacing;
+  const H = CITY.roadHalf;
+  const G = CITY.grid;
+  const B = CITY.bounds;
   const colliders: AabbCollider[] = [];
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const textures: THREE.Texture[] = [];
-  const statics: THREE.BufferGeometry[] = [];
   const mapRoads: number[][] = [];
   const mapBuildings: number[][] = [];
-  const B = CITY.bounds;
-  const H = CITY.roadHalf;
 
-  // ---- window textures (tinted per building) ----
+  // ---- window textures (tinted per building through vertex colours) ----
   const winCanvas = (lit: boolean): THREE.Texture | null => {
     if (typeof document === 'undefined') return null; // tests / no canvas: plain tinted walls
     const c = document.createElement('canvas');
@@ -115,264 +116,326 @@ export function buildCity(): Village {
   };
   const wallTex = winCanvas(false);
   const litTex = winCanvas(true);
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex ?? undefined, vertexColors: true, emissiveMap: litTex ?? undefined, emissive: litTex ? 0xffffff : 0x000000, emissiveIntensity: 0.35, roughness: 0.95 });
+  const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  materials.push(wallMat, staticMat);
   const wallColors = [0xc9b79c, 0xa8b4c0, 0xb9a0a0, 0x9fb59f, 0xd6cdbd, 0x8f98a8];
-  const wallMats = wallColors.map((col) => {
-    const m = new THREE.MeshStandardMaterial({ map: wallTex ?? undefined, color: col, emissiveMap: litTex ?? undefined, emissive: litTex ? 0xffffff : 0x000000, emissiveIntensity: 0.35, roughness: 0.95 });
-    materials.push(m);
-    return m;
-  });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 1 });
-  materials.push(roofMat);
 
-  const building = (x0: number, z0: number, x1: number, z1: number, h: number, mi: number) => {
-    const w = x1 - x0;
-    const d = z1 - z0;
-    const geo = new THREE.BoxGeometry(w, h, d);
-    const uv = geo.getAttribute('uv');
-    // faces: +x, -x (u along depth), +y, -y, +z, -z (u along width); 4 m x 3.5 m window tile
-    for (let f = 0; f < 6; f++) {
-      for (let k = 0; k < 4; k++) {
-        const i = f * 4 + k;
-        if (f === 2 || f === 3) continue;
-        const along = f < 2 ? d : w;
-        uv.setXY(i, uv.getX(i) * (along / 4), uv.getY(i) * (h / 3.5));
-      }
-    }
-    geometries.push(geo);
-    const m = new THREE.Mesh(geo, [wallMats[mi], wallMats[mi], roofMat, roofMat, wallMats[mi], wallMats[mi]]);
-    m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    group.add(m);
-    colliders.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
-    mapBuildings.push([x0, z0, x1, z1]);
-    // roof box (water tank / vent)
-    statics.push(cbox(Math.min(2.2, w * 0.3), 1.2, Math.min(2.2, d * 0.3), (x0 + x1) / 2, h + 0.6, (z0 + z1) / 2, 0x7a7f86));
-  };
-
-  // ---- ground, roads, markings ----
-  const ground = new THREE.PlaneGeometry(300, 300);
-  ground.rotateX(-Math.PI / 2);
-  statics.push(colored(ground, 0x8a8f94));
-  const flat = (x0: number, z0: number, x1: number, z1: number, y: number, color: number) => {
+  const flatGeo = (x0: number, z0: number, x1: number, z1: number, y: number, color: number) => {
     const g = new THREE.BoxGeometry(x1 - x0, 0.04, z1 - z0);
     g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
-    statics.push(colored(g, color));
+    return colored(g, color);
   };
-  for (const c of CITY.roads) {
-    flat(c - H, -B - 2, c + H, B + 2, 0.02, 0x2d2f34); // vertical avenue
-    flat(-B - 2, c - H, B + 2, c + H, 0.02, 0x2d2f34); // horizontal avenue
-    mapRoads.push([c - H, -B, c + H, B], [-B, c - H, B, c + H]);
-    for (let t = -B; t < B; t += 6) {
-      if (CITY.roads.some((o) => Math.abs(t + 1.5 - o) < H + 2)) continue; // keep the intersections clear
-      flat(c - 0.12, t, c + 0.12, t + 3, 0.05, 0xe9e2b8);
-      flat(t, c - 0.12, t + 3, c + 0.12, 0.05, 0xe9e2b8);
+  /** Four window walls (no top / bottom) with vertex tint; 4 m x 3.5 m window tile. */
+  const wallGeo = (x0: number, z0: number, x1: number, z1: number, h: number, color: number) => {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const box = new THREE.BoxGeometry(w, h, d);
+    const uv = box.getAttribute('uv');
+    for (let f = 0; f < 6; f++) {
+      if (f === 2 || f === 3) continue;
+      const along = f < 2 ? d : w;
+      for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, uv.getX(f * 4 + k) * (along / 4), uv.getY(f * 4 + k) * (h / 3.5));
     }
-  }
-  // crosswalks at every intersection
-  for (const cx of CITY.roads) {
-    for (const cz of CITY.roads) {
-      for (let k = -4; k <= 4; k += 1.6) {
-        flat(cx + k - 0.4, cz - H - 2.2, cx + k + 0.4, cz - H - 0.4, 0.06, 0xf2f2f2);
-        flat(cx + k - 0.4, cz + H + 0.4, cx + k + 0.4, cz + H + 2.2, 0.06, 0xf2f2f2);
-        flat(cx - H - 2.2, cz + k - 0.4, cx - H - 0.4, cz + k + 0.4, 0.06, 0xf2f2f2);
-        flat(cx + H + 0.4, cz + k - 0.4, cx + H + 2.2, cz + k + 0.4, 0.06, 0xf2f2f2);
-      }
+    box.translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+    const ni = box.toNonIndexed();
+    box.dispose();
+    const keep = [0, 1, 4, 5];
+    const out = new THREE.BufferGeometry();
+    const col = new THREE.Color(color);
+    for (const name of ['position', 'normal', 'uv']) {
+      const a = ni.getAttribute(name);
+      const sz = a.itemSize;
+      const arr = new Float32Array(keep.length * 6 * sz);
+      keep.forEach((f, n) => {
+        for (let v = 0; v < 6; v++) for (let c = 0; c < sz; c++) arr[(n * 6 + v) * sz + c] = a.array[(f * 6 + v) * sz + c] as number;
+      });
+      out.setAttribute(name, new THREE.BufferAttribute(arr, sz));
     }
-  }
+    const carr = new Float32Array(keep.length * 6 * 3);
+    for (let i = 0; i < keep.length * 6; i++) {
+      carr[i * 3] = col.r;
+      carr[i * 3 + 1] = col.g;
+      carr[i * 3 + 2] = col.b;
+    }
+    out.setAttribute('color', new THREE.BufferAttribute(carr, 3));
+    ni.dispose();
+    return out;
+  };
 
-  // ---- blocks ----
-  const xs = [
-    [-B, -30 - H],
-    [-30 + H, 0 - H],
-    [0 + H, 30 - H],
-    [30 + H, B],
-  ];
-  const parkTrees: [number, number][] = [];
-  xs.forEach(([bx0, bx1], i) => {
-    xs.forEach(([bz0, bz1], j) => {
-      const x0 = bx0 + 2.5;
-      const x1 = bx1 - 2.5;
-      const z0 = bz0 + 2.5;
-      const z1 = bz1 - 2.5;
-      // sidewalk slab under the whole block
-      flat(bx0, bz0, bx1, bz1, 0.03, 0xb4b6b8);
-      if (i === 1 && j === 2) {
-        // park
-        flat(x0, z0, x1, z1, 0.04, 0x4f9a3a);
-        for (let t = 0; t < 7; t++) parkTrees.push([x0 + 2 + r() * (x1 - x0 - 4), z0 + 2 + r() * (z1 - z0 - 4)]);
-        statics.push(cbox(3, 0.5, 3, (x0 + x1) / 2, 0.3, (z0 + z1) / 2, 0xa0a4a8)); // fountain base
-        statics.push(cbox(1.2, 1.2, 1.2, (x0 + x1) / 2, 1.0, (z0 + z1) / 2, 0x4aa8ff));
-        colliders.push({ minX: (x0 + x1) / 2 - 1.5, maxX: (x0 + x1) / 2 + 1.5, minZ: (z0 + z1) / 2 - 1.5, maxZ: (z0 + z1) / 2 + 1.5 });
-        return;
-      }
-      if (i === 2 && j === 1) {
-        // plaza
-        flat(x0, z0, x1, z1, 0.04, 0xcfc6b0);
-        statics.push(cbox(1.2, 6, 1.2, (x0 + x1) / 2, 3, (z0 + z1) / 2, 0xd8d8d8)); // monument
-        colliders.push({ minX: (x0 + x1) / 2 - 0.6, maxX: (x0 + x1) / 2 + 0.6, minZ: (z0 + z1) / 2 - 0.6, maxZ: (z0 + z1) / 2 + 0.6 });
-        return;
-      }
-      const wide = x1 - x0;
-      const deep = z1 - z0;
-      const hMax = 10 + r() * 24;
-      if (wide > 22 && r() < 0.6) {
-        const cut = x0 + wide * (0.4 + r() * 0.2);
-        building(x0, z0, cut - 1, z1, 8 + r() * 22, Math.floor(r() * 6));
-        building(cut + 1, z0, x1, z1, 8 + r() * 22, Math.floor(r() * 6));
-      } else if (deep > 22 && r() < 0.5) {
-        const cut = z0 + deep * (0.4 + r() * 0.2);
-        building(x0, z0, x1, cut - 1, 8 + r() * 20, Math.floor(r() * 6));
-        building(x0, cut + 1, x1, z1, 8 + r() * 20, Math.floor(r() * 6));
-      } else {
-        building(x0, z0, x1, z1, hMax, Math.floor(r() * 6));
-      }
-    });
-  });
-  // park trees
-  for (const [x, z] of parkTrees) {
-    statics.push(cbox(0.7, 3, 0.7, x, 1.5, z, 0x5b3f22));
-    statics.push(cbox(3.2, 1.6, 3.2, x, 3.4, z, 0x3f8f2f));
-    statics.push(cbox(2, 1.4, 2, x, 4.8, z, 0x4aa036));
-    colliders.push({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4 });
+  // ---- permanent parts: ground, roads, perimeter wall ----
+  {
+    const stat: THREE.BufferGeometry[] = [];
+    const ground = new THREE.PlaneGeometry(1400, 1400);
+    ground.rotateX(-Math.PI / 2);
+    stat.push(colored(ground, 0x8a8f94));
+    for (let k = -G; k <= G; k++) {
+      stat.push(flatGeo(S * k - H, -B, S * k + H, B, 0.02, 0x2d2f34));
+      stat.push(flatGeo(-B, S * k - H, B, S * k + H, 0.02, 0x2d2f34));
+      mapRoads.push([S * k - H, -B, S * k + H, B], [-B, S * k - H, B, S * k + H]);
+    }
+    const wallBox = (x0: number, z0: number, x1: number, z1: number) => {
+      const g = new THREE.BoxGeometry(x1 - x0, 8, z1 - z0);
+      g.translate((x0 + x1) / 2, 4, (z0 + z1) / 2);
+      stat.push(colored(g, 0x4d5057));
+      colliders.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
+    };
+    wallBox(-B - 4, -B - 4, B + 4, -B - 1);
+    wallBox(-B - 4, B + 1, B + 4, B + 4);
+    wallBox(-B - 4, -B - 1, -B - 1, B + 1);
+    wallBox(B + 1, -B - 1, B + 4, B + 1);
+    const merged = mergeGeometries(stat, false)!;
+    stat.forEach((g) => g.dispose());
+    geometries.push(merged);
+    group.add(new THREE.Mesh(merged, staticMat));
   }
-  // street lamps along every avenue edge
-  const lampHeads: THREE.BufferGeometry[] = [];
-  for (const c of CITY.roads) {
-    for (let t = -54; t <= 54; t += 18) {
-      for (const side of [-1, 1]) {
-        for (const [px, pz] of [[c + side * (H + 0.6), t + 9], [t + 9, c + side * (H + 0.6)]] as [number, number][]) {
-          if (Math.abs(px) > B - 1 || Math.abs(pz) > B - 1) continue;
-          statics.push(cbox(0.2, 4.4, 0.2, px, 2.2, pz, 0x3a3d42));
-          lampHeads.push(cbox(0.7, 0.3, 0.7, px, 4.5, pz, 0xfff0b8));
+  const permanent = colliders.length;
+
+  // ---- chunks (one road cell each) ----
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][] };
+  const chunks = new Map<string, Chunk>();
+  const buildChunk = (i: number, j: number): Chunk => {
+    const r = rng((i + 40) * 1009 + (j + 40) * 31 + 7);
+    const stat: THREE.BufferGeometry[] = [];
+    const walls: THREE.BufferGeometry[] = [];
+    const cols: AabbCollider[] = [];
+    const rects: number[][] = [];
+    const x0 = S * i;
+    const z0 = S * j;
+    // centre dashes on the west and north roads of this cell, skipping the intersections
+    for (let t = 6; t < S - 6; t += 6) {
+      stat.push(flatGeo(x0 - 0.12, z0 + t, x0 + 0.12, z0 + t + 3, 0.05, 0xe9e2b8));
+      stat.push(flatGeo(x0 + t, z0 - 0.12, x0 + t + 3, z0 + 0.12, 0.05, 0xe9e2b8));
+    }
+    // crosswalks around the intersection at (x0, z0)
+    for (let k = -4; k <= 4; k += 1.6) {
+      stat.push(flatGeo(x0 + k - 0.4, z0 - H - 2.2, x0 + k + 0.4, z0 - H - 0.4, 0.06, 0xf2f2f2));
+      stat.push(flatGeo(x0 + k - 0.4, z0 + H + 0.4, x0 + k + 0.4, z0 + H + 2.2, 0.06, 0xf2f2f2));
+      stat.push(flatGeo(x0 - H - 2.2, z0 + k - 0.4, x0 - H - 0.4, z0 + k + 0.4, 0.06, 0xf2f2f2));
+      stat.push(flatGeo(x0 + H + 0.4, z0 + k - 0.4, x0 + H + 2.2, z0 + k + 0.4, 0.06, 0xf2f2f2));
+    }
+    if (i < G && j < G) {
+      const bx0 = x0 + H;
+      const bz0 = z0 + H;
+      const bx1 = x0 + S - H;
+      const bz1 = z0 + S - H;
+      const ix0 = bx0 + 2.5;
+      const iz0 = bz0 + 2.5;
+      const ix1 = bx1 - 2.5;
+      const iz1 = bz1 - 2.5;
+      stat.push(flatGeo(bx0, bz0, bx1, bz1, 0.03, 0xb4b6b8));
+      const cxm = (ix0 + ix1) / 2;
+      const czm = (iz0 + iz1) / 2;
+      const downtown = Math.exp(-Math.hypot(cxm, czm) / 170);
+      const kind = r();
+      const spawnBlock = i === -1 && j === 0;
+      const tower = (ax0: number, az0: number, ax1: number, az1: number, shop: boolean) => {
+        const h = shop ? 5 + r() * 5 : 9 + r() * 12 + downtown * r() * 38;
+        walls.push(wallGeo(ax0, az0, ax1, az1, h, wallColors[Math.floor(r() * wallColors.length)]));
+        stat.push(cbox(ax1 - ax0 + 0.2, 0.4, az1 - az0 + 0.2, (ax0 + ax1) / 2, h + 0.2, (az0 + az1) / 2, 0x555a60));
+        stat.push(cbox(Math.min(2.2, (ax1 - ax0) * 0.3), 1.2, Math.min(2.2, (az1 - az0) * 0.3), (ax0 + ax1) / 2, h + 1, (az0 + az1) / 2, 0x7a7f86));
+        cols.push({ minX: ax0, maxX: ax1, minZ: az0, maxZ: az1 });
+        rects.push([ax0, az0, ax1, az1]);
+      };
+      if (!spawnBlock && kind < 0.12) {
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, 0.04, 0x4f9a3a)); // park
+        for (let t = 0; t < 7; t++) {
+          const x = ix0 + 2 + r() * (ix1 - ix0 - 4);
+          const z = iz0 + 2 + r() * (iz1 - iz0 - 4);
+          stat.push(cbox(0.7, 3, 0.7, x, 1.5, z, 0x5b3f22), cbox(3.2, 1.6, 3.2, x, 3.4, z, 0x3f8f2f), cbox(2, 1.4, 2, x, 4.8, z, 0x4aa036));
+          cols.push({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4 });
+        }
+        stat.push(cbox(3, 0.5, 3, cxm, 0.3, czm, 0xa0a4a8), cbox(1.2, 1.2, 1.2, cxm, 1, czm, 0x4aa8ff));
+        cols.push({ minX: cxm - 1.5, maxX: cxm + 1.5, minZ: czm - 1.5, maxZ: czm + 1.5 });
+      } else if (!spawnBlock && kind < 0.2) {
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, 0.04, 0xcfc6b0)); // plaza
+        stat.push(cbox(1.2, 6, 1.2, cxm, 3, czm, 0xd8d8d8));
+        cols.push({ minX: cxm - 0.6, maxX: cxm + 0.6, minZ: czm - 0.6, maxZ: czm + 0.6 });
+      } else if (kind < 0.5) {
+        tower(ix0, iz0, ix1, iz1, false);
+      } else if (kind < 0.68) {
+        const cut = ix0 + (ix1 - ix0) * (0.4 + r() * 0.2);
+        tower(ix0, iz0, cut - 1, iz1, false);
+        tower(cut + 1, iz0, ix1, iz1, r() < 0.5);
+      } else if (kind < 0.84) {
+        const cut = iz0 + (iz1 - iz0) * (0.4 + r() * 0.2);
+        tower(ix0, iz0, ix1, cut - 1, r() < 0.4);
+        tower(ix0, cut + 1, ix1, iz1, false);
+      } else {
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          const qx0 = a ? cxm + 1 : ix0;
+          const qx1 = a ? ix1 : cxm - 1;
+          const qz0 = b ? czm + 1 : iz0;
+          const qz1 = b ? iz1 : czm - 1;
+          tower(qx0, qz0, qx1, qz1, r() < 0.6);
         }
       }
+      // street lamps on the sidewalk corners
+      for (const [px, pz] of [[bx0 + 0.8, bz0 + 0.8], [bx1 - 0.8, bz0 + 0.8], [bx0 + 0.8, bz1 - 0.8], [bx1 - 0.8, bz1 - 0.8], [cxm, bz0 + 0.8], [bx0 + 0.8, czm]]) {
+        stat.push(cbox(0.2, 4.4, 0.2, px, 2.2, pz, 0x3a3d42), cbox(0.7, 0.3, 0.7, px, 4.5, pz, 0xfff0b8));
+      }
     }
-  }
-  // perimeter wall
-  const wallG = (x0: number, z0: number, x1: number, z1: number) => {
-    statics.push(cbox(x1 - x0, 7, z1 - z0, (x0 + x1) / 2, 3.5, (z0 + z1) / 2, 0x4d5057));
-    colliders.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects };
+    if (walls.length) {
+      const m = mergeGeometries(walls, false)!;
+      walls.forEach((g) => g.dispose());
+      ch.geos.push(m);
+      ch.group.add(new THREE.Mesh(m, wallMat));
+    }
+    const ms = mergeGeometries(stat, false)!;
+    stat.forEach((g) => g.dispose());
+    ch.geos.push(ms);
+    ch.group.add(new THREE.Mesh(ms, staticMat));
+    return ch;
   };
-  wallG(-B - 3, -B - 3, B + 3, -B - 1);
-  wallG(-B - 3, B + 1, B + 3, B + 3);
-  wallG(-B - 3, -B - 1, -B - 1, B + 1);
-  wallG(B + 1, -B - 1, B + 3, B + 1);
+  const refreshLists = () => {
+    colliders.length = permanent;
+    mapBuildings.length = 0;
+    chunks.forEach((c) => {
+      colliders.push(...c.colliders);
+      mapBuildings.push(...c.rects);
+    });
+  };
+  let lastCi = Number.NaN;
+  let lastCj = Number.NaN;
+  const focus = (fx: number, fz: number) => {
+    const ci = Math.max(-G, Math.min(G, Math.round((fx - S / 2) / S)));
+    const cj = Math.max(-G, Math.min(G, Math.round((fz - S / 2) / S)));
+    const R = CITY.viewCells;
+    let changed = false;
+    chunks.forEach((c, key) => {
+      const [i, j] = key.split(',').map(Number);
+      if (Math.abs(i - ci) > R + 1 || Math.abs(j - cj) > R + 1) {
+        group.remove(c.group);
+        c.geos.forEach((g) => g.dispose());
+        chunks.delete(key);
+        changed = true;
+      }
+    });
+    let budget = chunks.size === 0 ? 1000 : 2;
+    // nearest cells first
+    const wanted: [number, number, number][] = [];
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if (i >= -G && i <= G && j >= -G && j <= G && !chunks.has(`${i},${j}`)) wanted.push([i, j, Math.hypot(i - ci, j - cj)]);
+    wanted.sort((a, b) => a[2] - b[2]);
+    for (const [i, j] of wanted) {
+      if (budget-- <= 0) break;
+      const c = buildChunk(i, j);
+      chunks.set(`${i},${j}`, c);
+      group.add(c.group);
+      changed = true;
+    }
+    if (changed || ci !== lastCi || cj !== lastCj) {
+      if (changed) refreshLists();
+      lastCi = ci;
+      lastCj = cj;
+    }
+  };
 
-  // ---- merge statics ----
-  const mergedStatic = mergeGeometries(statics, false)!;
-  statics.forEach((g) => g.dispose());
-  geometries.push(mergedStatic);
-  const matS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  materials.push(matS);
-  const sm = new THREE.Mesh(mergedStatic, matS);
-  sm.receiveShadow = true;
-  sm.castShadow = true;
-  group.add(sm);
-  const mergedLamps = mergeGeometries(lampHeads, false)!;
-  lampHeads.forEach((g) => g.dispose());
-  geometries.push(mergedLamps);
-  const matLamp = new THREE.MeshBasicMaterial({ vertexColors: true });
-  materials.push(matLamp);
-  group.add(new THREE.Mesh(mergedLamps, matLamp));
-
-  // ---- scripted traffic ----
-  type Lane = { axis: 'x' | 'z'; fixed: number; dir: 1 | -1; speed: number; offset: number; car: THREE.Group };
-  const lanes: Lane[] = [];
+  // ---- scripted traffic: a pool of 12 cars on the 3 nearest avenues each way ----
   const carColors = [0xd33a3a, 0xe8c030, 0x3a7ad3, 0xf0f0f0, 0x2e9e5b, 0xe07a2e, 0x7a4ad3, 0x222831];
   const carParts: CarParts[] = [];
-  let ci = 0;
-  const addLane = (axis: 'x' | 'z', c: number, dir: 1 | -1, speed: number, offset: number) => {
-    const parts = createCar(carColors[ci++ % carColors.length]);
-    carParts.push(parts);
-    // right-hand traffic: +x drives on the south lane (z + 2.5), +z on the west lane (x - 2.5)
-    const lane = axis === 'x' ? c + dir * 2.5 : c - dir * 2.5;
-    group.add(parts.group);
-    lanes.push({ axis, fixed: lane, dir, speed, offset, car: parts.group });
+  type Slot = { axis: 'x' | 'z'; dir: 1 | -1; slot: number; car: THREE.Group };
+  const slots: Slot[] = [];
+  for (const axis of ['x', 'z'] as const) {
+    for (const dir of [1, -1] as const) {
+      for (let slot = 0; slot < 3; slot++) {
+        const parts = createCar(carColors[slots.length % carColors.length]);
+        carParts.push(parts);
+        group.add(parts.group);
+        slots.push({ axis, dir, slot, car: parts.group });
+      }
+    }
+  }
+  const movers: { x: number; z: number; r: number }[] = slots.map(() => ({ x: 0, z: 0, r: 2.2 }));
+  const P = 260; // traffic window along the avenue
+  const hash = (a: number, b: number, c: number) => {
+    const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return v - Math.floor(v);
   };
-  addLane('x', -30, 1, 9, 10);
-  addLane('x', -30, -1, 11, 70);
-  addLane('x', 30, 1, 10, 40);
-  addLane('x', 30, -1, 8, 100);
-  addLane('z', -30, 1, 10, 30);
-  addLane('z', -30, -1, 9, 90);
-  addLane('z', 30, 1, 11, 60);
-  addLane('z', 30, -1, 8, 15);
-  addLane('x', 0, 1, 9, 60);
-  addLane('z', 0, -1, 10, 100);
-  const SPAN = 2 * (B + 4);
-  const movers: { x: number; z: number; r: number }[] = lanes.map(() => ({ x: 0, z: 0, r: 2.2 }));
+  let fx = 0;
+  let fz = 0;
   const placeCars = (t: number) => {
-    lanes.forEach((l, i) => {
-      const along = ((((l.offset + t * l.speed) % SPAN) + SPAN) % SPAN) - (B + 4);
-      const pos = l.dir * along;
-      const x = l.axis === 'x' ? pos : l.fixed;
-      const z = l.axis === 'x' ? l.fixed : pos;
-      l.car.position.set(x, 0, z);
-      // heading h: forward = (-sin h, -cos h); +x -> -PI/2, -x -> PI/2, +z -> PI, -z -> 0
-      l.car.rotation.y = l.axis === 'x' ? (l.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : l.dir === 1 ? Math.PI : 0;
-      movers[i].x = x;
-      movers[i].z = z;
+    slots.forEach((s, n) => {
+      // each pool car serves the avenue (nearest index + offset), where offset in {-1,0,1} is fixed by the pool slot
+      const across = s.axis === 'x' ? fz : fx;
+      const along = s.axis === 'x' ? fx : fz;
+      const ni = Math.round(across / S);
+      const k = Math.max(-G, Math.min(G, ni + s.slot - 1));
+      const base = hash(k, s.axis === 'x' ? 1 : 2, s.dir) * P + t * (7 + hash(k, s.slot, s.dir) * 5) * s.dir;
+      const p = base - P * Math.round((base - along) / P);
+      const lane = S * k + 2.5 * s.dir * (s.axis === 'x' ? 1 : -1);
+      const x = s.axis === 'x' ? p : lane;
+      const z = s.axis === 'x' ? lane : p;
+      s.car.position.set(x, 0, z);
+      s.car.rotation.y = s.axis === 'x' ? (s.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : s.dir === 1 ? Math.PI : 0;
+      movers[n].x = x;
+      movers[n].z = z;
     });
   };
 
-  // ---- pedestrians on the sidewalks ----
+  // ---- pedestrians: 12 strollers on the sidewalks of the nearest avenues ----
   const pedGeos: THREE.BufferGeometry[] = [];
   const pedMats: THREE.Material[] = [];
-  type Ped = { g: THREE.Group; legs: THREE.Object3D[]; axis: 'x' | 'z'; fixed: number; speed: number; offset: number };
+  type Ped = { g: THREE.Group; legs: THREE.Object3D[]; axis: 'x' | 'z'; side: 1 | -1; slot: number };
   const peds: Ped[] = [];
   const shirts = [0xd33a3a, 0x3a7ad3, 0xe8c030, 0x2e9e5b, 0xf0f0f0, 0xb04ad3];
   const skinTones = [0xf0c8a0, 0xc68642, 0x8d5524, 0xe0ac69];
-  for (let i = 0; i < 16; i++) {
-    const g = new THREE.Group();
-    const mk = (w: number, h: number, d: number, y: number, col: number) => {
-      const geo = new THREE.BoxGeometry(w, h, d);
-      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
-      pedGeos.push(geo);
-      pedMats.push(mat);
-      const m = new THREE.Mesh(geo, mat);
-      m.position.y = y;
-      return m;
-    };
-    g.add(mk(0.5, 0.7, 0.25, 1.15, shirts[i % shirts.length]));
-    g.add(mk(0.4, 0.4, 0.4, 1.75, skinTones[i % skinTones.length]));
-    const legs: THREE.Object3D[] = [];
-    for (const sx of [-0.13, 0.13]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(sx, 0.8, 0);
-      const leg = mk(0.2, 0.8, 0.2, -0.4, 0x2b3a55);
-      pivot.add(leg);
-      g.add(pivot);
-      legs.push(pivot);
+  for (const axis of ['x', 'z'] as const) {
+    for (const side of [1, -1] as const) {
+      for (let slot = 0; slot < 3; slot++) {
+        const i = peds.length;
+        const g = new THREE.Group();
+        const mk = (w: number, h: number, d: number, y: number, col: number) => {
+          const geo = new THREE.BoxGeometry(w, h, d);
+          const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
+          pedGeos.push(geo);
+          pedMats.push(mat);
+          const m = new THREE.Mesh(geo, mat);
+          m.position.y = y;
+          return m;
+        };
+        g.add(mk(0.5, 0.7, 0.25, 1.15, shirts[i % shirts.length]));
+        g.add(mk(0.4, 0.4, 0.4, 1.75, skinTones[i % skinTones.length]));
+        const legs: THREE.Object3D[] = [];
+        for (const sx of [-0.13, 0.13]) {
+          const pivot = new THREE.Group();
+          pivot.position.set(sx, 0.8, 0);
+          pivot.add(mk(0.2, 0.8, 0.2, -0.4, 0x2b3a55));
+          g.add(pivot);
+          legs.push(pivot);
+        }
+        group.add(g);
+        peds.push({ g, legs, axis, side, slot });
+      }
     }
-    group.add(g);
-    const road = CITY.roads[i % 3];
-    const side = i % 2 === 0 ? 1 : -1;
-    peds.push({ g, legs, axis: i % 4 < 2 ? 'x' : 'z', fixed: road + side * (H + 1.6), speed: 1.1 + r() * 0.6, offset: r() * 100 });
   }
   const movePeds = (t: number) => {
-    const len = 2 * (B - 8);
+    const PW = 200;
     for (const p of peds) {
-      const s = (p.offset + t * p.speed) % (2 * len);
-      const fwd = s < len;
-      const along = (fwd ? s : 2 * len - s) - (B - 8);
-      const x = p.axis === 'x' ? along : p.fixed;
-      const z = p.axis === 'x' ? p.fixed : along;
-      p.g.position.set(x, 0, z);
-      // face the walking direction (model front is +Z at rotation 0)
-      const dirv = fwd ? 1 : -1;
-      p.g.rotation.y = p.axis === 'x' ? (dirv > 0 ? Math.PI / 2 : -Math.PI / 2) : dirv > 0 ? 0 : Math.PI;
-      const sw = Math.sin(t * 6 * p.speed + p.offset) * 0.7;
+      const across = p.axis === 'x' ? fz : fx;
+      const along = p.axis === 'x' ? fx : fz;
+      const k = Math.max(-G, Math.min(G, Math.round(across / S) + p.slot - 1));
+      const speed = 1.1 + hash(k, p.slot, p.side) * 0.6;
+      const dir = hash(k, p.slot + 5, p.side) < 0.5 ? 1 : -1;
+      const base = hash(k, p.slot + 9, p.side) * PW + t * speed * dir;
+      const q = base - PW * Math.round((base - along) / PW);
+      const fixed = S * k + p.side * (H + 1.6);
+      p.g.position.set(p.axis === 'x' ? q : fixed, 0, p.axis === 'x' ? fixed : q);
+      p.g.rotation.y = p.axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : dir > 0 ? 0 : Math.PI;
+      const sw = Math.sin(t * 6 * speed + p.slot) * 0.7;
       p.legs[0].rotation.x = sw;
       p.legs[1].rotation.x = -sw;
     }
   };
-  // the courier's own car, parked on the Garage Road (the `drive` beat takes over from it)
+
+  // the courier's own car, parked at the kerb of the Garage Road (the `drive` beat takes over from it)
   const own = createCar(0x2f6fe0);
   carParts.push(own);
-  own.group.position.set(-21, 0, 2.4);
+  own.group.position.set(-21, 0, 4.3);
   own.group.rotation.y = Math.PI / 2;
   group.add(own.group);
+
+  focus(-17, 6);
   placeCars(0);
   movePeds(0);
 
@@ -383,11 +446,17 @@ export function buildCity(): Village {
     props: { garageCar: own.group },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
+    focus(x: number, z: number) {
+      fx = x;
+      fz = z;
+      focus(x, z);
+    },
     update(t: number) {
       placeCars(t);
       movePeds(t);
     },
     dispose() {
+      chunks.forEach((c) => c.geos.forEach((g) => g.dispose()));
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

@@ -30,7 +30,7 @@ const MiniMap: React.FC<{ map: MapUi }> = ({ map }) => {
     const g = c?.getContext('2d');
     if (!c || !g) return;
     const S = c.width;
-    const view = 44; // metres shown from the centre to an edge
+    const view = 60; // metres shown from the centre to an edge
     const k = S / 2 / view;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, S, S);

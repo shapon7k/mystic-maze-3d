@@ -56,6 +56,8 @@ export interface Village {
   map?: { roads: number[][]; buildings: number[][] };
   /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */
   movers?(): { x: number; z: number; r: number }[];
+  /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
+  focus?(x: number, z: number): void;
   update(time: number): void;
   dispose(): void;
 }

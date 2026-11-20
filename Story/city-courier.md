@@ -1,13 +1,12 @@
-# City Courier (GTA-style map)
+# City Courier (GTA-style open world)
 
-A small, bounded, blocky city: one 120 m map (not an open world), with scripted traffic and pedestrians.
+An open-world blocky city, but still light: a finite 576 m map (perimeter wall) built from 15 x 15 road cells, and only the 7 x 7 cells around the player are alive (chunk streaming). Every cell is generated from its coordinates, so the city is always the same.
 
-- **Scene:** `city` (`src/story/CityBuilder.ts`): three avenues each way, towers with lit windows, a park with a fountain, a plaza, street lamps, crosswalks, a perimeter wall.
-- **Traffic and people:** 10 cars circle the avenues and 16 pedestrians stroll the sidewalks. All scripted, nothing is simulated.
-- **Driving:** the `drive` beat. The hero sits in a blocky car; joystick up/down (or W/S) = gas / brake and reverse, left/right (A/D) = steer. The car bumps into buildings and traffic.
-- **Mission markers:** yellow beams in the world plus a round minimap (top right) that rotates with the car and shows the distance to the next marker.
+- **Scene:** `city` (`src/story/CityBuilder.ts`): avenues every 40 m, towers (taller downtown), shops, parks with fountains, plazas, street lamps, crosswalks.
+- **Traffic and people:** a pool of 12 cars and 12 pedestrians follows the player along the nearest avenues. All scripted.
+- **Driving:** the `drive` beat. Joystick up/down (or W/S) = gas / brake and reverse, left/right (A/D) = steer. The car bumps into buildings and traffic. `ordered: false` lets the player do the markers in any order.
+- **Mission markers:** yellow beams in the world and a round minimap (top right) that rotates with the car, shows the nearest marker, its distance and the speed.
 
 ## Episode: The Courier Run (`src/story/episodeCity.ts`)
 
-Mia gives Jay a delivery job. He walks to his blue car, then drives to four markers in order:
-Bakery (pick up) -> City Bank -> Grand Hotel -> back to the Garage. Nothing violent.
+Mia gives Jay a delivery job. He walks to his blue car, then drives anywhere to four markers in any order: Bakery (north-west), City Bank (north-east), Grand Hotel (south-east), Harbour (south-west). Nothing violent.
