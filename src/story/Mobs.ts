@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import type { MobKind } from './types';
+import { createHumanModel } from './HumanModel';
 
 /** Tiny blocky animals and the creeper. Same driving API as PlayerCharacter, so the story treats them alike. */
 export interface Body {
@@ -44,11 +45,16 @@ const SPECS: Partial<Record<MobKind, Spec>> = {
   creeper: { body: [0.55, 1.1, 0.4], bodyY: 1.0, head: [0.6, 0.6, 0.6], headZ: 0, legH: 0.45, legW: 0.28, color: 0x4fae3c, headColor: 0x56b843, legColor: 0x3f9430, legX: 0.14, legZ: 0.16 },
 };
 
+/**
+ * Kinds the story builds through `createMob`: the blocky animals / creeper, and the realistic rigged human
+ * 'human_3d' (HumanModel.ts, Docs/humans.gltf), which the City Courier hero uses.
+ */
 export function isQuadMob(kind: MobKind | undefined): boolean {
-  return !!kind && !!SPECS[kind];
+  return kind === 'human_3d' || (!!kind && !!SPECS[kind]);
 }
 
 export function createMob(kind: MobKind): Body {
+  if (kind === 'human_3d') return createHumanModel();
   const spec = SPECS[kind]!;
   const root = new THREE.Group();
   const model = new THREE.Group();

@@ -28,7 +28,11 @@ export type Shot =
 /** Item icons usable in `give` and `toast` beats (images in src/assets/items, registered in Skins.ts). */
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
-export type MobKind = 'human' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
+/**
+ * Body types. 'human' = the blocky skin character; 'human_3d' = the realistic rigged glTF human (Docs/humans.gltf, HumanModel.ts),
+ * used only by the City Courier hero; the others are blocky mobs.
+ */
+export type MobKind = 'human' | 'human_3d' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'village' | 'wild' | 'castle' | 'kingdom' | 'mountain' | 'darkcastle' | 'forest' | 'abandoned' | 'tower' | 'mansion' | 'trial' | 'temple' | 'crystal' | 'realm' | 'city';
 
 export interface ActorDef {

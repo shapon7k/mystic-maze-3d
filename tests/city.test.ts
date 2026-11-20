@@ -62,4 +62,11 @@ describe('City (open-world GTA-style map)', () => {
     }
     expect(drive.car.prop && city.props[drive.car.prop]).toBeTruthy();
   });
+
+  it('Jay, the courier, is the realistic glTF human (Docs/humans.gltf); no other map uses that model', () => {
+    expect(ep.actors.find((a) => a.hero)!.kind).toBe('human_3d');
+    for (const other of EPISODES.filter((e) => e.id !== 'city')) {
+      expect(other.actors.some((a) => a.kind === 'human_3d'), other.id).toBe(false);
+    }
+  });
 });
