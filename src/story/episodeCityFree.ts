@@ -21,7 +21,7 @@ export const episodeCityFree: Episode = {
   startHour: 10,
   noCheats: true,
   standalone: true,
-  actors: [{ id: 'hero', name: 'Jay', skin: 4, pos: [-17, 6.2], yaw: Math.PI, hero: true, kind: 'human_3d' }],
+  actors: [{ id: 'hero', name: 'Jay', skin: 4, pos: [-17, 6], yaw: Math.PI, hero: true, kind: 'human_3d' }],
   beats: [
     { type: 'hold', who: 'hero', item: 'none' },
     { type: 'music', name: 'BG1', volume: 0.25 },
