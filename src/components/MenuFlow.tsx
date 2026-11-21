@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Car, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
+import { ArrowLeft, Car, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
 import { EPISODES } from '../story/episodes';
 import type { Episode } from '../story/types';
 
@@ -61,32 +61,27 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
 
 /** Screen 2: main menu */
 const MainMenuScreen: React.FC<{
-  onStory: () => void;
   onCity: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onStory, onCity, onSettings, onAbout }) => (
+}> = ({ onCity, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
       <h1 className="mm-title" style={{ marginTop: '1.2cqw' }}>Mystic Maze 3D</h1>
       <p className="mm-tagline">
-        An animated blocky adventure: watch the story unfold, then take the controls.
+        An open-world blocky city: walk, drive and explore anywhere.
       </p>
       <div className="mm-badge">
         <ShieldAlert style={{ width: '1.9cqw', height: '1.9cqw' }} />
-        <span>Story episodes · Cinematic camera · Plays offline</span>
+        <span>Open world · Cars · Plays offline</span>
       </div>
     </div>
 
     <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column', gap: '1.3cqw' }}>
-      <button type="button" className="mm-btn mm-primary" onClick={onStory}>
-        <BookOpen />
-        <span>Story</span>
-      </button>
-      <button type="button" className="mm-btn" onClick={onCity}>
+      <button type="button" className="mm-btn mm-primary" onClick={onCity}>
         <Car />
-        <span>City · Open World</span>
+        <span>Play City</span>
       </button>
       <button type="button" className="mm-btn" onClick={onSettings}>
         <SettingsIcon />
@@ -223,7 +218,6 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings
         )}
         {screen === 'menu' && (
           <MainMenuScreen
-            onStory={() => setScreen('story')}
             onCity={() => onStartStory('city-free')}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
