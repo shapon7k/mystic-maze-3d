@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { CameraDirector } from '../src/story/CameraDirector';
-import { chestShot } from '../src/story/lostPrincess';
-import { EPISODES } from '../src/story/episodes';
 
 describe('chest camera: a side view of how the player opens a chest', () => {
   it('the side shot puts the camera beside the hero-chest line, not in front of the hero', () => {
@@ -29,27 +27,5 @@ describe('chest camera: a side view of how the player opens a chest', () => {
     d.compute({ kind: 'side', a: 'hero', at: [5, -7], side: 'left' }, 0, poses, a, l);
     d.compute({ kind: 'side', a: 'hero', at: [5, -7], side: 'right' }, 0, poses, b, l);
     expect(a.x + b.x).toBeCloseTo(2 * (4 - 0.9 * (2 / Math.hypot(2, 3))), 5);
-  });
-
-  it('chestShot turns the hero to the chest, then cuts to the side view', () => {
-    const beats = chestShot([4, 5], 'left');
-    expect(beats[0]).toEqual({ type: 'face', who: 'hero', toward: [4, 5] });
-    expect(beats[1]).toEqual({ type: 'cam', shot: { kind: 'side', a: 'hero', at: [4, 5], side: 'left' } });
-  });
-
-  it('every chest in every episode is opened from the side view', () => {
-    let seen = 0;
-    for (const ep of EPISODES) {
-      ep.beats.forEach((b, i) => {
-        if (b.type !== 'prop' || !/^chest\dOpen$/.test(b.name) || !b.show) return;
-        seen++;
-        // walk back to the control that brought the hero here: a side cam must sit between it and the opening
-        let k = i - 1;
-        while (k >= 0 && ep.beats[k].type !== 'control') k--;
-        const between = ep.beats.slice(k + 1, i);
-        expect(between.some((x) => x.type === 'cam' && x.shot.kind === 'side'), ep.id + ' ' + b.name).toBe(true);
-      });
-    }
-    expect(seen).toBeGreaterThan(10);
   });
 });

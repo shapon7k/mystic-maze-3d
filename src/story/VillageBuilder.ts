@@ -39,13 +39,6 @@ export interface AabbCollider {
   maxZ: number;
 }
 
-/** Garage scenes: display spots with a car each; `paint` rebuilds the car on spot `i` in another colour. */
-export interface GarageApi {
-  spots: { style: string; name: string; desc: string; x: number; z: number }[];
-  paint(i: number, color: number): void;
-  colorOf(i: number): number;
-}
-
 export interface Village {
   group: THREE.Group;
   colliders: AabbCollider[];
@@ -65,8 +58,6 @@ export interface Village {
   movers?(): { x: number; z: number; r: number }[];
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
   focus?(x: number, z: number): void;
-  /** Garage scenes: the cars on display (see `garage` beat). */
-  garage?: GarageApi;
   update(time: number): void;
   dispose(): void;
 }

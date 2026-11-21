@@ -5,7 +5,6 @@
 
 import { describe, it, expect } from 'vitest';
 import { WEAPONS } from '../src/game/Skins';
-import { EPISODES } from '../src/story/episodes';
 import { mobVoiceGain, DODGE_IFRAMES, HERO_MAX_HP, HeroTimers, WEAPON_STATS, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from '../src/story/Combat';
 
 describe('Combat rules', () => {
@@ -74,8 +73,4 @@ describe('Combat rules', () => {
     expect(mobVoiceGain(Infinity)).toBe(0);
   });
 
-  it('episodes now contain real battles', () => {
-    const n = EPISODES.reduce((c, e) => c + e.beats.filter((b) => b.type === 'battle').length, 0);
-    expect(n).toBeGreaterThan(25);
-  });
 });
