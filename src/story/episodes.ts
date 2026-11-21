@@ -19,9 +19,10 @@ import { episodeTrial } from './episodeTrial';
 import { episodeTemple } from './episodeTemple';
 import { episodeRealm } from './episodeRealm';
 import { episodeCity } from './episodeCity';
+import { episodeGarage } from './episodeGarage';
 
 /** All playable episodes, in order. Append new ones here. */
-export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6, episodeMansion, episodeRaid, episodeTrial, episodeTemple, episodeRealm, episodeCity];
+export const EPISODES: Episode[] = [episodeDay1, episode1, episodeLP0, episodeLP1, episodeLP2, episodeLP3, episodeLP4, episodeLP5, episodeLP6, episodeMansion, episodeRaid, episodeTrial, episodeTemple, episodeRealm, episodeCity, episodeGarage];
 
 export function getEpisode(id: string): Episode | undefined {
   return EPISODES.find((e) => e.id === id);

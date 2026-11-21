@@ -8,7 +8,7 @@ import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
 import { ITEM_ICONS, WEAPONS } from '../game/Skins';
 import { CombatUi } from '../story/Combat';
-import type { MapUi } from '../story/StoryDirector';
+import type { MapUi, GarageUi } from '../story/StoryDirector';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
@@ -20,6 +20,7 @@ export interface StoryUiState {
   end: { text: string; sub?: string } | null;
   combat: CombatUi | null;
   map: MapUi | null;
+  garage: GarageUi | null;
 }
 
 /** GTA-style minimap: roads and buildings of the city, the car (arrow, always pointing up) and the mission markers. */
@@ -99,6 +100,8 @@ interface StoryHUDProps {
   onAttack: () => void;
   onDodge: () => void;
   onWeapon: (index: number) => void;
+  onGaragePaint: (colorIndex: number) => void;
+  onGarageChoose: () => void;
   onSkip: () => void;
   onExit: () => void;
   onReplay: () => void;
@@ -108,7 +111,7 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onGaragePaint, onGarageChoose, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
@@ -215,6 +218,32 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
 
       {/* Objective banner */}
       {ui.map && <MiniMap map={ui.map} />}
+      {ui.garage && (
+        <div className="absolute bottom-3 right-2 w-[min(46vw,260px)] rounded-lg bg-slate-900/85 border border-amber-400/60 p-2 sm:p-3 text-white pointer-events-auto select-none">
+          {ui.garage.near === null ? (
+            <div className="text-xs sm:text-sm text-slate-200">Walk up to a car to look at it, repaint it and choose it.</div>
+          ) : (
+            <>
+              <div className="font-bold text-amber-200 text-sm sm:text-base">{ui.garage.name}</div>
+              <div className="text-[11px] sm:text-xs text-slate-300 mb-2">{ui.garage.desc}</div>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {ui.garage.colors.map((c, i) => (
+                  <button
+                    key={c}
+                    aria-label={'Paint colour ' + (i + 1)}
+                    onClick={() => onGaragePaint(i)}
+                    className={'w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 ' + (ui.garage!.color === c ? 'border-white scale-110' : 'border-slate-500')}
+                    style={{ backgroundColor: '#' + c.toString(16).padStart(6, '0') }}
+                  />
+                ))}
+              </div>
+              <button onClick={onGarageChoose} className="w-full py-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs sm:text-sm">
+                Choose this car
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {ui.objective && (
         <div className="absolute top-12 sm:top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded bg-slate-900/80 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-semibold tracking-wide text-center max-w-[70%]">
           ★ {ui.objective}

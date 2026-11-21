@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   gfxDebug: false,
 };
 
-const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null };
+const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null, garage: null };
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
@@ -121,6 +121,7 @@ export default function App() {
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
       onCombat: (combat) => setStoryUi((u) => ({ ...u, combat })),
       onMap: (map) => setStoryUi((u) => ({ ...u, map })),
+      onGarage: (garage) => setStoryUi((u) => ({ ...u, garage })),
     });
     setGameState('STORY');
   }, []);
@@ -155,6 +156,8 @@ export default function App() {
           onAttack={() => story()?.attack()}
           onDodge={() => story()?.dodge()}
           onWeapon={(i) => story()?.selectWeapon(i)}
+          onGaragePaint={(i) => story()?.garagePaint(i)}
+          onGarageChoose={() => story()?.garageChoose()}
           onSkip={() => story()?.skip()}
           onExit={handleExitStory}
           onReplay={handleReplay}

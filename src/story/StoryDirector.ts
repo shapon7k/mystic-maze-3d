@@ -22,7 +22,10 @@ import { buildTrial } from './TrialBuilder';
 import { buildTemple } from './TempleBuilder';
 import { buildCrystal } from './CrystalBuilder';
 import { buildRealm } from './RealmBuilder';
-import { buildCity, createCar } from './CityBuilder';
+import { buildCity, createCar as createCityCar } from './CityBuilder';
+import { createCar as createStyledCar } from './CarModels';
+import { buildGarage, GARAGE_CARS, GARAGE_COLORS } from './GarageBuilder';
+import { loadGarageChoice, saveGarageChoice } from './GarageStore';
 import { buildStadium } from './StadiumBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
@@ -50,6 +53,18 @@ export interface StoryCallbacks {
   onCombat?: (c: CombatUi | null) => void;
   /** Minimap data while a `drive` beat runs; `null` hides the map. */
   onMap?: (m: MapUi | null) => void;
+  /** Garage panel while a `garage` beat runs; `null` hides it. */
+  onGarage?: (g: GarageUi | null) => void;
+}
+
+/** Garage panel state: the display car the hero stands next to (null = none close enough) and its paint. */
+export interface GarageUi {
+  near: number | null;
+  name: string;
+  desc: string;
+  color: number;
+  colors: number[];
+  chosen: boolean;
 }
 
 /** Minimap state: static layout of the city plus the car and the mission markers. */
@@ -241,7 +256,7 @@ export class StoryDirector {
     this.scene.add(this.moon.sprite);
 
     this.village =
-      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : episode.scene === 'city' ? buildCity() : episode.scene === 'stadium' ? buildStadium() : buildVillage();
+      episode.scene === 'wild' ? buildWild() : episode.scene === 'castle' ? buildCastle() : episode.scene === 'kingdom' ? buildKingdom() : episode.scene === 'mountain' ? buildMountain() : episode.scene === 'darkcastle' ? buildDarkCastle() : episode.scene === 'forest' ? buildForest() : episode.scene === 'abandoned' ? buildAbandonedVillage() : episode.scene === 'tower' ? buildTower() : episode.scene === 'mansion' ? buildMansion() : episode.scene === 'trial' ? buildTrial() : episode.scene === 'temple' ? buildTemple() : episode.scene === 'crystal' ? buildCrystal() : episode.scene === 'realm' ? buildRealm() : episode.scene === 'city' ? buildCity() : episode.scene === 'stadium' ? buildStadium() : episode.scene === 'garage' ? buildGarage() : buildVillage();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -335,6 +350,30 @@ export class StoryDirector {
     }
     const v = volume * mobVoiceGain(best);
     if (v > 0.03) this.cb.onSfx?.(name, v);
+  }
+
+  private garageNear: number | null = null;
+  private garageDone = false;
+  private garagePick: ((i: number | null, c: number | null) => void) | null = null;
+
+  /** Garage panel: repaint the display car the hero stands next to. */
+  public garagePaint(colorIndex: number) {
+    const api = this.village.garage;
+    const i = this.garageNear;
+    if (!api || i === null || colorIndex < 0 || colorIndex >= GARAGE_COLORS.length) return;
+    api.paint(i, GARAGE_COLORS[colorIndex]);
+    this.cb.onSfx?.('tool-break', 0.2);
+    this.garagePick?.(null, null);
+  }
+
+  /** Garage panel: take the car the hero stands next to (saved; the city drive uses it). */
+  public garageChoose() {
+    const api = this.village.garage;
+    const i = this.garageNear;
+    if (!api || i === null) return;
+    saveGarageChoice({ car: i, color: api.colorOf(i) });
+    this.garageDone = true;
+    this.cb.onSfx?.('Unlocked_achievement', 0.6);
   }
 
   /** Attack button (only during a `battle` beat). */
@@ -953,6 +992,8 @@ export class StoryDirector {
         return this.beginBattle(beat);
       case 'explore':
         return this.beginExplore(beat);
+      case 'garage':
+        return this.beginGarage(beat);
       case 'drive':
         return this.beginDrive(beat);
       case 'defeat': {
@@ -1120,6 +1161,66 @@ export class StoryDirector {
    * Open world: free roaming until every goal is reached. Foes that stand in the world start a real-time fight (beginBattle)
    * when the hero walks up to them; the Attack / Dodge / weapon buttons stay on screen while roaming.
    */
+  /** Free walk around the garage; stand next to a car to see it, repaint it and choose it (garagePaint / garageChoose). */
+  private beginGarage(beat: Extract<Beat, { type: 'garage' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    const api = this.village.garage;
+    if (!hero || !api) return () => true;
+    this.cb.onDialogue?.(null);
+    this.controlling = true;
+    this.exploring = false;
+    this.battling = false;
+    this.garageNear = null;
+    this.garageDone = false;
+    this.yaw = Math.PI;
+    this.pitch = 0.3;
+    this.blend = 0;
+    this.cb.onControl?.(true);
+    this.cb.onObjective?.(beat.objective);
+    let last = '';
+    let uiT = 0;
+    const emit = (force: boolean) => {
+      const i = this.garageNear;
+      const ui: GarageUi = i === null ? { near: null, name: '', desc: '', color: 0, colors: GARAGE_COLORS, chosen: false } : { near: i, name: api.spots[i].name, desc: api.spots[i].desc, color: api.colorOf(i), colors: GARAGE_COLORS, chosen: false };
+      const key = ui.near + ':' + ui.color;
+      if (!force && key === last) return;
+      last = key;
+      this.cb.onGarage?.(ui);
+    };
+    this.garagePick = () => emit(true);
+    emit(true);
+    return (dt) => {
+      hero.moving = 0;
+      this.moveHero(hero, dt);
+      let best: number | null = null;
+      let bd = 4.8;
+      api.spots.forEach((s, i) => {
+        const d = Math.hypot(hero.x - s.x, hero.z - s.z);
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      this.garageNear = best;
+      uiT += dt;
+      if (uiT >= 0.1) {
+        uiT = 0;
+        emit(false);
+      }
+      if (!this.garageDone) return false;
+      this.garagePick = null;
+      this.controlling = false;
+      this.moveX = this.moveY = 0;
+      hero.moving = 0;
+      this.cb.onControl?.(false);
+      this.cb.onObjective?.(null);
+      this.cb.onGarage?.(null);
+      this.director.snapTo(this.camPos, this.camLook);
+      return true;
+    };
+  }
+
   private beginExplore(beat: Extract<Beat, { type: 'explore' }>): Runner {
     this.skipping = false;
     const hero = this.actors.get('hero');
@@ -1266,7 +1367,8 @@ export class StoryDirector {
     const hero = this.actors.get('hero');
     if (!hero) return () => true;
     this.cb.onDialogue?.(null);
-    const parts = createCar(beat.car.color ?? 0x2f6fe0);
+    const pick = loadGarageChoice();
+    const parts = pick && GARAGE_CARS[pick.car] ? createStyledCar(pick.color, GARAGE_CARS[pick.car].style) : createCityCar(beat.car.color ?? 0x2f6fe0);
     this.flyDisposables.push(...parts.geometries, ...parts.materials);
     const car = parts.group;
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
