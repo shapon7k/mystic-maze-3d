@@ -103,6 +103,8 @@ export type Beat =
    * `ordered` shows one marker at a time. Ends beside the car when every marker is reached. Needs scene `city`.
    */
   | { type: 'garage'; objective: string }
+  /** Free roaming that never ends: walk anywhere, get in / out of the car near `car.at` with the interact button. */
+  | { type: 'roam'; objective: string; car: { at: Vec2; yaw?: number; color?: number; prop?: string } }
   | { type: 'drive'; objective: string; car: { at: Vec2; yaw?: number; color?: number; /** Scene prop (a parked copy of the car) hidden when the drive starts. */ prop?: string }; goals: { id: string; label: string; at: Vec2; radius: number }[]; ordered?: boolean }
   | { type: 'explore'; objective: string; goals: { id: string; label: string; at: Vec2; radius: number }[]; foes?: { id: string; hits?: number; ranged?: boolean; cry?: string }[]; aggro?: number }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
@@ -126,6 +128,8 @@ export interface Episode {
   moonPhase?: number;
   /** True: no Cheat Blocks (command blocks) appear in this episode. */
   noCheats?: boolean;
+  /** True: a game of its own (own button on the main menu); hidden from the Story list and from "next episode". */
+  standalone?: boolean;
   actors: ActorDef[];
   beats: Beat[];
 }

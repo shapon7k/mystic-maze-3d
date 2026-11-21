@@ -21,6 +21,7 @@ export interface StoryUiState {
   combat: CombatUi | null;
   map: MapUi | null;
   garage: GarageUi | null;
+  roam: { inCar: boolean; canEnter: boolean } | null;
 }
 
 /** GTA-style minimap: roads and buildings of the city, the car (arrow, always pointing up) and the mission markers. */
@@ -102,6 +103,7 @@ interface StoryHUDProps {
   onWeapon: (index: number) => void;
   onGaragePaint: (colorIndex: number) => void;
   onGarageChoose: () => void;
+  onInteract: () => void;
   onSkip: () => void;
   onExit: () => void;
   onReplay: () => void;
@@ -111,7 +113,7 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onGaragePaint, onGarageChoose, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onGaragePaint, onGarageChoose, onInteract, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
@@ -130,6 +132,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
     };
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter') onAdvance();
+      if (e.code === 'KeyE' || e.code === 'KeyF') onInteract();
       if (inFight) {
         if (e.code === 'KeyJ') onAttack();
         else if (e.code === 'KeyK' || e.code === 'ShiftLeft') onDodge();
@@ -150,7 +153,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       window.removeEventListener('keyup', up);
       keys.current.clear();
     };
-  }, [ui.controlling, inFight, onMove, onAdvance, onAttack, onDodge, onWeapon]);
+  }, [ui.controlling, inFight, onMove, onAdvance, onInteract, onAttack, onDodge, onWeapon]);
 
   useEffect(() => {
     if (!inFight) setWeaponsOpen(false);
@@ -218,6 +221,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
 
       {/* Objective banner */}
       {ui.map && <MiniMap map={ui.map} />}
+      {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
+        <button onClick={onInteract} className="absolute bottom-4 right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto">
+          {ui.roam.inCar ? 'Get out' : 'Get in car'}
+        </button>
+      )}
       {ui.garage && (
         <div className="absolute bottom-3 right-2 w-[min(46vw,260px)] rounded-lg bg-slate-900/85 border border-amber-400/60 p-2 sm:p-3 text-white pointer-events-auto select-none">
           {ui.garage.near === null ? (

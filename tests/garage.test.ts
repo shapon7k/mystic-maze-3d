@@ -38,3 +38,15 @@ describe('Garage scene', () => {
     g.dispose();
   });
 });
+
+describe('City free-roam game', () => {
+  it('is a standalone episode with a roam beat and a car near the start', () => {
+    const ep = EPISODES.find((e) => e.id === 'city-free')!;
+    expect(ep.standalone).toBe(true);
+    expect(ep.scene).toBe('city');
+    const roam = ep.beats.find((b) => b.type === 'roam');
+    expect(roam).toBeTruthy();
+    const hero = ep.actors.find((a) => a.hero)!;
+    if (roam && roam.type === 'roam') expect(Math.hypot(hero.pos[0] - roam.car.at[0], hero.pos[1] - roam.car.at[1])).toBeLessThan(9);
+  });
+});

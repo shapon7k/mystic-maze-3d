@@ -55,6 +55,8 @@ export interface StoryCallbacks {
   onMap?: (m: MapUi | null) => void;
   /** Garage panel while a `garage` beat runs; `null` hides it. */
   onGarage?: (g: GarageUi | null) => void;
+  /** Free-roam button state (`roam` beat): in the car, or on foot next to it; `null` hides it. */
+  onRoam?: (r: { inCar: boolean; canEnter: boolean } | null) => void;
 }
 
 /** Garage panel state: the display car the hero stands next to (null = none close enough) and its paint. */
@@ -350,6 +352,15 @@ export class StoryDirector {
     }
     const v = volume * mobVoiceGain(best);
     if (v > 0.03) this.cb.onSfx?.(name, v);
+  }
+
+  private roamCar: { group: THREE.Group; x: number; z: number; h: number } | null = null;
+  private wantInteract = false;
+  private walkMul = 1;
+
+  /** Get in / out of the car (only during a `roam` beat). */
+  public interact() {
+    this.wantInteract = true;
   }
 
   private garageNear: number | null = null;
@@ -994,6 +1005,8 @@ export class StoryDirector {
         return this.beginExplore(beat);
       case 'garage':
         return this.beginGarage(beat);
+      case 'roam':
+        return this.beginRoam(beat);
       case 'drive':
         return this.beginDrive(beat);
       case 'defeat': {
@@ -1221,6 +1234,69 @@ export class StoryDirector {
     };
   }
 
+  /** Open-world free roam: on foot (faster jog), with the minimap; get into the car near `car.at` / out of it with the interact button. Never ends. */
+  private beginRoam(beat: Extract<Beat, { type: 'roam' }>): Runner {
+    this.skipping = false;
+    const hero = this.actors.get('hero');
+    if (!hero) return () => true;
+    this.cb.onDialogue?.(null);
+    this.roamCar = null;
+    this.walkMul = 1.8;
+    const driveBeat: Extract<Beat, { type: 'drive' }> = { type: 'drive', objective: beat.objective, car: beat.car, goals: [], ordered: false };
+    const layout = this.village.map ?? { roads: [], buildings: [] };
+    let inner: Runner | null = null;
+    let uiT = 0;
+    let last = '';
+    const take = () => {
+      this.controlling = true;
+      this.exploring = false;
+      this.battling = false;
+      this.cb.onControl?.(true);
+      this.cb.onObjective?.(beat.objective);
+    };
+    this.yaw = Math.PI;
+    this.pitch = 0.25;
+    this.blend = 0;
+    take();
+    return (dt) => {
+      if (inner) {
+        if (inner(dt)) {
+          inner = null;
+          this.blend = 1;
+          take();
+          this.wantInteract = false;
+        }
+        return false;
+      }
+      hero.moving = 0;
+      this.moveHero(hero, dt);
+      const cp = this.roamCar ? [this.roamCar.x, this.roamCar.z] : beat.car.at;
+      const canEnter = Math.hypot(hero.x - cp[0], hero.z - cp[1]) < 4.5;
+      if (this.wantInteract) {
+        this.wantInteract = false;
+        if (canEnter) {
+          this.moveX = this.moveY = 0;
+          hero.moving = 0;
+          inner = this.beginDrive(driveBeat, true);
+          this.cb.onRoam?.({ inCar: true, canEnter: true });
+          last = 'car';
+          return false;
+        }
+      }
+      uiT += dt;
+      if (uiT >= 0.1) {
+        uiT = 0;
+        const key = String(canEnter);
+        if (key !== last) {
+          last = key;
+          this.cb.onRoam?.({ inCar: false, canEnter });
+        }
+        this.cb.onMap?.({ bounds: this.village.bounds, roads: layout.roads, buildings: layout.buildings, x: hero.x, z: hero.z, heading: this.yaw, speed: 0, goals: [] });
+      }
+      return false;
+    };
+  }
+
   private beginExplore(beat: Extract<Beat, { type: 'explore' }>): Runner {
     this.skipping = false;
     const hero = this.actors.get('hero');
@@ -1362,22 +1438,28 @@ export class StoryDirector {
    * GTA-style driving section. The hero (hidden) rides inside a blocky car: joystick up/down = gas/brake-reverse,
    * left/right = steer. The orbit camera trails behind the car. Mission markers are reached with the car.
    */
-  private beginDrive(beat: Extract<Beat, { type: 'drive' }>): Runner {
+  private beginDrive(beat: Extract<Beat, { type: 'drive' }>, free = false): Runner {
     this.skipping = false;
     const hero = this.actors.get('hero');
     if (!hero) return () => true;
     this.cb.onDialogue?.(null);
-    const pick = loadGarageChoice();
-    const parts = pick && GARAGE_CARS[pick.car] ? createStyledCar(pick.color, GARAGE_CARS[pick.car].style) : createCityCar(beat.car.color ?? 0x2f6fe0);
-    this.flyDisposables.push(...parts.geometries, ...parts.materials);
-    const car = parts.group;
+    const reuse = free ? this.roamCar : null;
+    let car: THREE.Group;
+    if (reuse) car = reuse.group;
+    else {
+      const pick = loadGarageChoice();
+      const parts = pick && GARAGE_CARS[pick.car] ? createStyledCar(pick.color, GARAGE_CARS[pick.car].style) : createCityCar(beat.car.color ?? 0x2f6fe0);
+      this.flyDisposables.push(...parts.geometries, ...parts.materials);
+      car = parts.group;
+    }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
-    let h = beat.car.yaw ?? 0; // heading: forward = (-sin h, -cos h)
-    let cx = beat.car.at[0];
-    let cz = beat.car.at[1];
+    let h = reuse ? reuse.h : (beat.car.yaw ?? 0); // heading: forward = (-sin h, -cos h)
+    let cx = reuse ? reuse.x : beat.car.at[0];
+    let cz = reuse ? reuse.z : beat.car.at[1];
     car.position.set(cx, 0, cz);
     car.rotation.y = h;
     this.scene.add(car);
+    this.wantInteract = false;
     const ordered = beat.ordered !== false;
     const goals = beat.goals.map((g) => {
       const grp = new THREE.Group();
@@ -1518,7 +1600,9 @@ export class StoryDirector {
         uiT = 0;
         emitMap(speed);
       }
-      if (goals.every((g) => g.done)) {
+      if (free ? this.wantInteract : goals.every((g) => g.done)) {
+        this.wantInteract = false;
+        if (free) this.roamCar = { group: car, x: cx, z: cz, h };
         // step out beside the car
         const sx = Math.cos(h);
         const sz = -Math.sin(h);
@@ -2154,7 +2238,7 @@ export class StoryDirector {
       hero.walk = null;
       return;
     }
-    const speed = 3.6 * this.speedMul * Math.min(1, mag);
+    const speed = 3.6 * this.speedMul * this.walkMul * Math.min(1, mag);
     // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)
     const fx = -Math.sin(this.yaw);
     const fz = -Math.cos(this.yaw);

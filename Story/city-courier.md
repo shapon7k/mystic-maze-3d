@@ -10,3 +10,7 @@ An open-world blocky city, but still light: a finite 576 m map (perimeter wall) 
 ## Episode: The Courier Run (`src/story/episodeCity.ts`)
 
 Mia gives Jay a delivery job. He walks to his blue car, then drives anywhere to four markers in any order: Bakery (north-west), City Bank (north-east), Grand Hotel (south-east), Harbour (south-west). Nothing violent.
+
+## City as its own game (open world)
+
+The main menu has a **City · Open World** button (episode `city-free`, `standalone`, hidden from the Story list). No story or missions: jog around the whole city, get into the blue car near the start with **Get in car** (or E / F), drive anywhere, **Get out** to walk again. The minimap works on foot and in the car. The `roam` beat in `StoryDirector.ts` never ends; use Exit to leave.

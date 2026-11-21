@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   gfxDebug: false,
 };
 
-const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null, garage: null };
+const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null, garage: null, roam: null };
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
@@ -122,6 +122,7 @@ export default function App() {
       onCombat: (combat) => setStoryUi((u) => ({ ...u, combat })),
       onMap: (map) => setStoryUi((u) => ({ ...u, map })),
       onGarage: (garage) => setStoryUi((u) => ({ ...u, garage })),
+      onRoam: (roam) => setStoryUi((u) => ({ ...u, roam })),
     });
     setGameState('STORY');
   }, []);
@@ -137,7 +138,7 @@ export default function App() {
 
   const story = () => engineRef.current?.storyDirector;
   const currentIndex = EPISODES.findIndex((e) => e.id === lastEpisodeRef.current);
-  const nextEpisode = currentIndex >= 0 ? EPISODES[currentIndex + 1] : undefined;
+  const nextEpisode = currentIndex >= 0 ? EPISODES.slice(currentIndex + 1).find((e) => !e.standalone) : undefined;
 
   return (
     <div className="relative w-full h-full h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none touch-none">
@@ -158,6 +159,7 @@ export default function App() {
           onWeapon={(i) => story()?.selectWeapon(i)}
           onGaragePaint={(i) => story()?.garagePaint(i)}
           onGarageChoose={() => story()?.garageChoose()}
+          onInteract={() => story()?.interact()}
           onSkip={() => story()?.skip()}
           onExit={handleExitStory}
           onReplay={handleReplay}
