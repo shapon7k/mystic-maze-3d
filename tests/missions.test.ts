@@ -1,0 +1,181 @@
+import { describe, it, expect } from 'vitest';
+import { StoryDirector, MapUi } from '../src/story/StoryDirector';
+import { EPISODES } from '../src/story/episodes';
+import { buildCity } from '../src/story/CityBuilder';
+import { SCHOOL } from '../src/story/SchoolBuilder';
+import type { CombatUi } from '../src/story/Combat';
+
+/** Runs the City Missions episode headless (no renderer): the same director the game uses, driven by a tiny script. */
+function setup() {
+  const ep = EPISODES.find((e) => e.id === 'city-free')!;
+  const log: string[] = [];
+  const st = { ctrl: false, map: null as MapUi | null, combat: null as CombatUi | null, roam: null as { inCar: boolean; canEnter: boolean } | null, objective: '' as string | null };
+  const sd = new StoryDirector(ep, {
+    aspect: 1.7,
+    callbacks: {
+      onControl: (c) => { st.ctrl = c; },
+      onObjective: (t) => { st.objective = t; },
+      onToast: (t) => log.push(t),
+      onMap: (m) => { st.map = m; },
+      onCombat: (c) => { st.combat = c; },
+      onRoam: (r) => { st.roam = r; },
+    },
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = sd as any;
+  const hero = () => d.actors.get('hero') as { x: number; z: number; y: number };
+  const tick = (seconds: number, each?: () => void) => {
+    for (let t = 0; t < seconds; t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+      each?.();
+    }
+  };
+  /** Runs until the player is handed control with an objective containing `text`. */
+  const untilObjective = (text: string, max = 90) => {
+    for (let t = 0; t < max; t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+      if (st.ctrl && st.objective?.includes(text)) return true;
+    }
+    return false;
+  };
+  return { sd, d, st, log, hero, tick, untilObjective, ep };
+}
+
+describe('City Missions', () => {
+  it('marks the School and the Car Garage on the minimap while the player walks', () => {
+    const { st, untilObjective } = setup();
+    expect(untilObjective('Mission 1: walk to the blue car')).toBe(true);
+    const m = st.map!;
+    expect(m).toBeTruthy();
+    expect(m.inCar).toBe(false);
+    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage']);
+    const school = m.landmarks.find((l) => l.id === 'school')!;
+    expect(school.x).toBeGreaterThan(SCHOOL.x0);
+    expect(school.x).toBeLessThan(SCHOOL.x1);
+    expect(school.z).toBeGreaterThan(SCHOOL.z0);
+    expect(school.z).toBeLessThan(SCHOOL.z1);
+    expect(m.goals.some((g) => g.current)).toBe(true); // the walk-to-the-car target is marked too
+  });
+
+  it('JUMP leaps about a metre and lands again; it does nothing while a cut-scene plays', () => {
+    const { sd, hero, tick, untilObjective } = setup();
+    sd.jump(); // cut-scene: ignored
+    tick(0.5);
+    expect(hero().y).toBe(0);
+    expect(untilObjective('Mission 1')).toBe(true);
+    sd.jump();
+    let peak = 0;
+    tick(1.2, () => (peak = Math.max(peak, hero().y)));
+    expect(peak).toBeGreaterThan(0.9);
+    expect(peak).toBeLessThan(1.4);
+    expect(hero().y).toBe(0);
+  });
+
+  it('climbs onto a school desk by jumping, but cannot walk through it', () => {
+    const { sd, d, hero, tick, untilObjective } = setup();
+    expect(untilObjective('Mission 1')).toBe(true);
+    // stand in the aisle of Class 1 (x 13.55) between the desk rows; the desk on the west side spans x 11.4..13.0, z 25.35..26.7
+    // (the city is streamed around the hero, so let the chunk with the School build first)
+    const h = hero();
+    h.x = 13.55;
+    h.z = 26;
+    tick(0.5);
+    d.yaw = 0; // forward = -z, right = +x
+    sd.setMove(-1, 0); // west, into the desk
+    tick(1.5);
+    expect(h.x).toBeGreaterThan(13.0); // blocked: walking does not get through a desk
+    expect(h.y).toBe(0);
+    sd.jump();
+    sd.setMove(-1, 0);
+    tick(0.3); // over the desk (the hero is high enough to pass over it) ...
+    sd.setMove(0, 0);
+    tick(1.2); // ... and lands on its top
+    expect(h.x).toBeLessThan(13.0);
+    expect(h.x).toBeGreaterThan(11.4); // above the desk, not beyond it
+    expect(h.y).toBeGreaterThan(0.55); // standing on the 0.78 m desk (the floor is 0.14 m up)
+    expect(h.y).toBeLessThan(0.8);
+  });
+
+  it('plays through the four missions: drive, school tour, zombies, free roam', () => {
+    const { sd, d, st, log, hero, tick, untilObjective } = setup();
+    // Mission 1: walk to the car, then drive to the school gate (a tiny auto-pilot steers toward the marker)
+    expect(untilObjective('Mission 1: walk to the blue car')).toBe(true);
+    hero().x = -21;
+    hero().z = 6.4;
+    expect(untilObjective('Mission 1: drive to the School', 5)).toBe(true);
+    tick(0.3);
+    for (let t = 0; t < 120 && !log.includes('Mission 1 complete!'); t += 0.033) {
+      sd.update(0.033);
+      const m = st.map;
+      const cur = m?.goals.find((g) => g.current && !g.done);
+      if (m && cur && m.inCar) {
+        const want = Math.atan2(-(cur.x - m.x), -(cur.z - m.z));
+        const diff = Math.atan2(Math.sin(want - m.heading), Math.cos(want - m.heading));
+        sd.setMove(Math.max(-1, Math.min(1, -diff * 2)), 1);
+      }
+    }
+    sd.setMove(0, 0);
+    expect(log).toContain('Mission 1 complete!');
+
+    // Mission 2: Class 1, the talk, then the Library and the Computer Lab
+    expect(untilObjective('Mission 2: walk into the School')).toBe(true);
+    hero().x = 13.55;
+    hero().z = 23;
+    expect(untilObjective('Mission 2: tour the School')).toBe(true);
+    hero().x = 20;
+    hero().z = 23.5;
+    tick(0.5);
+    hero().x = 26.7;
+    hero().z = 23;
+    tick(1);
+    expect(log).toContain('Mission 2 complete!');
+
+    // Mission 3: sword, the gate, two zombies; ATTACK and DODGE are live in the fight
+    expect(untilObjective('Mission 3: run to the School gate')).toBe(true);
+    expect(log).toContain('Diamond Sword');
+    hero().x = 20;
+    hero().z = 10;
+    for (let t = 0; t < 30 && !st.combat; t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+    }
+    expect(st.combat).toBeTruthy();
+    for (let t = 0; t < 90 && !log.includes('Mission 3 complete: the street is safe!'); t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+      const near = ['zombie1', 'zombie2'].map((id) => d.actors.get(id)).filter((a: { fall: number }) => a.fall < 1).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
+      if (near) {
+        d.yaw = Math.atan2(-(near.x - hero().x), -(near.z - hero().z));
+        sd.setMove(0, Math.hypot(near.x - hero().x, near.z - hero().z) > 1.4 ? 1 : 0);
+        sd.attack();
+      }
+    }
+    sd.setMove(0, 0);
+    expect(log).toContain('Mission 3 complete: the street is safe!');
+
+    // Mission 4: free roam, and the car parked at the school gate can be entered again
+    expect(untilObjective('Free roam')).toBe(true);
+    tick(0.3);
+    expect(st.roam).toBeTruthy();
+  });
+
+  it('every mission target is on the map and on open ground', () => {
+    const { ep } = setup();
+    const city = buildCity();
+    const spots: [number, number][] = [];
+    for (const b of ep.beats) {
+      if (b.type === 'control') spots.push(b.target);
+      if (b.type === 'drive' || b.type === 'explore') b.goals.forEach((g) => spots.push(g.at));
+    }
+    expect(spots.length).toBeGreaterThanOrEqual(6);
+    for (const [x, z] of spots) {
+      expect(Math.abs(x)).toBeLessThan(city.bounds);
+      expect(Math.abs(z)).toBeLessThan(city.bounds);
+      for (let n = 0; n < 60; n++) city.focus!(x, z);
+      const blocked = city.colliders.some((c) => x > c.minX - 0.4 && x < c.maxX + 0.4 && z > c.minZ - 0.4 && z < c.maxZ + 0.4 && c.top === undefined);
+      expect(blocked, `${x},${z}`).toBe(false);
+    }
+  });
+});

@@ -488,6 +488,10 @@ export function buildCity(): Village {
     colliders,
     bounds: B,
     props: { garageCar: own.group },
+    landmarks: [
+      { id: 'school', label: 'School', x: (SCHOOL.x0 + SCHOOL.x1) / 2, z: (SCHOOL.z0 + SCHOOL.z1) / 2, icon: '\u{1F3EB}' },
+      { id: 'garage', label: 'Car Garage', x: -21, z: 4.3, icon: '\u{1F697}' },
+    ],
     heightAt(x: number, z: number) {
       const mx = (((x % S) + S) % S);
       const mz = (((z % S) + S) % S);

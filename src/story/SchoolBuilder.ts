@@ -136,7 +136,8 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
   const put = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => void stat.push(slab(x0, y0, z0, x1, y1, z1, color));
   const lit = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => void glow.push(slab(x0, y0, z0, x1, y1, z1, color));
   const flat = (x0: number, z0: number, x1: number, z1: number, color: number) => void stat.push(slab(x0, FY - 0.02, z0, x1, FY + 0.02, z1, color));
-  const solid = (x0: number, z0: number, x1: number, z1: number) => void colliders.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
+  /** `top` (metres) makes the obstacle low enough to jump onto (desks, benches, hedges); without it it is a full-height wall. */
+  const solid = (x0: number, z0: number, x1: number, z1: number, top?: number) => void colliders.push(top === undefined ? { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } : { minX: x0, maxX: x1, minZ: z0, maxZ: z1, top });
   const pick = <T>(a: T[]): T => a[Math.floor(rand() * a.length)];
   /** Written sign: facing -Z ('n', toward the road / the people looking south), +Z ('s') or up. */
   const sign = (key: SchoolLabelKey, w: number, h: number, x: number, y: number, z: number, facing: 'n' | 's' | 'up') => {
@@ -179,7 +180,7 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
   flat(18.5, 8.1, 21.5, 12, C.path);
   const hedge = (x0: number, z0: number, x1: number, z1: number) => {
     put(x0, 0, z0, x1, 0.9, z1, C.hedge);
-    solid(x0, z0, x1, z1);
+    solid(x0, z0, x1, z1, 0.9);
   };
   hedge(7.5, 7.5, 18.1, 8.1);
   hedge(21.9, 7.5, 32.5, 8.1);
@@ -340,7 +341,7 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
   put(15.7, 0.45, 15.55, 17.9, 0.52, 16.05, C.wood);
   put(15.8, 0, 15.6, 15.9, 0.45, 16.0, C.metal);
   put(17.7, 0, 15.6, 17.8, 0.45, 16.0, C.metal);
-  solid(15.7, 15.55, 17.9, 16.05);
+  solid(15.7, 15.55, 17.9, 16.05, 0.52); // bench
   const board = (cx: number, w: number) => {
     put(cx - w / 2 - 0.05, 1.25, PZ0 - 0.07, cx + w / 2 + 0.05, 2.55, PZ0, C.woodDark);
     put(cx - w / 2, 1.3, PZ0 - 0.1, cx + w / 2, 2.5, PZ0 - 0.07, C.cork);
@@ -399,7 +400,7 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
         put(cx + 0.2, 0.78, cz - 0.1, cx + 0.55, 0.82, cz + 0.12, pick(BOOK_COLORS));
         chair(cx - 0.42, cz - 0.75, -1, C.blue);
         chair(cx + 0.42, cz - 0.75, -1, C.blue);
-        solid(cx - 0.8, cz - 1.05, cx + 0.8, cz + 0.3);
+        solid(cx - 0.8, cz - 1.05, cx + 0.8, cz + 0.3, 0.78); // double desk
       }
     }
     // teacher's desk and chair, with a globe, books and an apple
@@ -410,7 +411,7 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
     put(12.8, 0.78, 29.3, 13.2, 0.84, 29.65, 0xc0392b);
     put(14.2, 0.78, 29.5, 14.3, 0.88, 29.6, 0xd33a3a);
     chair(13.55, 30.5, 1, 0x8a2f2f);
-    solid(12.6, 29.05, 14.5, 31.0);
+    solid(12.6, 29.05, 14.5, 31.0, 0.78); // teacher's desk
     // blackboard
     put(11.4, 1.0, IZ1 - 0.12, 15.7, 2.8, IZ1, C.woodDark);
     put(11.4, 0.95, IZ1 - 0.2, 15.7, 1.0, IZ1 - 0.1, C.stone); // chalk tray
@@ -463,7 +464,7 @@ export function buildSchool(curb: number, rand: () => number): SchoolParts {
         chair(x, cz - 0.9, -1, 0x8a2f2f);
         chair(x, cz + 0.9, 1, 0x8a2f2f);
       }
-      solid(18.7, cz - 1.2, 21.3, cz + 1.2);
+      solid(18.7, cz - 1.2, 21.3, cz + 1.2, 0.78); // reading table
     }
   }
 

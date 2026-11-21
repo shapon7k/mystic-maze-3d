@@ -23,71 +23,130 @@ export interface StoryUiState {
   roam: { inCar: boolean; canEnter: boolean } | null;
 }
 
-/** GTA-style minimap: roads and buildings of the city, the car (arrow, always pointing up) and the mission markers. */
-const MiniMap: React.FC<{ map: MapUi }> = ({ map }) => {
+/** Side of the small minimap: it never grows past 150 px and shrinks on short screens so it stays above the joystick. */
+const MAP_SIZE = 'min(26vw, 34vh, 150px)';
+
+/**
+ * GTA-style minimap (square, top-left above the joystick): roads and buildings of the city, the player (arrow, always pointing up),
+ * the mission markers and the landmarks (School, Car Garage). Tap it to open the whole city; tap again to close.
+ */
+const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({ map, big, onToggle }) => {
   const ref = useRef<HTMLCanvasElement>(null);
+  const size = big ? 420 : 150;
   useEffect(() => {
     const c = ref.current;
     const g = c?.getContext('2d');
     if (!c || !g) return;
     const S = c.width;
-    const view = 60; // metres shown from the centre to an edge
+    const view = big ? map.bounds * 1.04 : 60; // metres from the centre to an edge
     const k = S / 2 / view;
+    const heading = big ? 0 : map.heading; // the big map keeps north up, the small one turns so "forward" is up
+    const cx = big ? 0 : map.x;
+    const cz = big ? 0 : map.z;
+    const cos = Math.cos(heading);
+    const sin = Math.sin(heading);
+    const project = (wx: number, wz: number): [number, number] => {
+      const dx = (wx - cx) * k;
+      const dz = (wz - cz) * k;
+      return [S / 2 + dx * cos - dz * sin, S / 2 + dx * sin + dz * cos];
+    };
+    /** Keeps a marker on the map edge when it is off the map. */
+    const clamp = (x: number, y: number, pad: number): [number, number, boolean] => {
+      const dx = x - S / 2;
+      const dy = y - S / 2;
+      const m = Math.max(Math.abs(dx), Math.abs(dy));
+      const lim = S / 2 - pad;
+      return m <= lim ? [x, y, false] : [S / 2 + (dx / m) * lim, S / 2 + (dy / m) * lim, true];
+    };
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, S, S);
-    g.save();
-    g.beginPath();
-    g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2);
-    g.clip();
     g.fillStyle = '#1b2430';
     g.fillRect(0, 0, S, S);
-    // rotate so the car's forward direction points up the screen
+    g.save();
     g.translate(S / 2, S / 2);
-    g.rotate(map.heading);
-    g.translate(-map.x * k, -map.z * k);
+    g.rotate(heading);
+    g.translate(-cx * k, -cz * k);
     g.fillStyle = '#3a4352';
     for (const r of map.roads) g.fillRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k);
     g.fillStyle = '#2b3442';
     for (const b of map.buildings) g.fillRect(b[0] * k, b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k);
+    g.restore();
+
+    // mission markers
     for (const m of map.goals) {
       if (m.done) continue;
+      const [px, py, off] = clamp(...project(m.x, m.z), 6);
       g.fillStyle = m.current ? '#facc15' : '#8a7a2a';
       g.beginPath();
-      g.arc(m.x * k, m.z * k, m.current ? 7 : 4, 0, Math.PI * 2);
+      g.arc(px, py, (m.current ? 7 : 4) * (big ? 1.2 : 1) * (off ? 0.8 : 1), 0, Math.PI * 2);
       g.fill();
     }
-    g.restore();
-    // the car
+
+    // landmarks: a round badge with the icon; the name under it when it is on the map
+    const r = big ? 15 : 11;
+    map.landmarks.forEach((l, li) => {
+      const [px, py, off] = clamp(...project(l.x, l.z), r + 1);
+      g.fillStyle = '#0f172a';
+      g.strokeStyle = off ? '#94a3b8' : '#fde68a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(px, py, off ? r * 0.82 : r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.font = `${Math.round(off ? r * 1.05 : r * 1.25)}px sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#fff';
+      g.fillText(l.icon, px, py + 1);
+      if (!off) {
+        const above = li % 2 === 1; // neighbouring landmarks put their names on opposite sides so they do not overlap
+        g.font = `bold ${big ? 13 : 10}px sans-serif`;
+        g.textBaseline = above ? 'bottom' : 'top';
+        g.lineWidth = 3;
+        g.strokeStyle = 'rgba(0,0,0,0.85)';
+        const ty = above ? py - r - 1 : py + r + 1;
+        g.strokeText(l.label, px, ty);
+        g.fillStyle = '#fef3c7';
+        g.fillText(l.label, px, ty);
+      }
+    });
+
+    // the player (or the car): a white arrow
+    const [ax, ay] = big ? project(map.x, map.z) : [S / 2, S / 2];
+    g.save();
+    g.translate(ax, ay);
+    g.rotate(big ? -map.heading : 0);
     g.fillStyle = '#ffffff';
+    g.strokeStyle = '#0f172a';
+    g.lineWidth = 1.5;
+    const u = big ? 1.3 : 1;
     g.beginPath();
-    g.moveTo(S / 2, S / 2 - 9);
-    g.lineTo(S / 2 + 6, S / 2 + 7);
-    g.lineTo(S / 2, S / 2 + 3);
-    g.lineTo(S / 2 - 6, S / 2 + 7);
+    g.moveTo(0, -9 * u);
+    g.lineTo(6 * u, 7 * u);
+    g.lineTo(0, 3 * u);
+    g.lineTo(-6 * u, 7 * u);
     g.closePath();
     g.fill();
-    // pointer to the current goal when it is off the map
-    const cur = map.goals.find((m) => m.current);
-    if (cur) {
-      const dx = cur.x - map.x;
-      const dz = cur.z - map.z;
-      const rx = dx * Math.cos(map.heading) - dz * Math.sin(map.heading);
-      const rz = dx * Math.sin(map.heading) + dz * Math.cos(map.heading);
-      if (Math.hypot(rx, rz) * k > S / 2 - 8) {
-        const a = Math.atan2(rz, rx);
-        g.fillStyle = '#facc15';
-        g.beginPath();
-        g.arc(S / 2 + Math.cos(a) * (S / 2 - 8), S / 2 + Math.sin(a) * (S / 2 - 8), 5, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  }, [map]);
-  const cur = map.goals.find((m) => m.current);
+    g.stroke();
+    g.restore();
+  }, [map, big]);
+  const cur = map.goals.find((m) => m.current && !m.done);
   const dist = cur ? Math.round(Math.hypot(cur.x - map.x, cur.z - map.z)) : 0;
+  const info = [map.inCar ? `${Math.round(Math.abs(map.speed) * 3.6)} km/h` : '', cur ? `${dist} m` : ''].filter(Boolean).join(' · ');
+  if (big) {
+    return (
+      <div className="absolute inset-0 z-40 bg-black/60 flex flex-col items-center justify-center gap-2 pointer-events-auto" onPointerDown={onToggle}>
+        <canvas ref={ref} width={size} height={size} className="rounded-xl border-2 border-slate-300/70 shadow-2xl" style={{ width: 'min(86vh, 86vw, 420px)', height: 'min(86vh, 86vw, 420px)' }} />
+        <div className="text-xs font-bold text-white bg-black/50 rounded px-3 py-1">
+          {'\u{1F3EB}'} School · {'\u{1F697}'} Car Garage{info ? ` · ${info}` : ''} · tap to close
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="absolute right-2 top-14 sm:top-16 pointer-events-none flex flex-col items-center gap-1">
-      <canvas ref={ref} width={150} height={150} className="rounded-full border-2 border-slate-300/70 shadow-lg" style={{ width: 'min(30vw, 150px)', height: 'min(30vw, 150px)' }} />
-      <div className="text-[11px] sm:text-xs font-bold text-white drop-shadow bg-black/50 rounded px-2 py-0.5">{Math.round(Math.abs(map.speed) * 3.6)} km/h{cur ? ` · ${dist} m` : ''}</div>
+    <div className="absolute left-2 top-2 sm:left-3 sm:top-3 z-30 flex flex-col items-start gap-1 pointer-events-auto cursor-pointer" onPointerDown={(e) => { e.stopPropagation(); onToggle(); }}>
+      <canvas ref={ref} width={size} height={size} aria-label="Map (tap to open the whole city)" className="rounded-lg border-2 border-slate-300/70 shadow-lg" style={{ width: MAP_SIZE, height: MAP_SIZE }} />
+      {info && <div className="text-[11px] sm:text-xs font-bold text-white drop-shadow bg-black/50 rounded px-2 py-0.5">{info}</div>}
     </div>
   );
 };
@@ -98,6 +157,7 @@ interface StoryHUDProps {
   onLook: (dx: number, dy: number) => void;
   onAdvance: () => void;
   onAttack: () => void;
+  onJump: () => void;
   onDodge: () => void;
   onWeapon: (index: number) => void;
   onInteract: () => void;
@@ -110,11 +170,12 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onDodge, onWeapon, onInteract, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
   const [weaponsOpen, setWeaponsOpen] = useState(false);
+  const [mapBig, setMapBig] = useState(false);
   const inFight = !!ui.combat;
   const fightRef = useRef({ weapon: 0 });
   fightRef.current.weapon = ui.combat?.weapon ?? 0;
@@ -129,10 +190,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
     };
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter') onAdvance();
+      if (e.code === 'Space' && ui.controlling) onJump();
       if (e.code === 'KeyE' || e.code === 'KeyF') onInteract();
+      if (ui.controlling && e.code === 'KeyJ') onAttack();
       if (inFight) {
-        if (e.code === 'KeyJ') onAttack();
-        else if (e.code === 'KeyK' || e.code === 'ShiftLeft') onDodge();
+        if (e.code === 'KeyK' || e.code === 'ShiftLeft') onDodge();
         else if (e.code === 'KeyQ') onWeapon((fightRef.current.weapon + 1) % WEAPONS.length);
       }
       if (!ui.controlling) return;
@@ -150,7 +212,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       window.removeEventListener('keyup', up);
       keys.current.clear();
     };
-  }, [ui.controlling, inFight, onMove, onAdvance, onInteract, onAttack, onDodge, onWeapon]);
+  }, [ui.controlling, inFight, onMove, onAdvance, onInteract, onAttack, onJump, onDodge, onWeapon]);
 
   useEffect(() => {
     if (!inFight) setWeaponsOpen(false);
@@ -181,6 +243,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
   }, []);
 
   const cinematic = !ui.controlling && !ui.end;
+  const inCar = !!ui.map?.inCar;
+  const onFoot = ui.controlling && !inCar; // attack / jump buttons are for walking, not for driving
+  useEffect(() => {
+    if (!ui.map) setMapBig(false);
+  }, [ui.map]);
 
   return (
     <div className="absolute inset-0 z-20 overflow-hidden select-none touch-none pointer-events-none">
@@ -211,15 +278,15 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
 
       {/* Time of day */}
       {ui.clock && (
-        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 px-3 py-1.5 rounded bg-slate-900/80 border border-amber-300/50 text-amber-200 font-mono text-xs sm:text-sm">
+        <div className="absolute top-2 sm:top-3 px-3 py-1.5 rounded bg-slate-900/80 border border-amber-300/50 text-amber-200 font-mono text-xs sm:text-sm" style={{ left: ui.map ? `calc(${MAP_SIZE} + 1.5rem)` : undefined }}>
           🕗 {ui.clock}
         </div>
       )}
 
       {/* Objective banner */}
-      {ui.map && <MiniMap map={ui.map} />}
+      {ui.map && <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />}
       {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
-        <button onClick={onInteract} className="absolute bottom-4 right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto">
+        <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-4' : 'bottom-28 sm:bottom-32'}`}>
           {ui.roam.inCar ? 'Get out' : 'Get in car'}
         </button>
       )}
@@ -270,7 +337,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
           <style>{'@keyframes mmHurt{from{opacity:.55}to{opacity:0}}'}</style>
           {ui.combat.hurt > 0 && <div key={ui.combat.hurt} className="absolute inset-0 bg-red-600 pointer-events-none" style={{ opacity: 0, animation: 'mmHurt .4s ease-out' }} />}
           {/* hero health */}
-          <div className="absolute top-12 left-2 sm:top-14 sm:left-3 w-40 sm:w-56">
+          <div className="absolute left-2 sm:left-3 w-40 sm:w-56" style={{ top: ui.map ? `calc(${MAP_SIZE} + 1.25rem)` : '3rem' }}>
             <div className="text-[10px] sm:text-xs font-bold text-white drop-shadow mb-0.5">❤ {Math.ceil(ui.combat.heroHp)} / {ui.combat.heroMax}</div>
             <div className="h-3 sm:h-4 rounded bg-slate-900/80 border border-slate-500/70 overflow-hidden">
               <div className="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-[width] duration-150" style={{ width: `${(100 * ui.combat.heroHp) / ui.combat.heroMax}%` }} />
@@ -321,8 +388,13 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
               {WEAPONS[ui.combat.weapon]?.name}
             </button>
           </div>
-          {/* attack + dodge */}
-          <div className="absolute right-3 bottom-4 sm:right-6 sm:bottom-6 z-30 flex items-end gap-3 pointer-events-auto touch-none">
+        </>
+      )}
+
+      {/* Attack, Jump (and Dodge in a fight): whenever the player walks */}
+      {onFoot && (
+        <div className="absolute right-3 bottom-4 sm:right-6 sm:bottom-6 z-30 flex items-end gap-3 pointer-events-auto touch-none">
+          {ui.combat && (
             <button
               type="button"
               aria-label="Dodge"
@@ -336,21 +408,33 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
               <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.dodge * 100}%` }} />
               <span className="relative">DODGE</span>
             </button>
-            <button
-              type="button"
-              aria-label="Attack"
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                onAttack();
-              }}
-              className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-700/90 border-2 border-red-300 text-white text-sm font-extrabold cursor-pointer active:scale-90 overflow-hidden"
-            >
-              <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.atk * 100}%` }} />
-              <span className="relative">ATTACK</span>
-            </button>
-          </div>
-        </>
+          )}
+          <button
+            type="button"
+            aria-label="Jump"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onJump();
+            }}
+            className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-emerald-700/90 border-2 border-emerald-300 text-white text-[11px] font-extrabold cursor-pointer active:scale-90"
+          >
+            JUMP
+          </button>
+          <button
+            type="button"
+            aria-label="Attack"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onAttack();
+            }}
+            className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-700/90 border-2 border-red-300 text-white text-sm font-extrabold cursor-pointer active:scale-90 overflow-hidden"
+          >
+            {ui.combat && <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.atk * 100}%` }} />}
+            <span className="relative">ATTACK</span>
+          </button>
+        </div>
       )}
 
       {/* End card */}

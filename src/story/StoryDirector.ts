@@ -52,6 +52,10 @@ export interface MapUi {
   heading: number;
   speed: number;
   goals: { x: number; z: number; done: boolean; current: boolean; label: string }[];
+  /** Named places (School, Car Garage ...) that are always marked on the map. */
+  landmarks: { id: string; label: string; x: number; z: number; icon: string }[];
+  /** True while the player drives the car (the HUD then shows the steering hints instead of the attack / jump buttons). */
+  inCar: boolean;
 }
 
 export interface StoryOptions {
@@ -121,6 +125,9 @@ const SKELETON: CharacterPalette = { skin: 0xdcdcd2, hair: 0xdcdcd2, shirt: 0xcf
 /** How far the camera keeps away from a wall face (the near plane would otherwise show the wall's inside). */
 const CAM_WALL_MARGIN = 0.35;
 const HERO_RADIUS = 0.45;
+/** Jump: take-off speed (m/s) and gravity (m/s²) give a ~1.1 m leap, enough for a 0.9 m hedge or a 0.78 m desk. */
+const JUMP_SPEED = 6.4;
+const GRAVITY = 18;
 /** Sound effects that are a mob's voice, and the body kinds that can make each one. */
 const MOB_VOICES: Record<string, string[]> = {
   'zombie-sounds': ['zombie', 'husk', 'bogged'],
@@ -184,6 +191,16 @@ export class StoryDirector {
   private heroHp = HERO_MAX_HP;
   private wantAttack = false;
   private wantDodge = false;
+  // jumping / climbing (hero only): `Actor.y` is the height of his feet above the ground
+  private heroVy = 0;
+  private wantJump = false;
+  /** True while the hero rides in the car (`drive` beat). */
+  private driving = false;
+  private swingCd = 0;
+  // minimap
+  private mapShown = false;
+  private mapT = 0;
+  private mapGoalsFn: (() => MapUi['goals']) | null = null;
   private chosenWeapon: number | null = null;
   private readonly weaponOf = new WeakMap<Body, number>();
   private curTarget: Vec2 | null = null;
@@ -335,9 +352,14 @@ export class StoryDirector {
     this.wantInteract = true;
   }
 
-  /** Attack button (only during a `battle` beat). */
+  /** Attack button: a real hit during a fight, a sword swing whenever the player walks. */
   public attack() {
-    if (this.battling || this.exploring) this.wantAttack = true;
+    if (this.battling || this.exploring || (this.controlling && !this.driving)) this.wantAttack = true;
+  }
+
+  /** Jump button: leaps ~1.1 m high, enough to climb onto desks, benches and hedges (colliders with a `top`). */
+  public jump() {
+    if (this.controlling && !this.driving) this.wantJump = true;
   }
 
   /** Dodge button: a quick dash with a short invulnerable moment. */
@@ -415,6 +437,8 @@ export class StoryDirector {
     }
     this.advanceRequested = false;
     this.time += dt;
+    this.updateHeroMotion(dt);
+    this.updateMapUi(dt);
     const hz = this.actors.get('hero');
     if (hz) this.village.focus?.(hz.x, hz.z);
     this.village.update(this.time);
@@ -1051,11 +1075,13 @@ export class StoryDirector {
     this.marker.position.set(beat.target[0], this.markerBase, beat.target[1]);
     this.marker.visible = true;
     this.curTarget = beat.target;
+    this.mapGoalsFn = () => [{ x: beat.target[0], z: beat.target[1], done: false, current: true, label: beat.objective }];
     if (!this.episode.noCheats) this.showCheats(hero, beat.target);
     return (dt) => {
       this.moveHero(hero, dt);
       if (Math.hypot(hero.x - beat.target[0], hero.z - beat.target[1]) <= beat.radius) {
         this.curTarget = null;
+        this.mapGoalsFn = null;
         this.cheats.setVisible(false);
         this.controlling = false;
         this.moveX = this.moveY = 0;
@@ -1126,10 +1152,8 @@ export class StoryDirector {
     const hero = this.actors.get('hero');
     if (!hero) return () => true;
     this.cb.onDialogue?.(null);
-    this.roamCar = null;
-    this.walkMul = 1.8;
+    this.walkMul = 1.8; // (a car left by an earlier `drive` mission stays where it was parked and can be entered again)
     const driveBeat: Extract<Beat, { type: 'drive' }> = { type: 'drive', objective: beat.objective, car: beat.car, goals: [], ordered: false };
-    const layout = this.village.map ?? { roads: [], buildings: [] };
     let inner: Runner | null = null;
     let uiT = 0;
     let last = '';
@@ -1177,7 +1201,6 @@ export class StoryDirector {
           last = key;
           this.cb.onRoam?.({ inCar: false, canEnter });
         }
-        this.cb.onMap?.({ bounds: this.village.bounds, roads: layout.roads, buildings: layout.buildings, x: hero.x, z: hero.z, heading: this.yaw, speed: 0, goals: [] });
       }
       return false;
     };
@@ -1196,6 +1219,18 @@ export class StoryDirector {
       return { ...g, done: false, mesh: m, base: y };
     });
     const objective = () => `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length}): ` + goals.map((g) => (g.done ? '✓ ' : '') + g.label).join(' · ');
+    this.mapGoalsFn = () => {
+      let best = -1;
+      let bd = Infinity;
+      goals.forEach((g, i) => {
+        const d = Math.hypot(g.at[0] - hero.x, g.at[1] - hero.z);
+        if (!g.done && d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      return goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === best, label: g.label }));
+    };
     const foes = (beat.foes ?? []).filter((f) => this.actors.has(f.id));
     const aggro = beat.aggro ?? 9;
     const timers = new HeroTimers();
@@ -1220,6 +1255,7 @@ export class StoryDirector {
     if (this.chosenWeapon !== null && this.weaponOf.get(hero.ch) !== this.chosenWeapon) this.applyWeapon(hero.ch, this.chosenWeapon);
     this.wantAttack = this.wantDodge = false;
     const cleanup = () => {
+      this.mapGoalsFn = null;
       goals.forEach((g) => {
         this.scene.remove(g.mesh);
         g.mesh.geometry.dispose();
@@ -1392,6 +1428,8 @@ export class StoryDirector {
         heading: h,
         speed,
         goals: goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === current(), label: g.label })),
+        landmarks: this.village.landmarks ?? [],
+        inCar: true,
       });
     // the hero rides in the car
     hero.walk = null;
@@ -1403,6 +1441,8 @@ export class StoryDirector {
     this.controlling = true;
     this.exploring = false;
     this.battling = false;
+    this.driving = true;
+    this.heroVy = 0;
     this.yaw = h;
     this.pitch = 0.3;
     this.camDist = 8.5;
@@ -1487,7 +1527,8 @@ export class StoryDirector {
       }
       if (free ? this.wantInteract : goals.every((g) => g.done)) {
         this.wantInteract = false;
-        if (free) this.roamCar = { group: car, x: cx, z: cz, h };
+        this.driving = false;
+        this.roamCar = { group: car, x: cx, z: cz, h }; // the car stays parked where the hero left it
         // step out beside the car
         const sx = Math.cos(h);
         const sz = -Math.sin(h);
@@ -2115,6 +2156,87 @@ export class StoryDirector {
     if (a.walk && Math.hypot(a.walk.to[0] - a.x, a.walk.to[1] - a.z) < 0.06) a.walk = null;
   }
 
+  /** Highest surface the hero can stand on at (x, z): the ground, or the top of a low obstacle he can step / land on. */
+  private supportAt(x: number, z: number, feet: number): number {
+    let best = this.village.heightAt?.(x, z) ?? 0;
+    for (const c of this.village.colliders) {
+      if (c.top === undefined || c.top <= best || c.top > feet + 0.4) continue;
+      if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) best = c.top;
+    }
+    return best;
+  }
+
+  /** Jumping, falling and standing on low obstacles, plus the free sword swing (Attack button while walking). */
+  private updateHeroMotion(dt: number) {
+    const hero = this.actors.get('hero');
+    if (!hero) return;
+    this.swingCd -= dt;
+    if (this.wantAttack && !this.battling && !this.exploring) {
+      this.wantAttack = false;
+      if (this.controlling && !this.driving && this.swingCd <= 0) {
+        const yaw = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw));
+        hero.ch.setFacing(yaw);
+        hero.turnDir = [Math.sin(yaw), Math.cos(yaw)];
+        hero.turnTimer = 0.25;
+        hero.ch.triggerAttack();
+        this.cb.onSfx?.('sword-swing', 0.6);
+        this.swingCd = 0.45;
+      }
+    }
+    const walking = this.controlling && !this.driving;
+    if (!walking && hero.y <= 0.001 && this.heroVy === 0) {
+      this.wantJump = false;
+      return;
+    }
+    const gh = this.village.heightAt?.(hero.x, hero.z) ?? 0;
+    let feet = gh + hero.y;
+    const surf = this.supportAt(hero.x, hero.z, feet);
+    const grounded = this.heroVy <= 0 && feet <= surf + 0.03;
+    if (this.wantJump && walking && grounded) this.heroVy = JUMP_SPEED;
+    this.wantJump = false;
+    if (this.heroVy > 0 || !grounded) {
+      this.heroVy -= GRAVITY * dt;
+      feet += this.heroVy * dt;
+      if (this.heroVy <= 0 && feet <= surf) {
+        feet = surf;
+        this.heroVy = 0;
+      }
+    } else {
+      feet = surf;
+      this.heroVy = 0;
+    }
+    hero.y = Math.max(0, feet - gh);
+  }
+
+  /** Minimap while the player walks (the `drive` beat sends its own with the car): hero, goal markers and the landmarks. */
+  private updateMapUi(dt: number) {
+    if (!this.village.map) return;
+    const hero = this.actors.get('hero');
+    if (!hero || !this.controlling || this.driving) {
+      if (this.mapShown && !this.driving) {
+        this.mapShown = false;
+        this.cb.onMap?.(null);
+      }
+      return;
+    }
+    this.mapT -= dt;
+    if (this.mapT > 0) return;
+    this.mapT = 0.1;
+    this.mapShown = true;
+    this.cb.onMap?.({
+      bounds: this.village.bounds,
+      roads: this.village.map.roads,
+      buildings: this.village.map.buildings,
+      x: hero.x,
+      z: hero.z,
+      heading: this.yaw,
+      speed: 0,
+      goals: this.mapGoalsFn?.() ?? [],
+      landmarks: this.village.landmarks ?? [],
+      inCar: false,
+    });
+  }
+
   private moveHero(hero: Actor, dt: number) {
     const mx = this.moveX;
     const my = this.moveY;
@@ -2140,8 +2262,9 @@ export class StoryDirector {
   }
 
   /** Pushes an actor out of every collider (trees, walls, houses) so it slides around them. */
-  private pushOut(a: Actor, radius: number) {
+  private pushOut(a: Actor, radius: number, feet = -Infinity) {
     for (const c of this.village.colliders) {
+      if (c.top !== undefined && feet >= c.top - 0.15) continue; // the hero is high enough to pass over / stand on it
       const nx = Math.max(c.minX, Math.min(a.x, c.maxX));
       const nz = Math.max(c.minZ, Math.min(a.z, c.maxZ));
       const ddx = a.x - nx;
@@ -2172,7 +2295,7 @@ export class StoryDirector {
     const b = this.village.bounds;
     hero.x = Math.max(-b, Math.min(b, hero.x));
     hero.z = Math.max(-b, Math.min(b, hero.z));
-    this.pushOut(hero, HERO_RADIUS);
+    this.pushOut(hero, HERO_RADIUS, hero.ground + hero.y);
     this.actors.forEach((o) => {
       if (o === hero || o.fall > 0.3) return; // beaten foes lie flat: walk over them
       const ox = hero.x - o.x;
@@ -2265,10 +2388,10 @@ export class StoryDirector {
       const hero = this.actors.get('hero');
       if (hero) {
         const cp = Math.cos(this.pitch);
-        this.orbitLook.set(hero.x, 1.35 + hero.ground, hero.z);
+        this.orbitLook.set(hero.x, 1.35 + hero.ground + hero.y * 0.6, hero.z);
         this.orbitPos.set(
           hero.x + Math.sin(this.yaw) * cp * this.camDist,
-          hero.ground + Math.max(0.5, 1.35 + Math.sin(this.pitch) * this.camDist),
+          hero.ground + hero.y * 0.6 + Math.max(0.5, 1.35 + Math.sin(this.pitch) * this.camDist),
           hero.z + Math.cos(this.yaw) * cp * this.camDist
         );
         this.blend = Math.min(1, this.blend + dt / 0.8);
