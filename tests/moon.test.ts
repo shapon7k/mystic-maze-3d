@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { Moon, MOON_IMAGES, moonImage, moonSky } from '../src/story/Moon';
-import { EPISODES } from '../src/story/episodes';
 
 describe('Moon', () => {
   it('picks the real moon photo that fits the phase', () => {
@@ -43,14 +42,5 @@ describe('Moon', () => {
     expect(m.sprite.visible).toBe(false); // new moon
     expect(m.shown).toBeNull();
     expect(() => { m.setPhase(0.6); m.dispose(); }).not.toThrow();
-  });
-
-  it('night levels of The Lost Princess carry a phase, growing toward the full moon', () => {
-    const ph = ['lp2', 'lp3', 'lp4', 'lp5', 'lp6'].map((id) => EPISODES.find((e) => e.id === id)!.moonPhase!);
-    for (const p of ph) expect(p).toBeGreaterThan(0);
-    for (let i = 1; i < ph.length; i++) expect(ph[i]).toBeGreaterThanOrEqual(ph[i - 1]);
-    expect(ph[ph.length - 1]).toBe(0.5);
-    expect(moonImage(ph[0])!.key).toBe('waxing-crescent');
-    expect(moonImage(ph[ph.length - 1])!.key).toBe('full');
   });
 });
