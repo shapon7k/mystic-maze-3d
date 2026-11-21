@@ -154,6 +154,7 @@ export default function App() {
           onLook={(dx, dy) => story()?.addLook(dx, dy)}
           onAdvance={() => story()?.advance()}
           onAttack={() => story()?.attack()}
+          onJump={() => story()?.jump()}
           onDodge={() => story()?.dodge()}
           onWeapon={(i) => story()?.selectWeapon(i)}
           onInteract={() => story()?.interact()}

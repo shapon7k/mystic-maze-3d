@@ -37,6 +37,11 @@ export interface AabbCollider {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /**
+   * Height of the top surface in metres, for low obstacles (desks, benches, hedges) the hero can JUMP onto and stand on.
+   * Without it the collider is a wall to the ceiling: nothing can jump over it.
+   */
+  top?: number;
 }
 
 export interface Village {
@@ -54,6 +59,8 @@ export interface Village {
   solidAt?(x: number, y: number, z: number): boolean;
   /** City scenes: road and building rectangles [x0, z0, x1, z1] for the minimap. */
   map?: { roads: number[][]; buildings: number[][] };
+  /** City scenes: named places marked on the minimap (School, Car Garage ...). `icon` is a single emoji. */
+  landmarks?: { id: string; label: string; x: number; z: number; icon: string }[];
   /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */
   movers?(): { x: number; z: number; r: number }[];
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
