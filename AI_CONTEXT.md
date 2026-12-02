@@ -106,3 +106,13 @@ Blink / z-fighting catcher: see `Docs/graphic-bug-logger.md`. Settings → Graph
 
 ## Open world
 Episode `realm` (The Emerald Realm): generated terrain, `explore` beat. See Docs/open-world.md.
+
+### Open world RULES (free play, GTA 6 style) — rules লেখা হয়েছে, কোডে এখনও নেই
+সম্পূর্ণ নিয়ম: `Docs/open-world.md` এর "Open world RULES" অংশ। সংক্ষেপে (নতুন open-world কাজ করার আগে ওই অংশ পড়ো):
+- **Free roam**: শুরু থেকেই সব জায়গায় যাওয়া যাবে; main goal যেকোনো ক্রমে; শেষ goal এর পরেও দুনিয়া খোলা থাকে; মৃত্যু = শেষ campfire এ respawn, progress যায় না; auto-save।
+- **Side activities**: সবসময় optional, ছোট পুরস্কার, main goal আটকায় না, একবারের পুরস্কার দুইবার না।
+- **Threat level (wanted level)**: ০–৫ star, শুধু শান্ত villager/প্রাণীর ক্ষতিতে বাড়ে; stars অনুযায়ী pillager/vindicator/evoker patrol (নতুন gore বা বাস্তব police নয়); আড়ালে গেলে বা respawn এ কমে/০ হয়।
+- **যানবাহন**: Minecraft ধাঁচের (minecart, boat, horse, pig); কোনো main goal এ যানবাহন বাধ্যতামূলক না; `Village.blockedAt` নিয়ম মানে।
+- **NPC জীবন**: দিন-রাত অনুযায়ী routine, রাতে hostile mob (chunk প্রতি সীমা), phone এ চলার জন্য NPC/mesh সংখ্যা সীমিত।
+- **Tech**: seed ভিত্তিক deterministic, একটাই bounded map (96 x 96 m), block ভাঙা বা infinite world নেই; rule এর logic pure function যাতে test করা যায়।
+- tone: family-friendly, "GTA style" মানে খেলার স্বাধীনতা, content না।
