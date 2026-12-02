@@ -3,6 +3,15 @@
 এই ফাইলটা আছে যাতে নতুন AI session এ প্রজেক্ট আর আগের কাজ প্রথম থেকে বোঝাতে না হয়।
 (Project zip আবার upload করলেই এই ফাইল পাওয়া যাবে।)
 
+## ⚠️ Asset নিয়ম (সবচেয়ে নতুন সিদ্ধান্ত, ব্যবহারকারীর নির্দেশ)
+- **Minecraft/Mojang asset আর ব্যবহার করা হবে না।** নতুন সব ছবি/texture/icon হবে নিজের বানানো বা CC0/লাইসেন্স-সম্মত **Image ও PNG**।
+- নতুন কোডে `src/assets/minecraft/` থেকে কিছু import করো না। পুরনো ফাইল আপাতত repo তে আছে, কিন্তু ধাপে ধাপে নিজের PNG দিয়ে বদলানো হবে।
+- বদলানোর সময় key/ফাইলের নাম একই রাখলে কোড বদলাতে হয় না (নিচের Legal অংশ দেখো)।
+- PNG নিয়ম: transparent দরকার হলে alpha সহ PNG; texture tile হলে ছোট ও বর্গাকার (যেমন 16/32/64 px), pixel look এর জন্য nearest filter; ফাইলের নাম `snake_case`।
+- প্রতিটা নতুন asset এর source ও license মনে রাখো (নিজের বানানো / CC0 / কোথা থেকে নেওয়া) এবং credit দরকার হলে README তে লেখো।
+- Minecraft এর চেনা নাম/ডিজাইন (Steve, Herobrine, Creeper ইত্যাদি) আর Minecraft/Mojang logo নতুন কাজে আনবে না; mob/item এর নামও নিজের নামে রাখো।
+- README অনুযায়ী `main` এখন **City open-world**; আগের Minecraft-style story mode আছে `minecraft-story` branch এ। নিচের অনেক অংশ (Map 1–6, Minecraft Basics ইত্যাদি) সেই পুরনো story mode এর ইতিহাস। কাজ শুরুর আগে `README.md` আর বর্তমান `src/` দেখে নিও।
+
 ## প্রজেক্ট
 - নাম: **Mystic Maze 3D** (zip: `mystic-maze-3d-main-map3.zip`)
 - Minecraft-style blocky 3D story game: React + Three.js + Vite, Capacitor দিয়ে Android।
@@ -14,12 +23,13 @@
    - মোট ৩,৯৬৪ PNG, ২১৮ `.mcmeta`, ১৮৯ `.json` (সব json শুধু `_list.json` ইনডেক্স)।
 2. ব্যবহারকারী প্রথমে শুধু PNG গুলো আলাদা zip এ চেয়েছিল → `png_only.zip` (৩,৯৬৪ PNG, folder structure সহ)।
 3. তারপর চেয়েছিল: প্রজেক্টে কত PNG / `.mcmeta` / `.json` লাগতে পারে (আনুমানিক), আর original zip থেকে সেগুলো প্রজেক্ট zip এ যোগ করে নতুন zip।
+(এগুলো পুরনো কাজ; উপরের Asset নিয়ম অনুযায়ী Minecraft library আর নতুন করে ব্যবহার হবে না।)
 
 ## .mcmeta আর .json কী কাজে লাগে
 - `ছবি.png.mcmeta`: অ্যানিমেশন (frametime, frames: পানি, লাভা, আগুন, পোর্টাল, লণ্ঠন) আর GUI স্কেলিং (nine-slice)। অ্যানিমেটেড PNG এর সাথে এটা না রাখলে ছবি লম্বা স্ট্রিপ হয়ে দেখাবে।
 - `_list.json`: লাইব্রেরির নিজের ফোল্ডার-ইনডেক্স, গেমে লাগে না। তাই library থেকে কোনো `_list.json` আনা হয়নি।
 
-## যা যোগ করা হয়েছে → `src/assets/minecraft/`
+## যা যোগ করা হয়েছিল → `src/assets/minecraft/` (পুরনো, বদলানোর তালিকায়)
 লাইব্রেরির ফোল্ডার-কাঠামো হুবহু রাখা হয়েছে (`block/`, `item/`, `entity/`, `gui/`, `particle/`, `environment/`, `colormap/`)।
 
 | ফোল্ডার | PNG |
@@ -34,8 +44,7 @@
 | **মোট** | **2,546 PNG + 143 `.mcmeta`** |
 
 - `src/assets/minecraft/textures_manifest.json` = যোগ করা সব ফাইলের তালিকা (এই প্রজেক্টের জন্য তৈরি ১টি json)।
-- বাদ গেছে ১,৪১৮ PNG (মেনু/অপ্রাসঙ্গিক mob/নেদার-এন্ডের কিছু ব্লক ইত্যাদি)। দরকার হলে original library zip থেকে আবার নেওয়া যাবে।
-- আনুমানিক হিসাব: গল্পের জন্য বাস্তবে ৩০০–৫০০ PNG যথেষ্ট; বাকিগুলো ভবিষ্যৎ episode এর জন্য রিজার্ভ।
+- বাদ গেছে ১,৪১৮ PNG (মেনু/অপ্রাসঙ্গিক mob/নেদার-এন্ডের কিছু ব্লক ইত্যাদি)।
 - আগের `src/assets/` ফাইল (blocks, items, skins, mobs, weapons, sounds) বদলানো হয়নি।
 
 ## Map 4 (Level 4 / episode `lp4`) — তৈরি হয়েছে
@@ -59,11 +68,12 @@
 - ব্যবহারকারী বাংলায় কথা বলে; বাংলায় উত্তর দাও, ছোট ও সরাসরি।
 - ব্যবহারকারী চায় না আগের কাজ আবার প্রথম থেকে ব্যাখ্যা করতে হোক। এই ফাইল পড়ে সেখান থেকে এগোও।
 
-## Legal / credits (নতুন)
-- Minecraft sound/texture এর source: https://github.com/InventivetalentDev/minecraft-assets (version 26_3), মালিক Mojang/Microsoft। README তে "Credits and legal" অংশ আছে, credit সবসময় রাখো।
+## Legal / credits
+- **নতুন সিদ্ধান্ত:** Minecraft asset আর ব্যবহার হবে না (উপরের "Asset নিয়ম")। নিচের তথ্য পুরনো asset বদলানোর কাজে লাগবে।
+- পুরনো Minecraft sound/texture এর source: https://github.com/InventivetalentDev/minecraft-assets (version 26_3), মালিক Mojang/Microsoft। যতদিন এই ফাইল repo তে থাকবে, README তে "Credits and legal" অংশ আর credit রাখো; সব বদলানো শেষ হলে ফাইল ও credit সরানো যাবে।
 - Minecraft/Mojang logo ৫টাই মুছে ফেলা হয়েছে (ব্যবহারকারীর নির্দেশে): `gui/title/` এর `minecraft`, `mojangstudios`, `realms`, `edition`, `minceraft`। শুধু panorama background আছে। logo আবার যোগ করো না।
-- Publish (Google Play) করার আগে Mojang/Minecraft asset আর Steve/Herobrine/Creeper ইত্যাদি চেনা ডিজাইন নিজের বা CC0 ফাইলে বদলানো নিরাপদ। key নাম একই রাখলে কোড বদলাতে হয় না।
-- Release replacement checklist: `README.md` এর "Release replacement checklist" অংশ। Development এ Minecraft asset চলছে, publish এর আগে সব বদলাতে হবে। ব্যবহারকারী চাইলে checklist ধরে একটা একটা করে কাজ করো, আর বদলানো শেষ হলে box টিক দাও।
+- Publish (Google Play) করার আগে Mojang/Minecraft asset আর Steve/Herobrine/Creeper ইত্যাদি চেনা ডিজাইন নিজের বা CC0 ফাইলে বদলাতে হবে। key নাম একই রাখলে কোড বদলাতে হয় না।
+- Release replacement checklist: `README.md` এর "Release replacement checklist" অংশ (থাকলে)। ব্যবহারকারী চাইলে checklist ধরে একটা একটা করে কাজ করো, আর বদলানো শেষ হলে box টিক দাও।
 
 ## Map 1: The Forgotten Forest (lp1)
 Scene `forest`: `ForestBuilder.ts` + coordinates in `forestLayout.ts` + mission in `episodeLP1.ts`. Picture, locations, props and limits: `Docs/level1-forest-map.md`. Tests: `tests/forest.test.ts`.
@@ -116,3 +126,4 @@ Episode `realm` (The Emerald Realm): generated terrain, `explore` beat. See Docs
 - **NPC জীবন**: দিন-রাত অনুযায়ী routine, রাতে hostile mob (chunk প্রতি সীমা), phone এ চলার জন্য NPC/mesh সংখ্যা সীমিত।
 - **Tech**: seed ভিত্তিক deterministic, একটাই bounded map (96 x 96 m), block ভাঙা বা infinite world নেই; rule এর logic pure function যাতে test করা যায়।
 - tone: family-friendly, "GTA style" মানে খেলার স্বাধীনতা, content না।
+- ⚠️ Asset নিয়ম অনুযায়ী এই rules এর Minecraft নাম (minecart, pillager, vindicator, evoker ইত্যাদি) আর Minecraft asset বদলে নিজের নাম ও নিজের PNG ব্যবহার করতে হবে।
