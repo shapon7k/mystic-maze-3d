@@ -23,6 +23,8 @@ import type { Body } from './Mobs';
  *
  * Solid things: buildings, trees, the perimeter wall AND the street lamps (each lamp post has a small collider, so a car stops at it).
  * Traffic cars brake for the hero when he stands (or drives) in front of them in their lane, and stop before him.
+ * Traffic cars also keep apart from EACH OTHER: the rear car of a queue keeps a gap, at a crossing the car that would arrive later waits
+ * for the other one, and two bodies that still touch are pulled apart (so one car never sits inside another in a traffic jam).
  * Pedestrians are clones of the main character (the realistic human, HumanModel.ts), not blocky figures.
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
@@ -573,14 +575,19 @@ export function buildCity(): Village {
   let fz = 0;
   const trafficPos = slots.map(() => ({ x: 0, z: 0 }));
   let nowT = 0;
-  /** A braking car loses time: `delay` grows while `ease` < 1, so the car slows down and stops in front of the hero. */
+  /** A braking car loses time: `delay` grows while `ease` < 1, so the car slows down and stops (for the hero or for another car). */
   const delay: number[] = slots.map(() => 0);
   const ease: number[] = slots.map(() => 1);
+  /** Cruising speed (m/s) of each car, and how long (s) it has been standing still behind something. */
+  const cruise: number[] = slots.map(() => 9);
+  const waited: number[] = slots.map(() => 0);
   let lastT = 0;
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const placeCars = (t: number) => {
     const dt = Math.max(0, Math.min(0.1, t - lastT));
     lastT = t;
     nowT = t;
+    // pass 1: where every car is now
     slots.forEach((s, n) => {
       const te = t - delay[n];
       // each pool car serves the avenue (nearest index + offset), where offset in {-1,0,1} is fixed by the pool slot
@@ -588,7 +595,8 @@ export function buildCity(): Village {
       const along = s.axis === 'x' ? fx : fz;
       const ni = Math.round(across / S);
       const k = Math.max(-G, Math.min(G, ni + s.slot - 1));
-      const base = hash(k, s.axis === 'x' ? 1 : 2, s.dir) * P + te * (7 + hash(k, s.slot, s.dir) * 5) * s.dir;
+      cruise[n] = 7 + hash(k, s.slot, s.dir) * 5;
+      const base = hash(k, s.axis === 'x' ? 1 : 2, s.dir) * P + te * cruise[n] * s.dir;
       const p = base - P * Math.round((base - along) / P);
       const lane = S * k + 2.5 * s.dir * (s.axis === 'x' ? 1 : -1);
       const x = s.axis === 'x' ? p : lane;
@@ -596,22 +604,62 @@ export function buildCity(): Village {
       s.car.position.set(x, 0, z);
       heads[n] = s.axis === 'x' ? (s.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : s.dir === 1 ? Math.PI : 0;
       s.car.rotation.y = heads[n];
-      // brake for the hero (on foot, or in his car) when he is in front of this car in its lane: it slows down and stops about 3.5 m short
-      const ffx = -Math.sin(heads[n]);
-      const ffz = -Math.cos(heads[n]);
-      const rx = fx - x;
-      const rz = fz - z;
-      const ahead = rx * ffx + rz * ffz;
-      const lat = Math.abs(-rx * ffz + rz * ffx);
-      const want = ahead > 0 && ahead < 16 && lat < 2 ? Math.max(0, Math.min(1, (ahead - 5.5) / 9)) : 1;
-      ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
-      delay[n] += (1 - ease[n]) * dt;
-      const gone = t < takenUntil[n];
-      s.car.visible = !gone;
-      movers[n].x = gone ? 1e6 : x;
-      movers[n].z = gone ? 1e6 : z;
       trafficPos[n].x = x;
       trafficPos[n].z = z;
+    });
+    // pass 2: who has to slow down. A car brakes for the hero in front of it, for a car in front of it in its lane, and at a crossing
+    // for the car that gets there first. It stops about 3.5 m short.
+    slots.forEach((s, n) => {
+      const px = trafficPos[n].x;
+      const pz = trafficPos[n].z;
+      const ffx = -Math.sin(heads[n]);
+      const ffz = -Math.cos(heads[n]);
+      const live = t >= takenUntil[n];
+      let want = 1;
+      {
+        const rx = fx - px;
+        const rz = fz - pz;
+        const ahead = rx * ffx + rz * ffz;
+        const lat = Math.abs(-rx * ffz + rz * ffx);
+        if (ahead > 0 && ahead < 16 && lat < 2) want = clamp01((ahead - 5.5) / 9);
+      }
+      // a car that has stood still for 5 s goes on anyway (so a ring of cars waiting for each other can never freeze the traffic)
+      if (live && waited[n] < 5) {
+        for (let m = 0; m < slots.length; m++) {
+          if (m === n || t < takenUntil[m]) continue;
+          const rx = trafficPos[m].x - px;
+          const rz = trafficPos[m].z - pz;
+          const mfx = -Math.sin(heads[m]);
+          const mfz = -Math.cos(heads[m]);
+          const dot = ffx * mfx + ffz * mfz;
+          if (dot > 0.7) {
+            // same direction: the rear car keeps a gap behind the car in front
+            const ahead = rx * ffx + rz * ffz;
+            const lat = Math.abs(-rx * ffz + rz * ffx);
+            if (ahead > 0 && ahead < 14 && lat < 2.2) want = Math.min(want, clamp01((ahead - 5.2) / 8.8));
+          } else if (Math.abs(dot) < 0.3) {
+            // crossing paths: a = metres this car still drives to the crossing point, b = metres the other car does
+            const a = rx * ffx + rz * ffz;
+            const b = -(rx * mfx + rz * mfz);
+            if (a > -3 && b > -3 && a < 25 && b < 25) {
+              const tn = Math.max(0, a) / cruise[n];
+              const tm = Math.max(0, b) / cruise[m];
+              // both would be there at about the same time: the one that arrives later waits
+              if (Math.abs(tn - tm) < 1.2 && (tn > tm || (tn === tm && n > m))) want = Math.min(want, clamp01((a - 6) / 10));
+            }
+          }
+          // two bodies that still touch (a car 4.2 m long): pull the higher-numbered one back along its own road
+          const dist = Math.hypot(rx, rz);
+          if (n > m && dist < 3.2) delay[n] += Math.min(0.5, (3.6 - dist) / cruise[n]);
+        }
+      }
+      ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
+      delay[n] += (1 - ease[n]) * dt;
+      waited[n] = ease[n] < 0.05 ? waited[n] + dt : Math.max(0, waited[n] - dt * 2);
+      const gone = !live;
+      s.car.visible = !gone;
+      movers[n].x = gone ? 1e6 : px;
+      movers[n].z = gone ? 1e6 : pz;
     });
   };
 
