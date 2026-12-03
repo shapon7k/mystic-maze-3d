@@ -4,43 +4,57 @@
  */
 
 import * as THREE from 'three';
-import { StoryDirector, StoryOptions } from './StoryDirector';
-import type { Episode } from './types';
+import { StoryDirector } from './StoryDirector';
+
+/** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
+const MAX_ROLL = 0.18;
+/** How fast the tilt eases in and out (per second). */
+const ROLL_RATE = 4;
 
 /**
- * The director the game plays episodes with. It is a StoryDirector plus one fix for the helicopter:
- * while the player flies the helicopter, the orbit camera follows its HEIGHT too. (StoryDirector's orbit camera only knew the ground
- * height, so when the helicopter climbed the camera stayed down at street level and only the helicopter went up.)
+ * The director the game plays episodes with. It is a StoryDirector plus two helicopter camera effects:
  *
- * The lift is the helicopter's height above the ground, read from the vehicle the player is flying; on foot or in a car it is 0.
- * (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame, so adding the lift
- * after `super.update()` never accumulates.)
+ *  1. HEIGHT: the orbit camera follows the helicopter's height. (StoryDirector's orbit camera only knew the ground height, so when the
+ *     helicopter climbed the camera stayed down at street level.)
+ *  2. ROLL (Dutch tilt): when the player steers left or right the camera tilts sideways, like the helicopter banking into the turn,
+ *     and eases back level when the stick is released or the helicopter lands.
+ *
+ * Both are 0 on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
+ * in `super.update()`, so adding the effects afterwards never accumulates.)
  */
 export class CityDirector extends StoryDirector {
-  constructor(episode: Episode, opts: StoryOptions) {
-    super(episode, opts);
-  }
+  /** Current camera roll in radians (positive = tilted to the left); eased toward the stick every frame. */
+  private roll = 0;
 
   public override update(delta: number) {
     super.update(delta);
-    const lift = this.helicopterLift();
-    if (lift <= 0.01) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
-    const look: THREE.Vector3 | undefined = d.camLook;
-    this.camera.position.y += lift;
-    if (look) {
-      this.camera.lookAt(look.x, look.y + lift, look.z);
+    const heli = this.flyingHelicopter();
+    const dt = Math.min(delta, 0.05);
+
+    // height: camera and look-at point go up with the helicopter
+    const lift = heli ? Math.max(0, heli.position.y) : 0;
+    if (lift > 0.01) {
+      const look: THREE.Vector3 | undefined = d.camLook;
+      this.camera.position.y += lift;
+      if (look) this.camera.lookAt(look.x, look.y + lift, look.z);
     }
+
+    // roll: stick right = bank right = the horizon tilts the other way (rotateZ with a negative angle)
+    const stick = heli ? Math.max(-1, Math.min(1, Number(d.moveX) || 0)) : 0;
+    const target = -stick * MAX_ROLL;
+    this.roll += (target - this.roll) * Math.min(1, dt * ROLL_RATE);
+    if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
   }
 
-  /** Height (metres) of the helicopter the player is flying right now; 0 when not flying one. */
-  private helicopterLift(): number {
+  /** The helicopter the player is flying right now, or null (on foot, or in a car). */
+  private flyingHelicopter(): THREE.Object3D | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
-    if (!d.driving) return 0;
+    if (!d.driving) return null;
     const v = d.roamCar as { group?: THREE.Object3D; style?: string } | null | undefined;
-    if (!v || v.style !== 'heli' || !v.group) return 0;
-    return Math.max(0, v.group.position.y);
+    if (!v || v.style !== 'heli' || !v.group) return null;
+    return v.group;
   }
 }
