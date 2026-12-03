@@ -4,6 +4,7 @@
  */
 
 import { ActorDef, Beat, Episode, Vec2 } from './types';
+import { GARAGE } from './garageLayout';
 
 /**
  * CITY MISSIONS (open world, `standalone`: own button on the main menu).
@@ -27,6 +28,7 @@ import { ActorDef, Beat, Episode, Vec2 } from './types';
  * Buttons while walking: ATTACK (sword swing / real hit in a fight), JUMP (clears 0.9 m: desks, benches, the school hedge), DODGE in a fight.
  * Layout: avenues every 40 m (roads 10 m wide), the School block is x 10..30, z 12..32 with the gate at (20, 8); Class 1 is at (13.55, 23).
  * Street lamps stand at (20, 6.8) and the block corners, so the school-gate start is beside the lamp, not on it.
+ * The Car Garage is in the corner of the map (garageLayout.ts); the blue car waits inside it.
  */
 
 /** The missions shown in "Choose a mission" (episode ids). */
@@ -38,9 +40,9 @@ export const CITY_MISSIONS: { id: string; title: string; sub: string }[] = [
 /** Episode id of "free roam only". */
 export const CITY_ROAM_ID = 'city-roam';
 
-const GARAGE_CAR = { at: [-21, 4.3] as Vec2, yaw: Math.PI / 2, color: 0x2f6fe0, prop: 'garageCar' };
-/** Start by the Car Garage; also where a mission that starts at the school begins. */
-const GARAGE_START: Vec2 = [-17, 6];
+const GARAGE_CAR = { at: GARAGE.car as Vec2, yaw: GARAGE.carYaw, color: 0x2f6fe0, prop: 'garageCar' };
+/** Start by the Car Garage. */
+const GARAGE_START: Vec2 = GARAGE.start;
 const SCHOOL_GATE_START: Vec2 = [23.5, 6.5];
 
 /** Free roaming that never ends (the car stays where it was parked). */
@@ -56,7 +58,7 @@ const SETUP: Beat[] = [
 function cast(heroAt: Vec2): ActorDef[] {
   return [
     { id: 'hero', name: 'Jay', skin: 4, pos: heroAt, yaw: Math.PI, hero: true, kind: 'human_3d' },
-    { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d', pos: [-14.6, 6.4], yaw: Math.PI * 0.75 },
+    { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d', pos: GARAGE.mia, yaw: Math.PI * 0.75 },
     { id: 'teacher', name: 'Teacher Rose', skin: 2, kind: 'human_3d', pos: [13.55, 27.6], yaw: Math.PI },
     { id: 'thug1', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [15, 2.5], yaw: Math.PI, hidden: true },
     { id: 'thug2', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [25, 2.5], yaw: Math.PI, hidden: true },
@@ -77,9 +79,9 @@ export const episodeCityFree: Episode = cityEpisode(
   GARAGE_START,
   [
     ...SETUP,
-    { type: 'cam', shot: { kind: 'crane', at: [-10, 0], from: 12, to: 40, seconds: 5 } },
+    { type: 'cam', shot: { kind: 'crane', at: GARAGE.center, from: 12, to: 40, seconds: 5 } },
     { type: 'title', text: 'City Missions', sub: 'Welcome to the City', seconds: 3 },
-    { type: 'say', who: 'mia', text: 'Welcome to the city, Jay! It is all yours: walk, jump, fight, or take the blue car and drive anywhere. Check the map in the top-left corner.', shot: { kind: 'two', a: 'mia', b: 'hero' } },
+    { type: 'say', who: 'mia', text: 'Welcome to the city, Jay! It is all yours: walk, jump, fight, or take the blue car from the garage and drive anywhere. Check the map in the top-left corner.', shot: { kind: 'two', a: 'mia', b: 'hero' } },
     { type: 'say', who: 'mia', text: 'Want a mission? Tap Missions at the top of the screen and choose one any time. You can close a mission and go back to free roam whenever you like.', shot: { kind: 'two', a: 'hero', b: 'mia' } },
     { type: 'toast', text: 'Free roam. Tap Missions to choose a mission' },
     ROAM,
@@ -87,7 +89,7 @@ export const episodeCityFree: Episode = cityEpisode(
   ]
 );
 
-/** Mission 1: walk to the blue car, then drive to the School gate. Ends in free roam. */
+/** Mission 1: walk into the garage to the blue car, then drive to the School gate. Ends in free roam. */
 const episodeMission1 = cityEpisode(
   'city-m1',
   19,
@@ -99,7 +101,7 @@ const episodeMission1 = cityEpisode(
     ...SETUP,
     { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
     { type: 'title', text: 'Mission 1', sub: 'Drive to the School', seconds: 2.4 },
-    { type: 'control', objective: 'Mission 1: walk to the blue car', target: [-21, 6.4], radius: 1.8 },
+    { type: 'control', objective: 'Mission 1: walk to the blue car', target: GARAGE.atCar, radius: 1.8 },
     {
       type: 'drive',
       objective: 'Mission 1: drive to the School',

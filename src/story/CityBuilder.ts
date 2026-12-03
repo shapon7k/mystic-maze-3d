@@ -10,6 +10,7 @@ import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 import { createHumanModel } from './HumanModel';
+import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage } from './garageLayout';
 import type { Body } from './Mobs';
 
 /**
@@ -225,7 +226,7 @@ export function buildCity(): Village {
 
   // ---- chunks (one road cell each) ----
   type HouseSpot = { x: number; z: number; yaw: number };
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean; garage: boolean; garageModel?: THREE.Object3D };
   let houseTemplate: THREE.Object3D | null = null;
   const addHouses = (c: Chunk) => {
     if (!houseTemplate || c.housed) return;
@@ -237,6 +238,15 @@ export function buildCity(): Village {
       c.group.add(o);
     }
   };
+  let garageTemplate: THREE.Object3D | null = null;
+  const addGarage = (c: Chunk) => {
+    if (!garageTemplate || !c.garage || c.garageModel) return;
+    const o = garageTemplate.clone();
+    o.position.set(GARAGE.center[0], GARAGE.floorY, GARAGE.center[1]);
+    o.scale.setScalar(GARAGE.scale);
+    c.group.add(o);
+    c.garageModel = o;
+  };
   const chunks = new Map<string, Chunk>();
   const buildChunk = (i: number, j: number): Chunk => {
     const r = rng((i + 40) * 1009 + (j + 40) * 31 + 7);
@@ -247,6 +257,7 @@ export function buildCity(): Village {
     const houses: HouseSpot[] = [];
     let schoolGlow: THREE.BufferGeometry[] = [];
     let schoolSigns: SchoolSign[] = [];
+    const garageBlock = i === GARAGE.cell[0] && j === GARAGE.cell[1];
     const x0 = S * i;
     const z0 = S * j;
     // centre dashes on the west and north roads of this cell, skipping the intersections
@@ -270,15 +281,17 @@ export function buildCity(): Village {
       const iz0 = bz0 + 2.5;
       const ix1 = bx1 - 2.5;
       const iz1 = bz1 - 2.5;
-      stat.push(slabGeo(bx0, bz0, bx1, bz1, CURB, 0xb4b6b8)); // raised sidewalk (the kerb separates it from the road)
-      stat.push(slabGeo(bx0, bz0, bx1, bz0 + 0.25, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz1 - 0.25, bx1, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz0, bx0 + 0.25, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx1 - 0.25, bz0, bx1, bz1, CURB + 0.01, 0xd9dbdd));
+      if (!garageBlock) {
+        stat.push(slabGeo(bx0, bz0, bx1, bz1, CURB, 0xb4b6b8)); // raised sidewalk (the kerb separates it from the road)
+        stat.push(slabGeo(bx0, bz0, bx1, bz0 + 0.25, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz1 - 0.25, bx1, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz0, bx0 + 0.25, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx1 - 0.25, bz0, bx1, bz1, CURB + 0.01, 0xd9dbdd));
+      }
       const cxm = (ix0 + ix1) / 2;
       const czm = (iz0 + iz1) / 2;
       const downtown = Math.exp(-Math.hypot(cxm, czm) / 170);
       const kind = r();
       const spawnBlock = i === -1 && j === 0;
       const heliBlock = i === HELI.cell[0] && j === HELI.cell[1];
-      const suburb = !spawnBlock && !heliBlock && !(i === SCHOOL.cell[0] && j === SCHOOL.cell[1]) && downtown < 0.45 && hash(i, j, 77) < 0.6;
+      const suburb = !spawnBlock && !heliBlock && !garageBlock && !(i === SCHOOL.cell[0] && j === SCHOOL.cell[1]) && downtown < 0.45 && hash(i, j, 77) < 0.6;
       const tower = (ax0: number, az0: number, ax1: number, az1: number, shop: boolean) => {
         const h = shop ? 5 + r() * 5 : 9 + r() * 12 + downtown * r() * 38;
         walls.push(wallGeo(ax0, az0, ax1, az1, h, wallColors[Math.floor(r() * wallColors.length)]));
@@ -296,6 +309,12 @@ export function buildCity(): Village {
         rects.push(school.rect);
         schoolGlow = school.glow;
         schoolSigns = school.signs;
+      } else if (garageBlock) {
+        // the corner Car Garage: a flat apron (no kerb, so the car drives straight out) and the glTF garage (see garageLayout.ts)
+        stat.push(flatGeo(bx0, bz0, bx1, bz1, 0, 0x6f7378));
+        cols.push(...garageColliders());
+        const [gx, gz] = GARAGE.center;
+        rects.push([gx - 5 * GARAGE.scale, gz - 4 * GARAGE.scale, gx + 5 * GARAGE.scale, gz + 4 * GARAGE.scale]);
       } else if (heliBlock) {
         // the helipad: a concrete apron with a big H (the helicopter stands on it)
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x8d9096));
@@ -347,12 +366,13 @@ export function buildCity(): Village {
       }
       // street lamps on the sidewalk corners
       // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
-      for (const [px, pz] of [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]]) {
+      const lampSpots = garageBlock ? [] : [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]];
+      for (const [px, pz] of lampSpots) {
         stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
         cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
       }
     }
-    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false };
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false, garage: garageBlock };
     if (walls.length) {
       const m = mergeGeometries(walls, false)!;
       walls.forEach((g) => g.dispose());
@@ -410,6 +430,7 @@ export function buildCity(): Village {
       chunks.set(`${i},${j}`, c);
       group.add(c.group);
       addHouses(c);
+      addGarage(c);
       changed = true;
     }
     if (changed || ci !== lastCi || cj !== lastCj) {
@@ -548,11 +569,11 @@ export function buildCity(): Village {
     });
   };
 
-  // the courier's own car, parked at the kerb of the Garage Road (the `drive` beat takes over from it)
+  // the courier's own car, parked inside the corner Car Garage (the `drive` beat takes over from it)
   const own = createCar(0x2f6fe0);
   carParts.push(own);
-  own.group.position.set(-21, 0, 4.3);
-  own.group.rotation.y = Math.PI / 2;
+  own.group.position.set(GARAGE.car[0], 0, GARAGE.car[1]);
+  own.group.rotation.y = GARAGE.carYaw;
   group.add(own.group);
 
   void preloadCarModels().then(() => {
@@ -581,6 +602,10 @@ export function buildCity(): Village {
     houseTemplate = m;
     if (m) chunks.forEach(addHouses);
   });
+  void loadCityModel('garage').then((m) => {
+    garageTemplate = m;
+    if (m) chunks.forEach(addGarage);
+  });
 
   focus(-17, 6);
   placeCars(0);
@@ -593,13 +618,16 @@ export function buildCity(): Village {
     props: { garageCar: own.group, heli },
     landmarks: [
       { id: 'school', label: 'School', x: (SCHOOL.x0 + SCHOOL.x1) / 2, z: (SCHOOL.z0 + SCHOOL.z1) / 2, icon: '\u{1F3EB}' },
-      { id: 'garage', label: 'Car Garage', x: -21, z: 4.3, icon: '\u{1F697}' },
+      { id: 'garage', label: 'Car Garage', x: GARAGE.center[0], z: GARAGE.center[1], icon: '\u{1F697}' },
       { id: 'helipad', label: 'Helipad', x: HELI.pad[0], z: HELI.pad[1], icon: '\u{1F681}' },
     ],
     heightAt(x: number, z: number) {
       const mx = (((x % S) + S) % S);
       const mz = (((z % S) + S) % S);
-      return mx >= H && mx <= S - H && mz >= H && mz <= S - H && Math.abs(x) < B && Math.abs(z) < B ? CURB : 0;
+      const onBlock = mx >= H && mx <= S - H && mz >= H && mz <= S - H && Math.abs(x) < B && Math.abs(z) < B;
+      if (!onBlock) return 0;
+      if (Math.floor(x / S) === GARAGE.cell[0] && Math.floor(z / S) === GARAGE.cell[1]) return insideGarage(x, z) ? GARAGE.floorY : 0.02;
+      return CURB;
     },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
@@ -615,6 +643,14 @@ export function buildCity(): Village {
       fx = x;
       fz = z;
       focus(x, z);
+      const garage = chunks.get(`${GARAGE.cell[0]},${GARAGE.cell[1]}`)?.garageModel;
+      if (garage) {
+        const show = !insideGarage(x, z);
+        for (const name of GARAGE_SHELL) {
+          const part = garage.getObjectByName(name);
+          if (part) part.visible = show;
+        }
+      }
     },
     update(t: number) {
       placeCars(t);

@@ -9,12 +9,13 @@ import houseUrl from '../assets/city/house/uk_house.glb?url';
 import heliUrl from '../assets/city/helicopter/helicopter.glb?url';
 import bmwUrl from '../assets/city/cars/bmw_style_sedan.glb?url';
 import lamboUrl from '../assets/city/cars/lambo_style_supercar.glb?url';
+import garageUrl from '../assets/models/house/car_garage_3d_model/car_garage.glb?url';
 import { createCar, CarParts, CarStyle } from './CarModels';
 
-/** The City's own glTF models (assets/city): a UK style house and a helicopter. Metres, Y up, front faces +Z. */
-export type CityModelKey = 'house' | 'heli' | 'bmw' | 'lambo';
+/** The City's own glTF models (assets/city): a UK style house, a helicopter, cars and the Car Garage. Metres, Y up, front faces +Z. */
+export type CityModelKey = 'house' | 'heli' | 'bmw' | 'lambo' | 'garage';
 
-const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, bmw: bmwUrl, lambo: lamboUrl };
+const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, bmw: bmwUrl, lambo: lamboUrl, garage: garageUrl };
 const cache = new Map<CityModelKey, Promise<THREE.Object3D | null>>();
 
 /** Loads (once) and returns the model template; resolves null when it cannot load (tests, no browser, offline). Clone it per use. */

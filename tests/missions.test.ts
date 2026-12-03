@@ -4,6 +4,7 @@ import { EPISODES, getEpisode } from '../src/story/episodes';
 import { CITY_EXTRA_EPISODES, CITY_MISSIONS, cityRoamEpisode } from '../src/story/episodeCityFree';
 import { buildCity } from '../src/story/CityBuilder';
 import { SCHOOL } from '../src/story/SchoolBuilder';
+import { GARAGE } from '../src/story/garageLayout';
 import type { CombatUi } from '../src/story/Combat';
 import type { Episode } from '../src/story/types';
 
@@ -128,20 +129,23 @@ describe('City Missions', () => {
 
   it('Mission 1 (city-m1): walk to the car, drive to the school gate, then free roam with the car and the helicopter', () => {
     const { sd, d, st, log, hero, tick, untilObjective } = setup(getEpisode('city-m1')!);
-    // walk to the car, then drive to the school gate (a tiny auto-pilot steers toward the marker)
+    // walk to the car, then drive to the school gate (a tiny auto-pilot follows the roads from the corner garage)
     expect(untilObjective('Mission 1: walk to the blue car')).toBe(true);
-    hero().x = -21;
-    hero().z = 6.4;
+    hero().x = GARAGE.atCar[0];
+    hero().z = GARAGE.atCar[1];
     expect(untilObjective('Mission 1: drive to the School', 5)).toBe(true);
     tick(0.3);
-    for (let t = 0; t < 120 && !log.includes('Mission 1 complete! Free roam'); t += 0.033) {
+    const route: [number, number][] = [[-260, -240], [0, -240], [0, 0]];
+    for (let t = 0; t < 240 && !log.includes('Mission 1 complete! Free roam'); t += 0.033) {
       sd.update(0.033);
       const m = st.map;
       const cur = m?.goals.find((g) => g.current && !g.done);
       if (m && cur && m.inCar) {
-        const want = Math.atan2(-(cur.x - m.x), -(cur.z - m.z));
+        if (route.length && Math.hypot(route[0][0] - m.x, route[0][1] - m.z) < 4) route.shift();
+        const [tx, tz] = route[0] ?? [cur.x, cur.z];
+        const want = Math.atan2(-(tx - m.x), -(tz - m.z));
         const diff = Math.atan2(Math.sin(want - m.heading), Math.cos(want - m.heading));
-        sd.setMove(Math.max(-1, Math.min(1, -diff * 2)), 1);
+        sd.setMove(Math.max(-1, Math.min(1, -diff * 2)), m.speed < 7 ? 1 : 0);
       }
     }
     sd.setMove(0, 0);
