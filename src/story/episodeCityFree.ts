@@ -3,63 +3,123 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Episode } from './types';
+import { ActorDef, Beat, Episode, Vec2 } from './types';
 
 /**
- * CITY MISSIONS (open world, `standalone`: own button on the main menu). The open-world City played like the story mode: cut-scenes,
- * dialogue and four missions, then free roaming for as long as you like. The minimap (top-left, tap it for the whole city) marks the
- * mission target and the landmarks: the SCHOOL and the CAR GARAGE (where the blue car starts, (-21, 4.3)).
+ * CITY MISSIONS (open world, `standalone`: own button on the main menu).
  *
- *   Mission 1  Drive to the School            `control` (walk to the car) + `drive` (steer to the school gate)
- *   Mission 2  School Tour                    `control` into Class 1, a short talk, `explore` Library + Computer Lab (jump onto desks and benches)
- *   Mission 3  Street Trouble                 `give` the Diamond Sword, `control` to the gate, `battle` two zombies (Attack / Dodge / Jump)
- *   Mission 4  Free roam                      `roam`: walk, jump, fight and drive anywhere; the car stays where it was parked
+ * The City now starts in FREE ROAM: walk, jump, fight or drive anywhere. Missions are OPTIONAL. The player picks one with the
+ * "Missions" button at the top of the screen ("Choose a mission"), and "Close mission" (the X on the mission banner) gives the mission up
+ * and goes back to free roam (the hero keeps his place, cash and wanted stars restart).
+ *
+ * Every mission is its own small episode (picking one restarts the city scene in that episode); each ends in free roam:
+ *   city-free   free roam hub (the menu entry): short welcome, then `roam`
+ *   city-m1     Mission 1  Drive to the School            `control` (walk to the car) + `drive` (steer to the school gate)
+ *   city-m2     Mission 2  School Tour                    `control` into Class 1, a short talk, `explore` Library + Computer Lab
+ *   city-m3     Mission 3  Street Trouble                 `give` the Diamond Sword, `control` to the gate, `battle` two zombies
+ *   city-roam   free roam only (used by "Close mission"; starts where the hero stood)
+ * Only `city-free` is in EPISODES (menu); the others are in CITY_EXTRA_EPISODES and found by getEpisode().
+ * The UI for choosing / closing is src/components/MissionPanel.tsx (wired in App.tsx).
  *
  * Buttons while walking: ATTACK (sword swing / real hit in a fight), JUMP (clears 0.9 m: desks, benches, the school hedge), DODGE in a fight.
  * Layout: avenues every 40 m (roads 10 m wide), the School block is x 10..30, z 12..32 with the gate at (20, 8); Class 1 is at (13.55, 23).
  */
-export const episodeCityFree: Episode = {
-  id: 'city-free',
-  number: 18,
-  group: 'City',
-  label: 'CITY · MISSIONS',
-  title: 'City Missions',
-  summary: 'The open-world city with four missions: drive to the School, tour it, drive off the zombies, then roam free. Attack, jump and a minimap with the School and the Car Garage.',
-  scene: 'city',
-  startHour: 10,
-  noCheats: true,
-  standalone: true,
-  actors: [
-    { id: 'hero', name: 'Jay', skin: 4, pos: [-17, 6], yaw: Math.PI, hero: true, kind: 'human_3d' },
+
+/** The missions shown in "Choose a mission" (episode ids). */
+export const CITY_MISSIONS: { id: string; title: string; sub: string }[] = [
+  { id: 'city-m1', title: 'Mission 1', sub: 'Drive to the School' },
+  { id: 'city-m2', title: 'Mission 2', sub: 'School Tour' },
+  { id: 'city-m3', title: 'Mission 3', sub: 'Street Trouble' },
+];
+/** Episode id of "free roam only". */
+export const CITY_ROAM_ID = 'city-roam';
+
+const GARAGE_CAR = { at: [-21, 4.3] as Vec2, yaw: Math.PI / 2, color: 0x2f6fe0, prop: 'garageCar' };
+/** Start by the Car Garage; also where a mission that starts at the school begins. */
+const GARAGE_START: Vec2 = [-17, 6];
+const SCHOOL_GATE_START: Vec2 = [20, 6.5];
+
+/** Free roaming that never ends (the car stays where it was parked). */
+const ROAM: Beat = { type: 'roam', objective: 'Free roam: explore the city', car: GARAGE_CAR };
+
+const SETUP: Beat[] = [
+  { type: 'hold', who: 'hero', item: 'none' },
+  { type: 'hold', who: 'mia', item: 'none' },
+  { type: 'hold', who: 'teacher', item: 'none' },
+  { type: 'music', name: 'BG1', volume: 0.25 },
+];
+
+function cast(heroAt: Vec2): ActorDef[] {
+  return [
+    { id: 'hero', name: 'Jay', skin: 4, pos: heroAt, yaw: Math.PI, hero: true, kind: 'human_3d' },
     { id: 'mia', name: 'Mia', skin: 1, pos: [-14.6, 6.4], yaw: Math.PI * 0.75 },
     { id: 'teacher', name: 'Teacher Rose', skin: 2, pos: [13.55, 27.6], yaw: Math.PI },
     { id: 'zombie1', name: 'Zombie', skin: 0, kind: 'zombie', pos: [15, 2.5], yaw: Math.PI, hidden: true },
     { id: 'zombie2', name: 'Zombie', skin: 0, kind: 'zombie', pos: [25, 2.5], yaw: Math.PI, hidden: true },
-  ],
-  beats: [
-    { type: 'hold', who: 'hero', item: 'none' },
-    { type: 'hold', who: 'mia', item: 'none' },
-    { type: 'hold', who: 'teacher', item: 'none' },
-    { type: 'music', name: 'BG1', volume: 0.25 },
+  ];
+}
+
+function cityEpisode(id: string, number: number, label: string, title: string, summary: string, heroAt: Vec2, beats: Beat[]): Episode {
+  return { id, number, group: 'City', label, title, summary, scene: 'city', startHour: 10, noCheats: true, standalone: true, actors: cast(heroAt), beats };
+}
+
+/** Free roam hub: the menu entry. A short welcome, then the city is open. */
+export const episodeCityFree: Episode = cityEpisode(
+  'city-free',
+  18,
+  'CITY · MISSIONS',
+  'City Missions',
+  'The open-world city: free roam from the start. Walk, jump, fight and drive anywhere, or tap Missions to choose a mission (drive to the School, school tour, street trouble).',
+  GARAGE_START,
+  [
+    ...SETUP,
     { type: 'cam', shot: { kind: 'crane', at: [-10, 0], from: 12, to: 40, seconds: 5 } },
     { type: 'title', text: 'City Missions', sub: 'Welcome to the City', seconds: 3 },
+    { type: 'say', who: 'mia', text: 'Welcome to the city, Jay! It is all yours: walk, jump, fight, or take the blue car and drive anywhere. Check the map in the top-left corner.', shot: { kind: 'two', a: 'mia', b: 'hero' } },
+    { type: 'say', who: 'mia', text: 'Want a mission? Tap Missions at the top of the screen and choose one any time. You can close a mission and go back to free roam whenever you like.', shot: { kind: 'two', a: 'hero', b: 'mia' } },
+    { type: 'toast', text: 'Free roam. Tap Missions to choose a mission' },
+    ROAM,
+    { type: 'end', text: 'See you!', sub: '' },
+  ]
+);
 
-    // ---------------------------------------------------------------- Mission 1: Drive to the School
-    { type: 'say', who: 'mia', text: 'Welcome to the city, Jay! You are standing at the Car Garage. Check the map in the top-left corner: the School is marked there.', shot: { kind: 'two', a: 'mia', b: 'hero' } },
-    { type: 'say', who: 'mia', text: 'Mission 1: take the blue car and drive to the School. Teacher Rose is waiting in Class 1. Tap the map any time to see the whole city.', shot: { kind: 'two', a: 'hero', b: 'mia' } },
-    { type: 'say', who: 'hero', text: 'Easy. Blue car, then the School. See you later, Mia!', shot: { kind: 'close', on: 'hero' } },
+/** Mission 1: walk to the blue car, then drive to the School gate. Ends in free roam. */
+const episodeMission1 = cityEpisode(
+  'city-m1',
+  19,
+  'CITY · MISSION 1',
+  'Mission 1: Drive to the School',
+  'Take the blue car from the Car Garage and drive to the School. Then free roam.',
+  GARAGE_START,
+  [
+    ...SETUP,
+    { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
     { type: 'title', text: 'Mission 1', sub: 'Drive to the School', seconds: 2.4 },
     { type: 'control', objective: 'Mission 1: walk to the blue car', target: [-21, 6.4], radius: 1.8 },
     {
       type: 'drive',
       objective: 'Mission 1: drive to the School',
-      car: { at: [-21, 4.3], yaw: Math.PI / 2, color: 0x2f6fe0, prop: 'garageCar' },
+      car: GARAGE_CAR,
       goals: [{ id: 'school-gate', label: 'School gate', at: [20, 2.2], radius: 5 }],
     },
     { type: 'sfx', name: 'Unlocked_achievement' },
-    { type: 'toast', text: 'Mission 1 complete!' },
+    { type: 'toast', text: 'Mission 1 complete! Free roam' },
+    ROAM,
+    { type: 'end', text: 'See you!', sub: '' },
+  ]
+);
 
-    // ---------------------------------------------------------------- Mission 2: School Tour
+/** Mission 2: walk into Class 1, talk to Teacher Rose, visit the Library and the Computer Lab. Starts at the School gate. */
+const episodeMission2 = cityEpisode(
+  'city-m2',
+  20,
+  'CITY · MISSION 2',
+  'Mission 2: School Tour',
+  'Find Class 1, then visit the Library and the Computer Lab. Then free roam.',
+  SCHOOL_GATE_START,
+  [
+    ...SETUP,
+    { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
     { type: 'title', text: 'Mission 2', sub: 'School Tour', seconds: 2.4 },
     { type: 'control', objective: 'Mission 2: walk into the School and find Class 1', target: [13.55, 23], radius: 1.7 },
     { type: 'face', who: 'teacher', toward: 'hero' },
@@ -75,31 +135,51 @@ export const episodeCityFree: Episode = {
       ],
     },
     { type: 'sfx', name: 'Unlocked_achievement' },
-    { type: 'toast', text: 'Mission 2 complete!' },
+    { type: 'toast', text: 'Mission 2 complete! Free roam' },
+    ROAM,
+    { type: 'end', text: 'See you!', sub: '' },
+  ]
+);
 
-    // ---------------------------------------------------------------- Mission 3: Street Trouble
-    { type: 'face', who: 'teacher', toward: 'hero' },
-    { type: 'say', who: 'teacher', text: 'Oh no, I hear zombies out on the street! Take this sword and drive them away from the School gate. Tap ATTACK to hit and DODGE to roll away.', shot: { kind: 'two', a: 'teacher', b: 'hero' } },
+/** Mission 3: take the Diamond Sword, run to the School gate and beat two zombies. Starts at the School gate. */
+const episodeMission3 = cityEpisode(
+  'city-m3',
+  21,
+  'CITY · MISSION 3',
+  'Mission 3: Street Trouble',
+  'Zombies on the street! Take the Diamond Sword and drive them away from the School gate. Then free roam.',
+  SCHOOL_GATE_START,
+  [
+    ...SETUP,
+    { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
+    { type: 'title', text: 'Mission 3', sub: 'Street Trouble', seconds: 2.4 },
     { type: 'give', who: 'hero', weapon: 0, toast: 'Diamond Sword' },
     { type: 'hold', who: 'hero', item: 'sword' },
-    { type: 'title', text: 'Mission 3', sub: 'Street Trouble', seconds: 2.4 },
+    { type: 'toast', text: 'Zombies are on the street! Tap ATTACK to hit and DODGE to roll away' },
     { type: 'control', objective: 'Mission 3: run to the School gate', target: [20, 10], radius: 2 },
     { type: 'appear', who: 'zombie1' },
     { type: 'appear', who: 'zombie2' },
     { type: 'say', who: 'hero', text: 'Zombies, right on the road! Here we go.', shot: { kind: 'close', on: 'hero' } },
     { type: 'battle', foes: [{ id: 'zombie1', hits: 3 }, { id: 'zombie2', hits: 3 }], cry: 'zombie-sounds' },
     { type: 'sfx', name: 'Unlocked_achievement' },
-    { type: 'toast', text: 'Mission 3 complete: the street is safe!' },
-
-    // ---------------------------------------------------------------- Mission 4: Free roam
-    { type: 'appear', who: 'mia', at: [17, 6.2] },
-    { type: 'face', who: 'mia', toward: 'hero' },
-    { type: 'face', who: 'hero', toward: 'mia' },
-    { type: 'say', who: 'mia', text: 'You did it, Jay! The School is safe and the whole city is yours now. Walk, jump, fight or take the car and drive anywhere.', shot: { kind: 'two', a: 'mia', b: 'hero' } },
-    { type: 'anim', who: 'hero', anim: 'cheer', seconds: 1.2 },
-    { type: 'title', text: 'Mission 4', sub: 'Free roam', seconds: 2.4 },
-    { type: 'toast', text: 'Walk up to your car and tap Get in car' },
-    { type: 'roam', objective: 'Free roam: explore the city', car: { at: [-21, 4.3], yaw: Math.PI / 2, color: 0x2f6fe0, prop: 'garageCar' } },
+    { type: 'toast', text: 'Mission 3 complete: the street is safe! Free roam' },
+    ROAM,
     { type: 'end', text: 'See you!', sub: '' },
-  ],
-};
+  ]
+);
+
+/** Free roam only (used by "Close mission"): no cut-scene, the hero starts at `at` (default: by the Car Garage). */
+export function cityRoamEpisode(at: Vec2 = GARAGE_START): Episode {
+  return cityEpisode(
+    CITY_ROAM_ID,
+    22,
+    'CITY · FREE ROAM',
+    'City Free Roam',
+    'Free roam in the city. Tap Missions to choose a mission.',
+    at,
+    [...SETUP, { type: 'cam', shot: { kind: 'follow', on: 'hero' } }, { type: 'toast', text: 'Free roam. Tap Missions to choose a mission' }, ROAM, { type: 'end', text: 'See you!', sub: '' }]
+  );
+}
+
+/** Episodes that are not in the main menu (found by getEpisode): the three missions and the default free-roam episode. */
+export const CITY_EXTRA_EPISODES: Episode[] = [episodeMission1, episodeMission2, episodeMission3, cityRoamEpisode()];
