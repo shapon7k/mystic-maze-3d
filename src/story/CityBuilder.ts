@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, AabbCollider, Village } from './VillageBuilder';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
-import { loadCityModel } from './CityModels';
+import { loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 
 /**
@@ -431,6 +431,17 @@ export function buildCity(): Village {
     }
   }
   const movers: { x: number; z: number; r: number }[] = slots.map(() => ({ x: 0, z: 0, r: 2.2 }));
+  // once the glTF cars have arrived the sedan / sports traffic cars become the BMW- / Lamborghini-style models
+  void preloadCarModels().then(() => {
+    slots.forEach((sl) => {
+      if (!hasCarModel(sl.style)) return;
+      const np = createVehicle(sl.color, sl.style);
+      carParts.push(np);
+      group.remove(sl.car);
+      group.add(np.group);
+      sl.car = np.group;
+    });
+  });
   const takenUntil: number[] = slots.map(() => 0); // a car that was carjacked stays away until this time
   const heads: number[] = slots.map(() => 0);
   const P = 260; // traffic window along the avenue
@@ -536,6 +547,14 @@ export function buildCity(): Village {
   own.group.rotation.y = Math.PI / 2;
   group.add(own.group);
 
+  void preloadCarModels().then(() => {
+    if (!hasCarModel('sedan')) return;
+    const np = createVehicle(0x2f6fe0, 'sedan'); // the courier's own car becomes the BMW-style model too
+    carParts.push(np);
+    own.group.clear();
+    own.group.add(...np.group.children);
+    own.group.userData.wheels = np.group.userData.wheels;
+  });
   // the helicopter on the helipad (glTF, loaded in the background; hidden until it is there)
   const heli = new THREE.Group();
   heli.position.set(HELI.pad[0], CURB + 0.05, HELI.pad[1]);

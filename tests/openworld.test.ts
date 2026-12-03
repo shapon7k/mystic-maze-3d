@@ -95,3 +95,13 @@ describe('Open world systems', () => {
     expect(max).toBeGreaterThan(0.5);
   });
 });
+
+describe('City car models', () => {
+  it('createVehicle falls back to the blocky car while the glTF has not loaded', async () => {
+    const { createVehicle, hasCarModel } = await import('../src/story/CityModels');
+    expect(hasCarModel('sedan')).toBe(false); // no browser in tests
+    const v = createVehicle(0xff0000, 'sports');
+    expect(v.group.children.length).toBeGreaterThan(0);
+    expect(v.geometries.length).toBeGreaterThan(0);
+  });
+});

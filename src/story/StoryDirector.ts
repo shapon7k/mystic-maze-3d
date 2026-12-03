@@ -9,12 +9,13 @@ import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { Village } from './VillageBuilder';
-import { buildCity, createCar as createCityCar } from './CityBuilder';
+import { buildCity } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { OpenWorld, CAR_STATS, HELI_STATS, WorldUi } from './OpenWorld';
-import { createCar as createStyledCar, CarStyle } from './CarModels';
+import { CarStyle } from './CarModels';
+import { createVehicle } from './CityModels';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
 import { mobVoiceGain, ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
@@ -1251,7 +1252,7 @@ export class StoryDirector {
           else if (near.kind === 'traffic') {
             const c = world.jack(near.i);
             if (!c) return false;
-            const parts = createStyledCar(c.color, c.style);
+            const parts = createVehicle(c.color, c.style);
             this.flyDisposables.push(...parts.geometries, ...parts.materials);
             this.scene.add(parts.group);
             this.roamCar = { group: parts.group, x: c.x, z: c.z, h: c.h, style: c.style };
@@ -1454,7 +1455,7 @@ export class StoryDirector {
     let car: THREE.Group;
     if (reuse) car = reuse.group;
     else {
-      const parts = createCityCar(beat.car.color ?? 0x2f6fe0);
+      const parts = createVehicle(beat.car.color ?? 0x2f6fe0, 'sedan');
       this.flyDisposables.push(...parts.geometries, ...parts.materials);
       car = parts.group;
     }
@@ -1605,7 +1606,11 @@ export class StoryDirector {
         const spin = (6 + Math.min(1, Math.abs(speed) / 8 + alt / 4) * 26) * dt;
         if (rotors?.[0]) rotors[0].rotation.y += spin;
         if (rotors?.[1]) rotors[1].rotation.x += spin * 1.4;
-      } else car.rotation.z = -steer * Math.min(1, Math.abs(speed) / 14) * 0.05;
+      } else {
+        car.rotation.z = -steer * Math.min(1, Math.abs(speed) / 14) * 0.05;
+        const wheels = car.userData.wheels as THREE.Object3D[] | undefined;
+        if (wheels) for (const w of wheels) w.rotation.x += (speed * dt) / 0.34;
+      }
       hero.x = cx;
       hero.z = cz;
       hero.moving = 0;
