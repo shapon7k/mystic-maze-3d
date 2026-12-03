@@ -1,9 +1,16 @@
-name: Build Android Debug APK
+name: Build Signed Android APK
 
-# Automatic: every push to main builds a debug APK (and it can still be started by hand from Actions -> Run workflow).
+# Automatic: every push to main builds a SIGNED release APK (and it can still be started by hand from Actions -> Run workflow).
 # Docs-only pushes are skipped. Builds queue one after another (cancel-in-progress off): a push and a manual run that start together
 # used to cancel each other ("Canceling since a higher priority waiting request for build-apk exists"), which showed up as a failed build.
 # The APK is published ONLY as a GitHub Release (prerelease "apk-<run number>"). GitHub Actions artifacts are NOT used.
+#
+# Signing uses 4 repository secrets (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64    the .jks file as base64 (one line)
+#   ANDROID_KEYSTORE_PASSWORD  keystore password
+#   ANDROID_KEY_ALIAS          key alias (mystickey)
+#   ANDROID_KEY_PASSWORD       key password
+# android/app/build.gradle reads them from environment variables; versionCode = the run number, so every build can update the last one.
 on:
   push:
     branches: [main]
@@ -23,10 +30,36 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          missing=0
+          for name in KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret for $name is empty or missing (see the list at the top of this workflow)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Restore the keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -66,18 +99,29 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Build debug APK
+      - name: Build signed release APK
         working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify the APK signature
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk mystic-maze-3d-debug.apk
-          gh release create "apk-${{ github.run_number }}" mystic-maze-3d-debug.apk \
-            --title "Mystic Maze 3D debug APK #${{ github.run_number }}" \
-            --notes "Debug build from commit ${{ github.sha }}" \
+          cp android/app/build/outputs/apk/release/app-release.apk mystic-maze-3d.apk
+          gh release create "apk-${{ github.run_number }}" mystic-maze-3d.apk \
+            --title "Mystic Maze 3D APK #${{ github.run_number }}" \
+            --notes "Signed release build from commit ${{ github.sha }}" \
             --prerelease
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$ANDROID_KEYSTORE_PATH"
