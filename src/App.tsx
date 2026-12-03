@@ -180,6 +180,7 @@ export default function App() {
           onDodge={() => story()?.dodge()}
           onWeapon={(i) => story()?.selectWeapon(i)}
           onInteract={() => story()?.interact()}
+          onSprint={(on) => story()?.setSprint(on)}
           onLift={(v) => story()?.setLift(v)}
           onLand={() => story()?.landHelicopter()}
           onSkip={() => story()?.skip()}

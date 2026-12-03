@@ -1192,7 +1192,7 @@ export class StoryDirector {
     const hero = this.actors.get('hero');
     if (!hero) return () => true;
     this.cb.onDialogue?.(null);
-    this.walkMul = 1.8; // (a car left by an earlier `drive` mission stays where it was parked and can be entered again)
+    this.walkMul = 1.25; // jogging pace (4.5 m/s = the Run clip); RUN (CityDirector) sprints at 1.6x. // (a car left by an earlier `drive` mission stays where it was parked and can be entered again)
     const driveBeat: Extract<Beat, { type: 'drive' }> = { type: 'drive', objective: beat.objective, car: beat.car, goals: [], ordered: false };
     if (!this.world) {
       this.world = new OpenWorld(this.scene, this.village, {
@@ -2398,6 +2398,12 @@ export class StoryDirector {
     });
   }
 
+  /** RUN button (City): the hero sprints while he walks. The base class has no running; CityDirector overrides both. */
+  public setSprint(_on: boolean) {}
+  protected sprintActive(): boolean {
+    return false;
+  }
+
   private moveHero(hero: Actor, dt: number) {
     const mx = this.moveX;
     const my = this.moveY;
@@ -2477,7 +2483,7 @@ export class StoryDirector {
         a.turnTimer -= dt;
         const len = Math.hypot(a.turnDir[0], a.turnDir[1]) || 1;
         // isMoving with speed 0 turns the body toward the direction while keeping the idle pose
-        a.ch.update(dt, a.x, a.z, 0, walking ? speed : 0, true, false, a.turnDir[0] / len, a.turnDir[1] / len, false);
+        a.ch.update(dt, a.x, a.z, 0, walking ? speed : 0, true, walking && a.id === 'hero' && this.sprintActive(), a.turnDir[0] / len, a.turnDir[1] / len, false);
       } else {
         a.ch.update(dt, a.x, a.z, 0, 0, false, false, 0, 0, false);
       }

@@ -68,3 +68,8 @@ kerb, Death / revive, the per-actor colour look and clean disposal.
 Stroll (~0.7 m/s), Walk_Natural (~1.4), Jog (~2.4), Run_InPlace (0 m/s, not used by the code yet) and Sprint (~5.5).
 While moving, `pickBase` plays the clip whose authored speed is closest to the real one: Stroll 0.7, Walk 1.5, Jog 2.4, Run 4.5 m/s
 (playback speed scaled to the ground speed); sprinting plays Sprint. Files without these clips fall back to Walk / Run.
+
+## Walking and running in the City (gameplay)
+
+The joystick strength is the speed (`StoryDirector.moveHero`: 3.6 m/s x `walkMul` x stick, free roam `walkMul` = 1.25, so a full stick = 4.5 m/s). `HumanModel.pickBase` picks the clip closest to the real speed: a light push = **Stroll** (0.7 m/s), then **Walk** (1.5), **Jog** (2.4), full stick = **Run** (4.5), with the playback speed matched so the feet do not slide.
+The **RUN** button (bottom right, next to JUMP; keyboard R) toggles sprinting (`CityDirector.setSprint`): 1.6x speed (7.2 m/s) and the **Sprint** clip. The director passes `sprintActive()` to the body each frame (before this it always passed `false`, so the Sprint clip never played). RUN has no effect in a car or helicopter or during a fight.

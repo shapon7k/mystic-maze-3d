@@ -24,8 +24,10 @@ describe('City: RUN / sprint button', () => {
       run(2); // settle
       const walk = run(10);
       expect(walk).toBeGreaterThan(2); // he really moves (about 6.5 m/s in free roam)
+      expect((dir as unknown as { sprintActive(): boolean }).sprintActive()).toBe(false); // the Sprint clip only plays while RUN is on
       dir.setSprint(true);
       expect(dir.isSprinting).toBe(true);
+      expect((dir as unknown as { sprintActive(): boolean }).sprintActive()).toBe(true);
       const sprint = run(10);
       expect(sprint / walk).toBeGreaterThan(SPRINT_MUL - 0.05);
       expect(sprint / walk).toBeLessThan(SPRINT_MUL + 0.05);

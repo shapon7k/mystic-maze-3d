@@ -163,6 +163,8 @@ interface StoryHUDProps {
   onDodge: () => void;
   onWeapon: (index: number) => void;
   onInteract: () => void;
+  /** RUN: on = the hero sprints while he walks (City). */
+  onSprint: (on: boolean) => void;
   /** Helicopter UP / DOWN buttons: +1 climb, -1 descend, 0 hover. */
   onLift: (v: number) => void;
   /** Helicopter LAND button. */
@@ -303,13 +305,22 @@ const HeliPads: React.FC<{ alt: number; onMove: (x: number, y: number) => void; 
   );
 };
 
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onLift, onLand, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSprint, onLift, onLand, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
   const [weaponsOpen, setWeaponsOpen] = useState(false);
   const [mapBig, setMapBig] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [run, setRun] = useState(false);
+  const runRef = useRef({ on: false, set: (_on: boolean) => {} });
+  runRef.current = {
+    on: run,
+    set: (on: boolean) => {
+      setRun(on);
+      onSprint(on);
+    },
+  };
   const inFight = !!ui.combat;
   const fightRef = useRef({ weapon: 0 });
   fightRef.current.weapon = ui.combat?.weapon ?? 0;
@@ -326,6 +337,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       if (e.code === 'Space' || e.code === 'Enter') onAdvance();
       if (e.code === 'Space' && ui.controlling) onJump();
       if (e.code === 'KeyE' || e.code === 'KeyF') onInteract();
+      if (e.code === 'KeyR') runRef.current.set(!runRef.current.on);
       if (ui.controlling && e.code === 'KeyJ') onAttack();
       if (inFight) {
         if (e.code === 'KeyK' || e.code === 'ShiftLeft') onDodge();
@@ -572,6 +584,21 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
             >
               <span className="absolute left-0 right-0 bottom-0 bg-black/55" style={{ height: `${ui.combat.dodge * 100}%` }} />
               <span className="relative">DODGE</span>
+            </button>
+          )}
+          {!ui.combat && (
+            <button
+              type="button"
+              aria-label="Run"
+              aria-pressed={run}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                runRef.current.set(!runRef.current.on);
+              }}
+              className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 text-[11px] font-extrabold cursor-pointer active:scale-90 ${run ? 'bg-amber-500 border-amber-200 text-slate-900' : 'bg-slate-700/90 border-slate-300 text-white'}`}
+            >
+              RUN
             </button>
           )}
           <button

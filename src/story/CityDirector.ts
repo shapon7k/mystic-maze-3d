@@ -34,8 +34,15 @@ export class CityDirector extends StoryDirector {
   private sprinting = false;
 
   /** RUN button: on = the hero sprints while he walks, off = normal speed. */
-  public setSprint(on: boolean) {
+  public override setSprint(on: boolean) {
     this.sprinting = on;
+  }
+
+  /** True while the hero really sprints (RUN on, on foot, in control): StoryDirector then plays the Sprint clip. */
+  protected override sprintActive(): boolean {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    return this.sprinting && this.controlling && !d.driving && !d.battling;
   }
 
   public get isSprinting(): boolean {
