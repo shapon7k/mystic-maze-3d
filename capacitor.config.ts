@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.mysticmaze.city',
-  appName: 'GTA 6 in Blocks world',
+  appName: 'Block City Rush',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
