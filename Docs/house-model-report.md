@@ -77,3 +77,23 @@ Columns are x from -9.00 (left) to 9.00; rows are z from -6.00 (top) to 13.00 (b
  12.50 .....................................
  13.00 .....................................
 ```
+
+
+## Doorway corridor (x 1.5..2.3, y 0.3..2.3, z 3.0..6.0), meshes other than the door itself
+Anything listed here sits in the path from the garden gate to the door and into the hall.
+- UK_House_3: 4 triangles, x -3.50..3.50  y 0.30..5.70  z -4.00..4.00
+- UK_House_4: 10 triangles, x -3.55..3.55  y 0.00..0.40  z -4.05..4.60
+- UK_House_9: 50 triangles, x 1.30..2.50  y 0.40..2.95  z 3.98..4.09
+- UK_House_12: 24 triangles, x 1.70..2.30  y 1.40..1.68  z 4.10..4.15
+
+## Floor inside the house (upward faces, y < 0.6, inside x +-3.4, z +-3.9)
+If only the grass is listed there is no interior floor.
+- (nothing)
+
+## Ceilings / upper floor inside the house (horizontal faces at y 2.4..3.6)
+Shows how tall the rooms are and whether there is a staircase level.
+- (nothing)
+
+## Everything inside the house at walking height (any triangle in x +-3.2, z +-3.7, y 0.1..2.2, not the walls)
+Furniture or interior walls, if the model has any.
+- (nothing)
