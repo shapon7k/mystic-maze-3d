@@ -1,5 +1,6 @@
 // Inspects src/assets/city/house/uk_house.glb (no browser needed) and writes Docs/house-model-report.md:
-// the node tree, every mesh (material, colour, bounding box) and a 0.5 m top-down "walls at walking height" map of the footprint.
+// the node tree, every mesh (material, colour, bounding box), a 0.5 m top-down "walls at walking height" map of the footprint,
+// and what sits in the doorway / on the floor / inside the rooms.
 // Used to place the colliders of the house so the player can walk through the door (CityBuilder.ts).
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -66,7 +67,7 @@ root.traverse((o) => {
       const i = idx ? idx.getX(t * 3 + k) : t * 3 + k;
       v[k].fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
     }
-    tris.push({ v: v.map((p) => p.clone()), door: isDoor(o, mats[0]) });
+    tris.push({ v: v.map((p) => p.clone()), door: isDoor(o, mats[0]), name: o.name });
   }
 });
 
@@ -99,5 +100,30 @@ const ruler = Array.from({ length: W }, (_, i) => (Math.abs(Math.round((x0 + i *
 out.push(`      ${ruler}`);
 grid.forEach((row, j) => out.push(`${f2(z0 + j * CELL).padStart(6)} ${row.join('')}`));
 out.push('```', '');
+
+// ---- what blocks the doorway, and is there a floor / an upper floor inside? ----
+const bboxOf = (v) => new THREE.Box3().setFromPoints(v);
+const normalOf = (v) => new THREE.Vector3().subVectors(v[1], v[0]).cross(new THREE.Vector3().subVectors(v[2], v[0])).normalize();
+const overlaps = (b, r) => b.max.x >= r.x[0] && b.min.x <= r.x[1] && b.max.y >= r.y[0] && b.min.y <= r.y[1] && b.max.z >= r.z[0] && b.min.z <= r.z[1];
+const section = (title, note, pick) => {
+  const by = new Map();
+  for (const t of tris) {
+    if (!pick(t, bboxOf(t.v), normalOf(t.v))) continue;
+    const e = by.get(t.name) ?? { n: 0, box: new THREE.Box3() };
+    e.n++;
+    t.v.forEach((p) => e.box.expandByPoint(p));
+    by.set(t.name, e);
+  }
+  out.push('', `## ${title}`, note);
+  if (!by.size) out.push('- (nothing)');
+  for (const [name, e] of by) out.push(`- ${name}: ${e.n} triangles, ${bb(e.box)}`);
+};
+const door = { x: [1.5, 2.3], y: [0.3, 2.3], z: [3.0, 6.0] };
+section('Doorway corridor (x 1.5..2.3, y 0.3..2.3, z 3.0..6.0), meshes other than the door itself', 'Anything listed here sits in the path from the garden gate to the door and into the hall.', (t, b) => !t.door && overlaps(b, door));
+const foot = { x: [-3.4, 3.4], z: [-3.9, 3.9] };
+section('Floor inside the house (upward faces, y < 0.6, inside x +-3.4, z +-3.9)', 'If only the grass is listed there is no interior floor.', (t, b, n) => n.y > 0.8 && b.max.y < 0.6 && b.min.x >= foot.x[0] && b.max.x <= foot.x[1] && b.min.z >= foot.z[0] && b.max.z <= foot.z[1]);
+section('Ceilings / upper floor inside the house (horizontal faces at y 2.4..3.6)', 'Shows how tall the rooms are and whether there is a staircase level.', (t, b, n) => Math.abs(n.y) > 0.8 && b.min.y >= 2.4 && b.max.y <= 3.6 && b.min.x >= foot.x[0] && b.max.x <= foot.x[1] && b.min.z >= foot.z[0] && b.max.z <= foot.z[1]);
+section('Everything inside the house at walking height (any triangle in x +-3.2, z +-3.7, y 0.1..2.2, not the walls)', 'Furniture or interior walls, if the model has any.', (t, b) => b.min.x >= -3.2 && b.max.x <= 3.2 && b.min.z >= -3.7 && b.max.z <= 3.7 && b.max.y >= 0.1 && b.min.y <= 2.2);
+out.push('');
 fs.writeFileSync(REPORT, out.join('\n'));
 console.log(out.join('\n'));
