@@ -69,6 +69,14 @@
 - ব্যবহারকারী বাংলায় কথা বলে; বাংলায় উত্তর দাও, ছোট ও সরাসরি।
 - ব্যবহারকারী চায় না আগের কাজ আবার প্রথম থেকে ব্যাখ্যা করতে হোক। এই ফাইল পড়ে সেখান থেকে এগোও।
 
+## ভুল থেকে শেখা: কাজের নিয়ম (সত্যিকারের ভুল থেকে, ডিসেম্বর ২০২৬)
+1. **লেখার আগে সর্বশেষ `main` পড়ো।** একটা session পুরনো অবস্থা পড়ে `main` এর আগের commit থেকে branch খুলেছিল, আর `SchoolBuilder.ts`, `tests/school.test.ts`, `Docs/city-school-map.md` (যেগুলো `main` এ আগে থেকেই নতুন ও বড় ছিল) নিজের পুরনো ধাঁচের কোড দিয়ে overwrite করেছিল। নিয়ম: কাজ শুরুর আগে `list_commits` দেখো, যে ফাইল বদলাবে সেটা `ref: refs/heads/main` দিয়ে পড়ো, আগে থেকে থাকা ফাইলের ওপর না পড়ে লিখে নতুন করে লিখো না (পড়ে তারপর বদলাও), আর branch সবসময় সর্বশেষ `main` থেকে। Zip upload করা হলে সেটাই সর্বশেষ অবস্থা ধরো এবং repo এর সাথে মিলিয়ে নাও।
+2. **আচরণ (behaviour) বদলালে test একই commit এ বদলাও।** CI ভেঙেছিল কারণ helicopter এখন **UP / LAND button** দিয়ে ওঠে-নামে (উচ্চতা joystick এর সাথে বাঁধা নেই), কিন্তু `tests/missions.test.ts` পুরনো নিয়মে (joystick সামনে ঠেলে ওঠা) ছিল। CI log দিলে আগে কোড পড়ে বোঝো test পুরনো না কোডে regression, তারপর ঠিক করো।
+3. **GitHub Actions workflow বদলালে context নিয়ম দেখো।** job-level `env` এ `runner` context চলে না (পুরো workflow invalid হয়েছিল: `Unrecognized named-value: 'runner'`)। `runner.*` শুধু step এ; job-level এ শুধু `github`, `secrets`, `vars`, `needs`, `strategy`, `matrix`, `inputs`। Workflow push করার পর Actions এ run দেখে নিশ্চিত হও, আর "ঠিক আছে" বলার আগে সেটা সত্যিই চলেছে কিনা দেখো।
+4. **যা চালাতে পারোনি তা পরিষ্কার বলো।** Sandbox এ npm/network নেই, তাই vitest আর Actions চালানো যায় না। Push এর সময় বলো "চালাইনি"; `three` stub দিয়ে যা যাচাই করেছ সেটা আলাদা করে লেখো। চালাতে না পারা কাজকে "পাশ করেছে" বোলো না।
+5. **`main` এ সরাসরি push শুধু ব্যবহারকারী স্পষ্ট বললে** (যেমন CI fix / workflow)। না হলে আলাদা branch + PR। মনে রাখো: `main` এ প্রতিটা push (`.md` আর `Docs/` বাদে) APK build চালু করে।
+6. **APK signing (Release):** workflow `.github/workflows/build-apk.yml` signed release APK বানায় (GitHub Release এ prerelease `apk-<run number>`)। ৪টা repository secret লাগে: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`mystickey`), `ANDROID_KEY_PASSWORD`। `android/app/build.gradle` এগুলো environment variable থেকে পড়ে, `versionCode` = run number। `.jks` বা base64 লেখা repo তে commit করবে না, password কোথাও লিখবে না।
+
 ## Legal / credits (নতুন)
 - Minecraft sound/texture এর source: https://github.com/InventivetalentDev/minecraft-assets (version 26_3), মালিক Mojang/Microsoft। README তে "Credits and legal" অংশ আছে, credit সবসময় রাখো।
 - Minecraft/Mojang logo ৫টাই মুছে ফেলা হয়েছে (ব্যবহারকারীর নির্দেশে): `gui/title/` এর `minecraft`, `mojangstudios`, `realms`, `edition`, `minceraft`। শুধু panorama background আছে। logo আবার যোগ করো না।
