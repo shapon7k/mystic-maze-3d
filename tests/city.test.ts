@@ -74,6 +74,19 @@ describe('City (open-world GTA-style map)', () => {
     expect(Math.hypot(end.x - hx, end.z - hz)).toBeLessThan(10); // and it stood close in front of him
   });
 
+  it('traffic cars keep apart: no car ever sits inside another one (queues keep a gap, crossing cars wait)', () => {
+    const city = buildCity();
+    city.focus!(0, 0);
+    let min = Infinity;
+    for (let t = 0.1; t < 240; t += 0.1) {
+      city.update(t);
+      if (t < 5) continue; // the very first frames may start with two cars close together; they are pulled apart at once
+      const cars = city.traffic!().filter((c) => c.live);
+      for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) min = Math.min(min, Math.hypot(cars[a].x - cars[b].x, cars[a].z - cars[b].z));
+    }
+    expect(min).toBeGreaterThan(2); // a car is 4.2 m long and 1.9 m wide: centres under 2 m apart would be one inside the other
+  });
+
   it('free roam: the start and the car are on an open road, inside the map', () => {
     const city = buildCity();
     const roam = ep.beats.find((b) => b.type === 'roam');
