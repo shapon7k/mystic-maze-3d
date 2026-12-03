@@ -1,0 +1,39 @@
+{
+  "models": [
+    {
+      "category": "house",
+      "name": "models_pack",
+      "files": 50,
+      "models": [
+        "house/models_pack/bmw_style_sedan/bmw_style_sedan.glb",
+        "house/models_pack/bmw_style_sedan/bmw_style_sedan_body.obj",
+        "house/models_pack/bmw_style_sedan/bmw_style_sedan_full.obj",
+        "house/models_pack/bmw_style_sedan/bmw_style_sedan_wheel_front.obj",
+        "house/models_pack/bmw_style_sedan/bmw_style_sedan_wheel_rear.obj",
+        "house/models_pack/bmw_style_sedan_hq/bmw_style_sedan_hq.glb",
+        "house/models_pack/bmw_style_sedan_hq/bmw_style_sedan_hq_body.obj",
+        "house/models_pack/bmw_style_sedan_hq/bmw_style_sedan_hq_full.obj",
+        "house/models_pack/bmw_style_sedan_hq/bmw_style_sedan_hq_wheel_front.obj",
+        "house/models_pack/bmw_style_sedan_hq/bmw_style_sedan_hq_wheel_rear.obj",
+        "house/models_pack/helicopter/helicopter.glb",
+        "house/models_pack/helicopter/helicopter_body.obj",
+        "house/models_pack/helicopter/helicopter_main_rotor.obj",
+        "house/models_pack/helicopter/helicopter_tail_rotor.obj",
+        "house/models_pack/lambo_style_supercar/lambo_style_supercar.glb",
+        "house/models_pack/lambo_style_supercar/lambo_style_supercar_body.obj",
+        "house/models_pack/lambo_style_supercar/lambo_style_supercar_full.obj",
+        "house/models_pack/lambo_style_supercar/lambo_style_supercar_wheel_front.obj",
+        "house/models_pack/lambo_style_supercar/lambo_style_supercar_wheel_rear.obj",
+        "house/models_pack/lambo_style_supercar_hq/lambo_style_supercar_hq.glb",
+        "house/models_pack/lambo_style_supercar_hq/lambo_style_supercar_hq_body.obj",
+        "house/models_pack/lambo_style_supercar_hq/lambo_style_supercar_hq_full.obj",
+        "house/models_pack/lambo_style_supercar_hq/lambo_style_supercar_hq_wheel_front.obj",
+        "house/models_pack/lambo_style_supercar_hq/lambo_style_supercar_hq_wheel_rear.obj",
+        "house/models_pack/skin_character/skin_character.glb",
+        "house/models_pack/skin_character/skin_character.obj",
+        "house/models_pack/uk_house/uk_house.glb",
+        "house/models_pack/uk_house/uk_house.obj"
+      ]
+    }
+  ]
+}

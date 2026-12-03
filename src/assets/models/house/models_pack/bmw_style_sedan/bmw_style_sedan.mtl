@@ -1,0 +1,64 @@
+newmtl paint
+Ka 0.018 0.060 0.165
+Kd 0.060 0.200 0.550
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl glass
+Ka 0.024 0.030 0.039
+Kd 0.080 0.100 0.130
+Ks 0.3 0.3 0.3
+Ns 60
+d 0.62
+illum 2
+
+newmtl dark
+Ka 0.009 0.009 0.011
+Kd 0.030 0.030 0.035
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl tyre
+Ka 0.013 0.013 0.015
+Kd 0.045 0.045 0.050
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl rim
+Ka 0.234 0.240 0.249
+Kd 0.780 0.800 0.830
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl chrome
+Ka 0.264 0.264 0.270
+Kd 0.880 0.880 0.900
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl tail
+Ka 0.255 0.012 0.012
+Kd 0.850 0.040 0.040
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+
+newmtl head
+Ka 0.291 0.291 0.264
+Kd 0.970 0.970 0.880
+Ks 0.3 0.3 0.3
+Ns 60
+d 1
+illum 2
+

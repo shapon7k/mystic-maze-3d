@@ -1,0 +1,97 @@
+# UK style house materials
+newmtl brick
+Ka 0.180 0.078 0.060
+Kd 0.600 0.260 0.200
+Ks 0.1 0.1 0.1
+Ns 10
+d 1.0
+illum 2
+
+newmtl roof
+Ka 0.060 0.066 0.081
+Kd 0.200 0.220 0.270
+Ks 0.1 0.1 0.1
+Ns 20
+d 1.0
+illum 2
+
+newmtl white
+Ka 0.285 0.285 0.279
+Kd 0.950 0.950 0.930
+Ks 0.1 0.1 0.1
+Ns 40
+d 1.0
+illum 2
+
+newmtl glass
+Ka 0.135 0.195 0.240
+Kd 0.450 0.650 0.800
+Ks 0.1 0.1 0.1
+Ns 90
+d 0.55
+illum 2
+
+newmtl door
+Ka 0.024 0.084 0.054
+Kd 0.080 0.280 0.180
+Ks 0.1 0.1 0.1
+Ns 50
+d 1.0
+illum 2
+
+newmtl stone
+Ka 0.204 0.198 0.186
+Kd 0.680 0.660 0.620
+Ks 0.1 0.1 0.1
+Ns 10
+d 1.0
+illum 2
+
+newmtl grass
+Ka 0.090 0.165 0.075
+Kd 0.300 0.550 0.250
+Ks 0.1 0.1 0.1
+Ns 1
+d 1.0
+illum 2
+
+newmtl path
+Ka 0.156 0.156 0.156
+Kd 0.520 0.520 0.520
+Ks 0.1 0.1 0.1
+Ns 10
+d 1.0
+illum 2
+
+newmtl gold
+Ka 0.240 0.195 0.060
+Kd 0.800 0.650 0.200
+Ks 0.1 0.1 0.1
+Ns 70
+d 1.0
+illum 2
+
+newmtl pot
+Ka 0.225 0.120 0.075
+Kd 0.750 0.400 0.250
+Ks 0.1 0.1 0.1
+Ns 20
+d 1.0
+illum 2
+
+newmtl wood
+Ka 0.105 0.066 0.036
+Kd 0.350 0.220 0.120
+Ks 0.1 0.1 0.1
+Ns 10
+d 1.0
+illum 2
+
+newmtl leaf
+Ka 0.045 0.135 0.054
+Kd 0.150 0.450 0.180
+Ks 0.1 0.1 0.1
+Ns 1
+d 1.0
+illum 2
+

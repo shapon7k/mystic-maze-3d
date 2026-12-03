@@ -1,0 +1,120 @@
+newmtl paint
+Ka 0.300 0.228 0.000
+Kd 1.000 0.760 0.000
+Ks 0.41 0.41 0.41
+Ns 150
+d 1
+illum 2
+
+newmtl glass
+Ka 0.012 0.018 0.024
+Kd 0.040 0.060 0.080
+Ks 0.20 0.20 0.20
+Ns 194
+d 0.78
+illum 2
+
+newmtl dark
+Ka 0.007 0.007 0.009
+Kd 0.025 0.025 0.030
+Ks 0.26 0.26 0.26
+Ns 80
+d 1
+illum 2
+
+newmtl carbon
+Ka 0.006 0.006 0.007
+Kd 0.020 0.020 0.025
+Ks 0.44 0.44 0.44
+Ns 130
+d 1
+illum 2
+
+newmtl tyre
+Ka 0.012 0.012 0.013
+Kd 0.040 0.040 0.045
+Ks 0.20 0.20 0.20
+Ns 30
+d 1
+illum 2
+
+newmtl rim
+Ka 0.240 0.246 0.255
+Kd 0.800 0.820 0.850
+Ks 0.77 0.77 0.77
+Ns 156
+d 1
+illum 2
+
+newmtl chrome
+Ka 0.270 0.270 0.276
+Kd 0.900 0.900 0.920
+Ks 0.80 0.80 0.80
+Ns 176
+d 1
+illum 2
+
+newmtl tail
+Ka 0.210 0.006 0.006
+Kd 0.700 0.020 0.020
+Ks 0.20 0.20 0.20
+Ns 140
+d 1
+illum 2
+
+newmtl head
+Ka 0.285 0.285 0.270
+Kd 0.950 0.950 0.900
+Ks 0.20 0.20 0.20
+Ns 170
+d 1
+illum 2
+
+newmtl interior
+Ka 0.027 0.027 0.030
+Kd 0.090 0.090 0.100
+Ks 0.20 0.20 0.20
+Ns 40
+d 1
+illum 2
+
+newmtl seat
+Ka 0.165 0.120 0.084
+Kd 0.550 0.400 0.280
+Ks 0.20 0.20 0.20
+Ns 60
+d 1
+illum 2
+
+newmtl liner
+Ka 0.006 0.006 0.006
+Kd 0.020 0.020 0.020
+Ks 0.20 0.20 0.20
+Ns 20
+d 1
+illum 2
+
+newmtl caliper
+Ka 0.240 0.015 0.015
+Kd 0.800 0.050 0.050
+Ks 0.32 0.32 0.32
+Ns 120
+d 1
+illum 2
+
+newmtl disc
+Ka 0.105 0.108 0.114
+Kd 0.350 0.360 0.380
+Ks 0.68 0.68 0.68
+Ns 110
+d 1
+illum 2
+
+newmtl plate
+Ka 0.285 0.285 0.276
+Kd 0.950 0.950 0.920
+Ks 0.20 0.20 0.20
+Ns 100
+d 1
+illum 2
+
