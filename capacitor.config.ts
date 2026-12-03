@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.mysticmaze3d.game',
+  appId: 'com.mysticmaze.city',
   appName: 'GTA 6 in Blocks world',
   webDir: 'dist',
   server: {

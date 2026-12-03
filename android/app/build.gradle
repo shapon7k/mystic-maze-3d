@@ -1,10 +1,11 @@
 apply plugin: 'com.android.application'
 
 android {
+    // `namespace` is the Java/Kotlin package of the code (MainActivity); the app's public id is `applicationId` below.
     namespace = "com.mysticmaze3d.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.mysticmaze3d.game"
+        applicationId "com.mysticmaze.city"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes APP_VERSION_CODE (the workflow run number) so every build can update the previous one; local builds use 1.
