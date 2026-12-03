@@ -267,6 +267,7 @@ export class StoryDirector {
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
     this.scene.add(this.cheats.group);
     this.village.colliders.push(...this.cheats.colliders);
+    this.village.sfx = (n, v) => this.cb.onSfx?.(n, v);
 
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, depthWrite: false });
     this.marker = new THREE.Mesh(new THREE.BoxGeometry(0.5, 14, 0.5), markerMat);

@@ -7,11 +7,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, AabbCollider, Village } from './VillageBuilder';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
-import { loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
+import { modelClips, loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 import { createHumanModel } from './HumanModel';
 import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage, hiddenShellSides, shellSideOf, type ShellSide } from './garageLayout';
-import { houseColliders, houseFloors, prepareHouseTemplate } from './HouseInterior';
+import { houseColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
 import type { Body } from './Mobs';
 
 /**
@@ -228,8 +228,63 @@ export function buildCity(): Village {
   // ---- chunks (one road cell each) ----
   type HouseSpot = { x: number; z: number; yaw: number };
   type Floor = AabbCollider & { y: number };
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean; floors: Floor[]; garage: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean; doors: HouseDoor[]; floors: Floor[]; garage: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
+  /** One animated front door: opens when the hero walks up, closes behind him (assets/city/door, clips Open / Close). */
+  type HouseDoor = { mixer: THREE.AnimationMixer; open: THREE.AnimationAction; close: THREE.AnimationAction; isOpen: boolean; cx: number; cz: number; block: AabbCollider };
+  const hooks: { sfx?: (name: string, volume?: number) => void } = {};
   let houseTemplate: THREE.Object3D | null = null;
+  let doorTemplate: THREE.Object3D | null = null;
+  let heroX = 0;
+  let heroZ = 0;
+  let doorT = Number.NaN;
+  const allDoors = () => Array.from(chunks.values()).flatMap((c) => c.doors);
+  const addDoors = (c: Chunk) => {
+    if (!doorTemplate || c.doors.length || !c.housed) return;
+    const clips = modelClips.door ?? [];
+    const oc = clips.find((k) => k.name === 'Open');
+    const cc = clips.find((k) => k.name === 'Close');
+    for (const h of c.houses) {
+      const d = doorTemplate.clone();
+      d.position.set(HOUSE.door.hinge[0], 0.4, HOUSE.door.hinge[1]);
+      const holder = new THREE.Group();
+      holder.position.set(h.x, CURB, h.z);
+      holder.rotation.y = h.yaw;
+      holder.add(d);
+      c.group.add(holder);
+      const mixer = new THREE.AnimationMixer(d);
+      const mk = (clip?: THREE.AnimationClip) => {
+        const a = mixer.clipAction(clip ?? new THREE.AnimationClip('none', 0.01, []));
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+        return a;
+      };
+      const block = houseDoorCollider(h.x, h.z, h.yaw);
+      const [cx, cz] = houseDoorCentre(h.x, h.z, h.yaw);
+      c.colliders.push(block);
+      colliders.push(block);
+      c.doors.push({ mixer, open: mk(oc), close: mk(cc), isOpen: false, cx, cz, block });
+    }
+  };
+  const updateDoors = (dt: number) => {
+    for (const d of allDoors()) {
+      const dist = Math.hypot(heroX - d.cx, heroZ - d.cz);
+      if (!d.isOpen && dist < 3.2) {
+        d.isOpen = true;
+        d.close.stop();
+        d.open.reset().play();
+        const i = colliders.indexOf(d.block);
+        if (i >= 0) colliders.splice(i, 1);
+        hooks.sfx?.('house-door-open', Math.max(0.1, 0.6 - dist * 0.12));
+      } else if (d.isOpen && dist > 5) {
+        d.isOpen = false;
+        d.open.stop();
+        d.close.reset().play();
+        if (!colliders.includes(d.block)) colliders.push(d.block);
+        hooks.sfx?.('house-door-close', Math.max(0.1, 0.6 - dist * 0.08));
+      }
+      d.mixer.update(dt);
+    }
+  };
   const addHouses = (c: Chunk) => {
     if (!houseTemplate || c.housed) return;
     c.housed = true;
@@ -239,6 +294,7 @@ export function buildCity(): Village {
       o.rotation.y = h.yaw;
       c.group.add(o);
     }
+    addDoors(c);
   };
   let garageTemplate: THREE.Object3D | null = null;
   const addGarage = (c: Chunk) => {
@@ -397,7 +453,7 @@ export function buildCity(): Village {
         cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
       }
     }
-    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false, floors, garage: garageBlock };
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false, doors: [], floors, garage: garageBlock };
     if (walls.length) {
       const m = mergeGeometries(walls, false)!;
       walls.forEach((g) => g.dispose());
@@ -440,6 +496,8 @@ export function buildCity(): Village {
   let lastCi = Number.NaN;
   let lastCj = Number.NaN;
   const focus = (fx: number, fz: number) => {
+    heroX = fx;
+    heroZ = fz;
     const ci = Math.max(-G, Math.min(G, Math.round((fx - S / 2) / S)));
     const cj = Math.max(-G, Math.min(G, Math.round((fz - S / 2) / S)));
     const R = CITY.viewCells;
@@ -632,15 +690,16 @@ export function buildCity(): Village {
     heli.userData.rotors = [o.getObjectByName('MainRotor'), o.getObjectByName('TailRotor')];
     heli.visible = true;
   });
-  void loadCityModel('house').then((m) => {
+  void Promise.all([loadCityModel('house'), loadCityModel('door')]).then(([m, door]) => {
+    doorTemplate = door;
     if (m) {
       // cut the doorway, open the door, show the walls from inside, add the furniture (once; HouseInterior.ts)
-      const prepared = prepareHouseTemplate(m);
+      const prepared = prepareHouseTemplate(m, { animatedDoor: !!door });
       geometries.push(...prepared.geometries);
       materials.push(...prepared.materials);
     }
     houseTemplate = m;
-    if (m) chunks.forEach(addHouses);
+    if (m) chunks.forEach((c) => addHouses(c));
   });
   void loadCityModel('garage').then((m) => {
     garageTemplate = m;
@@ -693,7 +752,13 @@ export function buildCity(): Village {
         for (const s of gc.shell) s.part.visible = !hide.has(s.side);
       }
     },
+    set sfx(fn: ((name: string, volume?: number) => void) | undefined) {
+      hooks.sfx = fn;
+    },
     update(t: number) {
+      const dt = Number.isFinite(doorT) ? Math.min(0.1, Math.max(0, t - doorT)) : 0;
+      doorT = t;
+      updateDoors(dt);
       placeCars(t);
       movePeds(t);
     },

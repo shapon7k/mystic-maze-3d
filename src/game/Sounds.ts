@@ -11,6 +11,8 @@ import characterTakingDamage from '../assets/sounds/character-Taking-damage.mp3'
 import chestOpenAndClose from '../assets/sounds/chest-open-and-close.mp3';
 import doorClose from '../assets/sounds/door-close.mp3';
 import doorOpen from '../assets/sounds/door-open.mp3';
+import houseDoorOpen from '../assets/sounds/house-door-open.wav';
+import houseDoorClose from '../assets/sounds/house-door-close.wav';
 import fireBall from '../assets/sounds/fire-ball.mp3';
 import unlockedAchievement from '../assets/sounds/Unlocked_achievement.mp3';
 import eatingFood from '../assets/sounds/eating_food.mp3';
@@ -37,6 +39,8 @@ export const SOUNDS = {
   'chest-open-and-close': chestOpenAndClose,
   'door-close': doorClose,
   'door-open': doorOpen,
+  'house-door-open': houseDoorOpen, // own synthesized sounds (City: no Minecraft assets)
+  'house-door-close': houseDoorClose,
   'fire-ball': fireBall,
   'Unlocked_achievement': unlockedAchievement,
   'eating_food': eatingFood,

@@ -83,6 +83,8 @@ export interface Village {
   movers?(): { x: number; z: number; r: number }[];
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
   focus?(x: number, z: number): void;
+  /** Set by the director: world sounds (door creak ...). */
+  sfx?: (name: string, volume?: number) => void;
   update(time: number): void;
   dispose(): void;
 }

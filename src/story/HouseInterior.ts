@@ -68,6 +68,17 @@ function toWorld(r: Rect, hx: number, hz: number, yaw: number): AabbCollider {
 }
 
 /** World colliders of one house whose model origin is (hx, hz), turned by `yaw` (a multiple of 90 degrees). */
+/** The closed front door as a world collider (house origin hx, hz turned by yaw). The doorway of `houseColliders` is open; this fills it. */
+export function houseDoorCollider(hx: number, hz: number, yaw: number): AabbCollider {
+  return toWorld([HOUSE.door.x0, HOUSE.door.x1, 3.9, 4.2], hx, hz, yaw);
+}
+
+/** World position of the door's middle (where the hero must be close to open it). */
+export function houseDoorCentre(hx: number, hz: number, yaw: number): [number, number] {
+  const c = toWorld([HOUSE.door.x0, HOUSE.door.x1, 4.05, 4.05], hx, hz, yaw);
+  return [(c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2];
+}
+
 export function houseColliders(hx: number, hz: number, yaw: number): AabbCollider[] {
   return SHELL.concat(FURNITURE).map((r) => toWorld(r, hx, hz, yaw));
 }
@@ -145,7 +156,7 @@ function furniture(): THREE.BufferGeometry {
  * Works on the shape of the real file (material names brick / white / door / gold) and leaves the model alone, with a console
  * warning, if the front wall sheet is not found.
  */
-export function prepareHouseTemplate(root: THREE.Object3D): { geometries: THREE.BufferGeometry[]; materials: THREE.Material[] } {
+export function prepareHouseTemplate(root: THREE.Object3D, opts: { animatedDoor?: boolean } = {}): { geometries: THREE.BufferGeometry[]; materials: THREE.Material[] } {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   if (root.userData.housePrepared) return { geometries, materials };
@@ -214,7 +225,10 @@ export function prepareHouseTemplate(root: THREE.Object3D): { geometries: THREE.
 
   // 3. the door (and its knob) swing open, outward, around the left hinge
   const leaf = meshes.filter((m) => named(m, /^(door|gold)$/));
-  if (leaf.length) {
+  if (leaf.length && opts.animatedDoor) {
+    // an animated door model (assets/city/door) is placed by the city builder instead of the baked-in one
+    for (const m of leaf) m.removeFromParent();
+  } else if (leaf.length) {
     const pivot = new THREE.Group();
     pivot.position.set(HOUSE.door.hinge[0], 0, HOUSE.door.hinge[1]);
     root.add(pivot);
