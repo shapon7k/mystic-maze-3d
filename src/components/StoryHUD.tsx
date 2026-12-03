@@ -172,12 +172,73 @@ interface StoryHUDProps {
 }
 
 /** Overlay for story mode: letterbox bars, dialogue box, objective, joystick + look zone while the player steers. */
+/** One held-down on-screen button (multi-touch safe: each button tracks its own pointer). */
+const HoldButton: React.FC<{ label: string; sub: string; className: string; onHold: (down: boolean) => void }> = ({ label, sub, className, onHold }) => {
+  const [down, setDown] = useState(false);
+  const id = useRef<number | null>(null);
+  const set = (d: boolean) => {
+    setDown(d);
+    onHold(d);
+  };
+  return (
+    <button
+      type="button"
+      aria-label={sub}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        id.current = e.pointerId;
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        set(true);
+      }}
+      onPointerUp={(e) => {
+        if (id.current === e.pointerId) set(false);
+      }}
+      onPointerCancel={() => set(false)}
+      onLostPointerCapture={() => set(false)}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`select-none touch-none rounded-2xl border-2 font-extrabold flex flex-col items-center justify-center shadow-lg ${down ? 'scale-95 brightness-125' : ''} ${className}`}
+    >
+      <span className="text-3xl sm:text-4xl leading-none">{label}</span>
+      <span className="text-[10px] sm:text-xs tracking-widest uppercase mt-1">{sub}</span>
+    </button>
+  );
+};
+
+/** Driving pads: LEFT / RIGHT on the left, BRAKE and GAS on the right (they feed the same stick values as the joystick). */
+const DrivePads: React.FC<{ onMove: (x: number, y: number) => void }> = ({ onMove }) => {
+  const moveRef = useRef(onMove);
+  moveRef.current = onMove; // the parent passes a new function every render; the pads must not reset on that
+  const pad = useRef({ l: false, r: false, gas: false, brake: false });
+  const push = () => {
+    const p = pad.current;
+    moveRef.current((p.r ? 1 : 0) - (p.l ? 1 : 0), (p.gas ? 1 : 0) - (p.brake ? 1 : 0));
+  };
+  const hold = (k: 'l' | 'r' | 'gas' | 'brake') => (d: boolean) => {
+    pad.current[k] = d;
+    push();
+  };
+  useEffect(() => () => moveRef.current(0, 0), []);
+  return (
+    <>
+      <div className="absolute bottom-4 left-4 sm:bottom-8 sm:left-8 flex gap-3 pointer-events-auto touch-none z-20">
+        <HoldButton label={'\u25C0'} sub="Left" onHold={hold('l')} className="w-24 h-24 sm:w-28 sm:h-28 bg-slate-800/80 border-slate-400/70 text-white" />
+        <HoldButton label={'\u25B6'} sub="Right" onHold={hold('r')} className="w-24 h-24 sm:w-28 sm:h-28 bg-slate-800/80 border-slate-400/70 text-white" />
+      </div>
+      <div className="absolute bottom-4 right-4 sm:bottom-8 sm:right-8 flex items-end gap-3 pointer-events-auto touch-none z-20">
+        <HoldButton label={'\u25A0'} sub="Brake" onHold={hold('brake')} className="w-20 h-24 sm:w-24 sm:h-28 bg-red-700/80 border-red-300/80 text-white" />
+        <HoldButton label={'\u25B2'} sub="Gas" onHold={hold('gas')} className="w-24 h-32 sm:w-28 sm:h-36 bg-emerald-600/80 border-emerald-200/80 text-white" />
+      </div>
+    </>
+  );
+};
+
 export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
   const [weaponsOpen, setWeaponsOpen] = useState(false);
   const [mapBig, setMapBig] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
   const inFight = !!ui.combat;
   const fightRef = useRef({ weapon: 0 });
   fightRef.current.weapon = ui.combat?.weapon ?? 0;
@@ -272,7 +333,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
           </button>
         )}
         {!ui.end && (
-          <button type="button" aria-label="Exit story" onClick={onExit} className="w-9 h-9 rounded bg-slate-900/80 border border-slate-600/60 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95">
+          <button type="button" aria-label="Exit story" onClick={() => setConfirmExit(true)} className="w-9 h-9 rounded bg-slate-900/80 border border-slate-600/60 text-slate-200 flex items-center justify-center cursor-pointer active:scale-95">
             <X className="w-4 h-4" />
           </button>
         )}
@@ -302,7 +363,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       {/* Objective banner */}
       {ui.map && <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />}
       {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
-        <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-4' : 'bottom-28 sm:bottom-32'}`}>
+        <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-44 sm:bottom-52' : 'bottom-28 sm:bottom-32'}`}>
           {ui.roam.inCar ? 'Get out' : 'Get in car'}
         </button>
       )}
@@ -340,9 +401,24 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       )}
 
       {/* Player control */}
-      {ui.controlling && (
+      {ui.controlling && !inCar && (
         <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 pointer-events-auto touch-none">
           <VirtualJoystick onMove={onMove} />
+        </div>
+      )}
+      {ui.controlling && inCar && <DrivePads onMove={onMove} />}
+
+      {/* Exit confirmation: the cross never ends the game by accident */}
+      {confirmExit && (
+        <div className="absolute inset-0 z-40 bg-black/60 flex items-center justify-center pointer-events-auto">
+          <div className="bg-slate-900 border border-slate-500 rounded-xl px-6 py-5 text-center max-w-xs">
+            <div className="text-white text-lg font-bold mb-1">Leave the game?</div>
+            <div className="text-slate-300 text-sm mb-4">Your progress in this run will be lost.</div>
+            <div className="flex gap-3 justify-center">
+              <button type="button" onClick={() => setConfirmExit(false)} className="px-5 py-2 rounded bg-emerald-600 text-white font-bold cursor-pointer active:scale-95">Keep playing</button>
+              <button type="button" onClick={() => { setConfirmExit(false); onExit(); }} className="px-5 py-2 rounded bg-slate-700 border border-slate-500 text-slate-100 font-bold cursor-pointer active:scale-95">Leave</button>
+            </div>
+          </div>
         </div>
       )}
 
