@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { StoryDirector, StoryCallbacks } from '../story/StoryDirector';
+import { CityDirector } from '../story/CityDirector';
 import { Episode } from '../story/types';
 import { GameState, GameSettings } from '../types/game';
 import { AudioManager } from './AudioManager';
@@ -84,7 +85,8 @@ export class GameEngine {
   public startStory(episode: Episode, callbacks: StoryCallbacks) {
     this.endStory();
     const size = this.renderer.getSize(new THREE.Vector2());
-    this.story = new StoryDirector(episode, {
+    // CityDirector = StoryDirector + a camera that follows the helicopter's height
+    this.story = new CityDirector(episode, {
       aspect: size.y > 0 ? size.x / size.y : 1.7,
       callbacks,
     });
