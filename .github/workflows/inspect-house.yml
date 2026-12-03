@@ -1,12 +1,14 @@
 name: Inspect house model
 
-# One-off helper for the branch fix/house-interior: reads src/assets/city/house/uk_house.glb and commits Docs/house-model-report.md
-# (meshes + a top-down map of the walls at walking height) so the house colliders can leave the door and the rooms walkable.
+# One-off helper for the branch fix/house-interior: reads src/assets/city/house/uk_house.glb and commits Docs/house-model-report.md and
+# Docs/house-planes-report.md (meshes, a top-down map of the walls at walking height, the big flat faces) so the house colliders can leave
+# the door and the rooms walkable.
 on:
   push:
     branches: [fix/house-interior]
     paths:
       - 'tools/inspect-house.mjs'
+      - 'tools/inspect-house-planes.mjs'
       - '.github/workflows/inspect-house.yml'
   workflow_dispatch:
 
@@ -33,18 +35,20 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Inspect the house model
-        run: node tools/inspect-house.mjs
+        run: |
+          node tools/inspect-house.mjs > /dev/null
+          node tools/inspect-house-planes.mjs > /dev/null
 
-      - name: Commit the report
+      - name: Commit the reports
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Docs/house-model-report.md
+          git add Docs/house-model-report.md Docs/house-planes-report.md
           if git diff --cached --quiet; then
             echo "No change."
             exit 0
           fi
-          git commit -m "docs: house model report (meshes + walking-height map)"
+          git commit -m "docs: house model reports"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
