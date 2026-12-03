@@ -1,0 +1,97 @@
+name: Unzip city models
+
+# assets-upload/city-models.zip (helicopter, UK style house, character model)
+# push করলেই এটা unzip করে src/assets/city/ এ সাজিয়ে main এ commit করে, তারপর zip মুছে ফেলে।
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets-upload/city-models.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unzip-city-models
+  cancel-in-progress: false
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check zip exists
+        id: check
+        run: |
+          if [ -f assets-upload/city-models.zip ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::assets-upload/city-models.zip পাওয়া যায়নি, কিছু করার নেই।"
+          fi
+
+      - name: Unzip and sort into src/assets/city
+        if: steps.check.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          unzip -q assets-upload/city-models.zip -d "$TMP"
+          rm -rf "$TMP/__MACOSX"
+          find "$TMP" -name '.DS_Store' -delete
+
+          # zip এ একটাই wrapper folder থাকলে সেটা বাদ দিয়ে ভিতরে ঢোকো
+          while [ "$(find "$TMP" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] \
+                && [ -d "$(find "$TMP" -mindepth 1 -maxdepth 1)" ]; do
+            TMP="$(find "$TMP" -mindepth 1 -maxdepth 1)"
+          done
+
+          OUT=src/assets/city
+          mkdir -p "$OUT/helicopter" "$OUT/house" "$OUT/character"
+
+          # ফাইলের path/নামের শব্দ দেখে ঠিক ফোল্ডারে পাঠাও (helicopter, house, character)
+          # কোনো শব্দ না মিললে unsorted এ যায়, নিচে warning দেখাবে।
+          while IFS= read -r -d '' f; do
+            rel="${f#"$TMP"/}"
+            lower="$(echo "$rel" | tr '[:upper:]' '[:lower:]')"
+            case "$lower" in
+              *heli*|*chopper*)                         kind=helicopter ;;
+              *house*|*home*|*cottage*|*terrace*|*uk*)  kind=house ;;
+              *char*|*player*|*person*|*human*|*hero*)  kind=character ;;
+              *)                                        kind=unsorted ;;
+            esac
+            # ফোল্ডারের নাম আগেই kind এর সমান হলে সেটা আবার বসাব না
+            first="${rel%%/*}"
+            if [ "$rel" != "$first" ] && [ "$(echo "$first" | tr '[:upper:]' '[:lower:]')" = "$kind" ]; then
+              rel="${rel#*/}"
+            fi
+            dest="$OUT/$kind/$rel"
+            mkdir -p "$(dirname "$dest")"
+            mv "$f" "$dest"
+          done < <(find "$TMP" -type f -print0)
+
+          echo "---- src/assets/city ----"
+          find "$OUT" -type f | sort
+          if [ -d "$OUT/unsorted" ]; then
+            echo "::warning::কিছু ফাইল নাম দেখে ঠিক করা যায়নি, সেগুলো src/assets/city/unsorted/ এ আছে। হাতে সরিয়ে নাও।"
+          fi
+          # খালি ফোল্ডার মুছে ফেলো
+          find "$OUT" -type d -empty -delete
+
+      - name: Commit files and remove zip
+        if: steps.check.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A src/assets/city
+          git rm -f assets-upload/city-models.zip
+          if git diff --cached --quiet; then
+            echo "কোনো পরিবর্তন নেই।"
+            exit 0
+          fi
+          git commit -m "chore: unzip city models (helicopter, UK house, character) and remove zip"
+          git pull --rebase origin main
+          git push origin HEAD:main
