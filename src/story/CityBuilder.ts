@@ -9,6 +9,8 @@ import { rng, AabbCollider, Village } from './VillageBuilder';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
+import { createHumanModel } from './HumanModel';
+import type { Body } from './Mobs';
 
 /**
  * A GTA-style OPEN-WORLD city: a big finite map (about 576 m square, walkable bounds +-288, perimeter wall) made of
@@ -16,6 +18,10 @@ import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from
  * so the map stays light on a phone. Each cell is generated from its coordinates (towers, shops, parks, plazas, lamps,
  * crosswalks), so the city is always the same. Traffic and pedestrians are a small pool that follows the player along the
  * avenues, all scripted. `map` feeds the minimap, `movers()` the traffic obstacles used by `drive`.
+ *
+ * Solid things: buildings, trees, the perimeter wall AND the street lamps (each lamp post has a small collider, so a car stops at it).
+ * Traffic cars brake for the hero when he stands (or drives) in front of them in their lane, and stop before him.
+ * Pedestrians are clones of the main character (the realistic human, HumanModel.ts), not blocky figures.
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
 export const HELI = { cell: [0, -1] as [number, number], pad: [20, -20] as [number, number] };
@@ -340,9 +346,10 @@ export function buildCity(): Village {
         }
       }
       // street lamps on the sidewalk corners
-      // (well inside the sidewalk, never on the road or the crosswalks)
+      // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
       for (const [px, pz] of [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]]) {
         stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
+        cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
       }
     }
     const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false };
@@ -453,15 +460,22 @@ export function buildCity(): Village {
   let fz = 0;
   const trafficPos = slots.map(() => ({ x: 0, z: 0 }));
   let nowT = 0;
+  /** A braking car loses time: `delay` grows while `ease` < 1, so the car slows down and stops in front of the hero. */
+  const delay: number[] = slots.map(() => 0);
+  const ease: number[] = slots.map(() => 1);
+  let lastT = 0;
   const placeCars = (t: number) => {
+    const dt = Math.max(0, Math.min(0.1, t - lastT));
+    lastT = t;
     nowT = t;
     slots.forEach((s, n) => {
+      const te = t - delay[n];
       // each pool car serves the avenue (nearest index + offset), where offset in {-1,0,1} is fixed by the pool slot
       const across = s.axis === 'x' ? fz : fx;
       const along = s.axis === 'x' ? fx : fz;
       const ni = Math.round(across / S);
       const k = Math.max(-G, Math.min(G, ni + s.slot - 1));
-      const base = hash(k, s.axis === 'x' ? 1 : 2, s.dir) * P + t * (7 + hash(k, s.slot, s.dir) * 5) * s.dir;
+      const base = hash(k, s.axis === 'x' ? 1 : 2, s.dir) * P + te * (7 + hash(k, s.slot, s.dir) * 5) * s.dir;
       const p = base - P * Math.round((base - along) / P);
       const lane = S * k + 2.5 * s.dir * (s.axis === 'x' ? 1 : -1);
       const x = s.axis === 'x' ? p : lane;
@@ -469,6 +483,16 @@ export function buildCity(): Village {
       s.car.position.set(x, 0, z);
       heads[n] = s.axis === 'x' ? (s.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : s.dir === 1 ? Math.PI : 0;
       s.car.rotation.y = heads[n];
+      // brake for the hero (on foot, or in his car) when he is in front of this car in its lane: it slows down and stops about 3.5 m short
+      const ffx = -Math.sin(heads[n]);
+      const ffz = -Math.cos(heads[n]);
+      const rx = fx - x;
+      const rz = fz - z;
+      const ahead = rx * ffx + rz * ffz;
+      const lat = Math.abs(-rx * ffz + rz * ffx);
+      const want = ahead > 0 && ahead < 16 && lat < 2 ? Math.max(0, Math.min(1, (ahead - 5.5) / 9)) : 1;
+      ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
+      delay[n] += (1 - ease[n]) * dt;
       const gone = t < takenUntil[n];
       s.car.visible = !gone;
       movers[n].x = gone ? 1e6 : x;
@@ -478,48 +502,29 @@ export function buildCity(): Village {
     });
   };
 
-  // ---- pedestrians: 12 strollers on the sidewalks of the nearest avenues ----
-  const pedGeos: THREE.BufferGeometry[] = [];
-  const pedMats: THREE.Material[] = [];
-  type Ped = { g: THREE.Group; legs: THREE.Object3D[]; axis: 'x' | 'z'; side: 1 | -1; slot: number };
+  // ---- pedestrians: 12 strollers on the sidewalks of the nearest avenues. Each one is a clone of the main character
+  // (the realistic human, HumanModel.ts); only those within 90 m of the player are shown and animated (light on a phone). ----
+  type Ped = { body: Body; axis: 'x' | 'z'; side: 1 | -1; slot: number };
   const peds: Ped[] = [];
   const pedDownUntil: number[] = [];
   const pedPos: { x: number; z: number }[] = [];
-  const shirts = [0xd33a3a, 0x3a7ad3, 0xe8c030, 0x2e9e5b, 0xf0f0f0, 0xb04ad3];
-  const skinTones = [0xf0c8a0, 0xc68642, 0x8d5524, 0xe0ac69];
   for (const axis of ['x', 'z'] as const) {
     for (const side of [1, -1] as const) {
       for (let slot = 0; slot < 3; slot++) {
-        const i = peds.length;
-        const g = new THREE.Group();
-        const mk = (w: number, h: number, d: number, y: number, col: number) => {
-          const geo = new THREE.BoxGeometry(w, h, d);
-          const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
-          pedGeos.push(geo);
-          pedMats.push(mat);
-          const m = new THREE.Mesh(geo, mat);
-          m.position.y = y;
-          return m;
-        };
-        g.add(mk(0.5, 0.7, 0.25, 1.15, shirts[i % shirts.length]));
-        g.add(mk(0.4, 0.4, 0.4, 1.75, skinTones[i % skinTones.length]));
-        const legs: THREE.Object3D[] = [];
-        for (const sx of [-0.13, 0.13]) {
-          const pivot = new THREE.Group();
-          pivot.position.set(sx, 0.8, 0);
-          pivot.add(mk(0.2, 0.8, 0.2, -0.4, 0x2b3a55));
-          g.add(pivot);
-          legs.push(pivot);
-        }
-        group.add(g);
-        peds.push({ g, legs, axis, side, slot });
+        const body = createHumanModel();
+        body.root.visible = false;
+        group.add(body.root);
+        peds.push({ body, axis, side, slot });
         pedDownUntil.push(0);
         pedPos.push({ x: 0, z: 0 });
       }
     }
   }
+  let lastPedT = 0;
   const movePeds = (t: number) => {
     const PW = 200;
+    const dt = Math.max(0, Math.min(0.1, t - lastPedT));
+    lastPedT = t;
     peds.forEach((p, pi) => {
       const across = p.axis === 'x' ? fz : fx;
       const along = p.axis === 'x' ? fx : fz;
@@ -529,14 +534,17 @@ export function buildCity(): Village {
       const base = hash(k, p.slot + 9, p.side) * PW + t * speed * dir;
       const q = base - PW * Math.round((base - along) / PW);
       const fixed = S * k + p.side * (H + 1.6);
-      p.g.position.set(p.axis === 'x' ? q : fixed, CURB, p.axis === 'x' ? fixed : q);
-      p.g.rotation.y = p.axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : dir > 0 ? 0 : Math.PI;
-      const sw = Math.sin(t * 6 * speed + p.slot) * 0.7;
-      p.legs[0].rotation.x = sw;
-      p.legs[1].rotation.x = -sw;
-      p.g.visible = t >= pedDownUntil[pi];
-      pedPos[pi].x = p.g.position.x;
-      pedPos[pi].z = p.g.position.z;
+      const x = p.axis === 'x' ? q : fixed;
+      const z = p.axis === 'x' ? fixed : q;
+      pedPos[pi].x = x;
+      pedPos[pi].z = z;
+      const alive = t >= pedDownUntil[pi];
+      const near = Math.hypot(x - fx, z - fz) < 90;
+      p.body.root.visible = alive && near;
+      if (alive && near) {
+        p.body.update(dt, x, z, 0, speed, true, false, p.axis === 'x' ? dir : 0, p.axis === 'z' ? dir : 0, false);
+        p.body.root.position.y = CURB; // the sidewalk is a kerb high
+      }
     });
   };
 
@@ -621,8 +629,7 @@ export function buildCity(): Village {
         c.geometries.forEach((g) => g.dispose());
         c.materials.forEach((m) => m.dispose());
       });
-      pedGeos.forEach((g) => g.dispose());
-      pedMats.forEach((m) => m.dispose());
+      peds.forEach((p) => p.body.dispose());
     },
   };
 }
