@@ -50,7 +50,7 @@ describe('City Missions', () => {
     const m = st.map!;
     expect(m).toBeTruthy();
     expect(m.inCar).toBe(false);
-    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage']);
+    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad']);
     const school = m.landmarks.find((l) => l.id === 'school')!;
     expect(school.x).toBeGreaterThan(SCHOOL.x0);
     expect(school.x).toBeLessThan(SCHOOL.x1);
@@ -159,6 +159,30 @@ describe('City Missions', () => {
     expect(untilObjective('Free roam')).toBe(true);
     tick(0.3);
     expect(st.roam).toBeTruthy();
+
+    // the helicopter (its glTF does not load in tests, so show the stand-in): take off by going forward, land by stopping
+    const heli = d.village.props.heli;
+    heli.visible = true;
+    hero().x = heli.position.x + 3;
+    hero().z = heli.position.z;
+    tick(0.3);
+    sd.interact();
+    tick(0.2);
+    expect(st.roam?.inCar).toBe(true);
+    sd.setMove(0, 1);
+    tick(7);
+    expect(heli.position.y).toBeGreaterThan(8);
+    sd.interact(); // too high to get out
+    tick(0.2);
+    expect(st.roam?.inCar).toBe(true);
+    sd.setMove(0, -1);
+    tick(10);
+    sd.setMove(0, 0);
+    tick(6);
+    expect(heli.position.y).toBeLessThan(1.5);
+    sd.interact();
+    tick(0.5);
+    expect(st.roam?.inCar).toBe(false);
   });
 
   it('every mission target is on the map and on open ground', () => {

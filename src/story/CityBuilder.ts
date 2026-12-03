@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, AabbCollider, Village } from './VillageBuilder';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
+import { loadCityModel } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 
 /**
@@ -16,6 +17,9 @@ import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from
  * crosswalks), so the city is always the same. Traffic and pedestrians are a small pool that follows the player along the
  * avenues, all scripted. `map` feeds the minimap, `movers()` the traffic obstacles used by `drive`.
  */
+/** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
+export const HELI = { cell: [0, -1] as [number, number], pad: [20, -20] as [number, number] };
+
 export const CITY = { spacing: 40, roadHalf: 5, grid: 7, bounds: 288, viewCells: 3 } as const;
 
 export type CarParts = { group: THREE.Group; geometries: THREE.BufferGeometry[]; materials: THREE.Material[] };
@@ -214,7 +218,19 @@ export function buildCity(): Village {
   const permanent = colliders.length;
 
   // ---- chunks (one road cell each) ----
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][] };
+  type HouseSpot = { x: number; z: number; yaw: number };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean };
+  let houseTemplate: THREE.Object3D | null = null;
+  const addHouses = (c: Chunk) => {
+    if (!houseTemplate || c.housed) return;
+    c.housed = true;
+    for (const h of c.houses) {
+      const o = houseTemplate.clone();
+      o.position.set(h.x, CURB, h.z);
+      o.rotation.y = h.yaw;
+      c.group.add(o);
+    }
+  };
   const chunks = new Map<string, Chunk>();
   const buildChunk = (i: number, j: number): Chunk => {
     const r = rng((i + 40) * 1009 + (j + 40) * 31 + 7);
@@ -222,6 +238,7 @@ export function buildCity(): Village {
     const walls: THREE.BufferGeometry[] = [];
     const cols: AabbCollider[] = [];
     const rects: number[][] = [];
+    const houses: HouseSpot[] = [];
     let schoolGlow: THREE.BufferGeometry[] = [];
     let schoolSigns: SchoolSign[] = [];
     const x0 = S * i;
@@ -254,6 +271,8 @@ export function buildCity(): Village {
       const downtown = Math.exp(-Math.hypot(cxm, czm) / 170);
       const kind = r();
       const spawnBlock = i === -1 && j === 0;
+      const heliBlock = i === HELI.cell[0] && j === HELI.cell[1];
+      const suburb = !spawnBlock && !heliBlock && !(i === SCHOOL.cell[0] && j === SCHOOL.cell[1]) && downtown < 0.45 && hash(i, j, 77) < 0.6;
       const tower = (ax0: number, az0: number, ax1: number, az1: number, shop: boolean) => {
         const h = shop ? 5 + r() * 5 : 9 + r() * 12 + downtown * r() * 38;
         walls.push(wallGeo(ax0, az0, ax1, az1, h, wallColors[Math.floor(r() * wallColors.length)]));
@@ -271,6 +290,22 @@ export function buildCity(): Village {
         rects.push(school.rect);
         schoolGlow = school.glow;
         schoolSigns = school.signs;
+      } else if (heliBlock) {
+        // the helipad: a concrete apron with a big H (the helicopter stands on it)
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x8d9096));
+        stat.push(flatGeo(cxm - 7, czm - 7, cxm + 7, czm + 7, CURB + 0.05, 0x3f4349));
+        stat.push(flatGeo(cxm - 4.2, czm - 4.5, cxm - 3.2, czm + 4.5, CURB + 0.07, 0xf2f2f2), flatGeo(cxm + 3.2, czm - 4.5, cxm + 4.2, czm + 4.5, CURB + 0.07, 0xf2f2f2), flatGeo(cxm - 3.2, czm - 0.5, cxm + 3.2, czm + 0.5, CURB + 0.07, 0xf2f2f2));
+      } else if (suburb) {
+        // a UK style house with a lawn and a garden wall (glTF, see CityModels.ts)
+        stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x55a040));
+        const yaw = (Math.floor(hash(i, j, 5) * 4) * Math.PI) / 2;
+        const dz = 3.5; // the model's footprint centre is 3.5 m in front of its origin (z -6..13)
+        houses.push({ x: cxm - Math.sin(yaw) * dz, z: czm - Math.cos(yaw) * dz, yaw });
+        const sideways = Math.abs(Math.sin(yaw)) > 0.5;
+        const ex = sideways ? 9.5 : 9;
+        const ez = sideways ? 9 : 9.5;
+        cols.push({ minX: cxm - ex + 0.3, maxX: cxm + ex - 0.3, minZ: czm - ez + 0.3, maxZ: czm + ez - 0.3 });
+        rects.push([cxm - ex, czm - ez, cxm + ex, czm + ez]);
       } else if (!spawnBlock && kind < 0.12) {
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x4f9a3a)); // park
         for (let t = 0; t < 7; t++) {
@@ -310,7 +345,7 @@ export function buildCity(): Village {
         stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
       }
     }
-    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects };
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, housed: false };
     if (walls.length) {
       const m = mergeGeometries(walls, false)!;
       walls.forEach((g) => g.dispose());
@@ -367,6 +402,7 @@ export function buildCity(): Village {
       const c = buildChunk(i, j);
       chunks.set(`${i},${j}`, c);
       group.add(c.group);
+      addHouses(c);
       changed = true;
     }
     if (changed || ci !== lastCi || cj !== lastCj) {
@@ -500,6 +536,25 @@ export function buildCity(): Village {
   own.group.rotation.y = Math.PI / 2;
   group.add(own.group);
 
+  // the helicopter on the helipad (glTF, loaded in the background; hidden until it is there)
+  const heli = new THREE.Group();
+  heli.position.set(HELI.pad[0], CURB + 0.05, HELI.pad[1]);
+  heli.visible = false;
+  group.add(heli);
+  void loadCityModel('heli').then((m) => {
+    if (!m) return;
+    const o = m.clone();
+    o.rotation.y = Math.PI; // the model's nose is +Z, the car convention is -Z
+    o.position.y = 1.145;
+    heli.add(o);
+    heli.userData.rotors = [o.getObjectByName('MainRotor'), o.getObjectByName('TailRotor')];
+    heli.visible = true;
+  });
+  void loadCityModel('house').then((m) => {
+    houseTemplate = m;
+    if (m) chunks.forEach(addHouses);
+  });
+
   focus(-17, 6);
   placeCars(0);
   movePeds(0);
@@ -508,10 +563,11 @@ export function buildCity(): Village {
     group,
     colliders,
     bounds: B,
-    props: { garageCar: own.group },
+    props: { garageCar: own.group, heli },
     landmarks: [
       { id: 'school', label: 'School', x: (SCHOOL.x0 + SCHOOL.x1) / 2, z: (SCHOOL.z0 + SCHOOL.z1) / 2, icon: '\u{1F3EB}' },
       { id: 'garage', label: 'Car Garage', x: -21, z: 4.3, icon: '\u{1F697}' },
+      { id: 'helipad', label: 'Helipad', x: HELI.pad[0], z: HELI.pad[1], icon: '\u{1F681}' },
     ],
     heightAt(x: number, z: number) {
       const mx = (((x % S) + S) % S);

@@ -13,7 +13,7 @@ import { buildCity, createCar as createCityCar } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
-import { OpenWorld, CAR_STATS, WorldUi } from './OpenWorld';
+import { OpenWorld, CAR_STATS, HELI_STATS, WorldUi } from './OpenWorld';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
@@ -347,9 +347,10 @@ export class StoryDirector {
     if (v > 0.03) this.cb.onSfx?.(name, v);
   }
 
-  private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle } | null = null;
+  private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' } | null = null;
+  private heliUsed = false;
   /** Cars the hero left standing (any of them can be entered again). */
-  private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle }[] = [];
+  private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' }[] = [];
   private world: OpenWorld | null = null;
   private dayClock = 0;
   private wantInteract = false;
@@ -1201,6 +1202,8 @@ export class StoryDirector {
       if (bi >= 0) return { kind: 'parked' as const, i: bi };
       const prop = beat.car.prop ? this.village.props[beat.car.prop] : null;
       if (this.parkedCars.length === 0 && !this.roamCar && (!prop || prop.visible) && Math.hypot(hx - beat.car.at[0], hz - beat.car.at[1]) < 4.5) return { kind: 'start' as const, i: 0 };
+      const hp = this.village.props.heli;
+      if (hp && hp.visible && !this.heliUsed && Math.hypot(hx - hp.position.x, hz - hp.position.z) < 6) return { kind: 'heli' as const, i: 0 };
       const ti = world.nearTraffic(hx, hz, 5.5);
       if (ti >= 0) return { kind: 'traffic' as const, i: ti };
       return null;
@@ -1253,6 +1256,11 @@ export class StoryDirector {
             this.scene.add(parts.group);
             this.roamCar = { group: parts.group, x: c.x, z: c.z, h: c.h, style: c.style };
             this.cb.onToast?.('Carjacked!');
+          } else if (near.kind === 'heli') {
+            const hp = this.village.props.heli;
+            this.heliUsed = true;
+            this.roamCar = { group: hp as THREE.Group, x: hp.position.x, z: hp.position.z, h: 0, style: 'heli' };
+            this.cb.onToast?.('Helicopter: go forward to take off, faster = higher, stop to land');
           } else this.roamCar = null;
           inner = this.beginDrive(driveBeat, true);
           this.cb.onRoam?.({ inCar: true, canEnter: true });
@@ -1451,8 +1459,11 @@ export class StoryDirector {
       car = parts.group;
     }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
-    const style: CarStyle = reuse ? reuse.style : 'sedan';
-    const stats = CAR_STATS[style];
+    const style: CarStyle | 'heli' = reuse ? reuse.style : 'sedan';
+    const air = style === 'heli';
+    const stats = air ? HELI_STATS : CAR_STATS[style];
+    let alt = 0; // helicopter height above the ground
+    if (air) car.rotation.order = 'YXZ';
     let h = reuse ? reuse.h : (beat.car.yaw ?? 0); // heading: forward = (-sin h, -cos h)
     let cx = reuse ? reuse.x : beat.car.at[0];
     let cz = reuse ? reuse.z : beat.car.at[1];
@@ -1524,7 +1535,7 @@ export class StoryDirector {
     this.heroVy = 0;
     this.yaw = h;
     this.pitch = 0.3;
-    this.camDist = 8.5;
+    this.camDist = air ? 15 : 8.5;
     this.blend = 0;
     this.cb.onControl?.(true);
     this.cb.onObjective?.(objective());
@@ -1541,9 +1552,15 @@ export class StoryDirector {
       const steer = this.moveX;
       if (gas > 0.05) speed += gas * stats.acc * dt;
       else if (gas < -0.05) speed += gas * (speed > 0 ? 24 : 9) * dt;
-      else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 6 * dt);
+      else speed -= Math.sign(speed) * Math.min(Math.abs(speed), (air ? 4 : 6) * dt);
       speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
-      h -= steer * 1.9 * Math.min(1, Math.abs(speed) / 5) * Math.sign(speed) * dt;
+      if (air) h -= steer * 1.5 * dt;
+      else h -= steer * 1.9 * Math.min(1, Math.abs(speed) / 5) * Math.sign(speed) * dt;
+      if (air) {
+        // faster = higher; at a standstill the helicopter settles back on the ground
+        const target = Math.max(0, Math.min(46, (speed - 3) * 2.6));
+        alt += Math.max(-9 * dt, Math.min(9 * dt, target - alt));
+      }
       cx += -Math.sin(h) * speed * dt;
       cz += -Math.cos(h) * speed * dt;
       const b = this.village.bounds - 1.5;
@@ -1554,10 +1571,11 @@ export class StoryDirector {
       const bz = cz;
       fake.x = cx;
       fake.z = cz;
-      this.pushOut(fake, 1.35);
+      const low = !air || alt < 8; // above the rooftops nothing blocks the helicopter
+      if (low) this.pushOut(fake, air ? 3 : 1.35);
       cx = fake.x;
       cz = fake.z;
-      for (const m of this.village.movers?.() ?? []) {
+      for (const m of low && !air ? this.village.movers?.() ?? [] : []) {
         const dx = cx - m.x;
         const dz = cz - m.z;
         const d = Math.hypot(dx, dz);
@@ -1578,16 +1596,23 @@ export class StoryDirector {
           bumpCd = 0.6;
         }
       }
-      car.position.set(cx, 0, cz);
+      car.position.set(cx, alt, cz);
       car.rotation.y = h;
-      car.rotation.z = -steer * Math.min(1, Math.abs(speed) / 14) * 0.05;
+      if (air) {
+        car.rotation.x = -Math.max(0, speed / HELI_STATS.max) * 0.22;
+        car.rotation.z = -steer * 0.18;
+        const rotors = car.userData.rotors as (THREE.Object3D | null)[] | undefined;
+        const spin = (6 + Math.min(1, Math.abs(speed) / 8 + alt / 4) * 26) * dt;
+        if (rotors?.[0]) rotors[0].rotation.y += spin;
+        if (rotors?.[1]) rotors[1].rotation.x += spin * 1.4;
+      } else car.rotation.z = -steer * Math.min(1, Math.abs(speed) / 14) * 0.05;
       hero.x = cx;
       hero.z = cz;
       hero.moving = 0;
       hero.walk = null;
       // the camera swings in behind the car
       this.yaw += angleDiff(h, this.yaw) * Math.min(1, dt * 3.2);
-      this.pitch = 0.3;
+      this.pitch = air ? 0.38 : 0.3;
 
       for (const g of goals) {
         if (g.done || !g.grp.visible) continue;
@@ -1606,7 +1631,11 @@ export class StoryDirector {
       }
       if (free && this.world) {
         this.world.track(cx, cz);
-        this.world.update(dt, { x: cx, z: cz }, Math.abs(speed));
+        this.world.update(dt, { x: cx, z: cz }, Math.abs(speed), air && alt > 3);
+      }
+      if (air && this.wantInteract && alt > 1.5) {
+        this.wantInteract = false;
+        this.cb.onToast?.('Land first: stop the helicopter');
       }
       if (free ? this.wantInteract || this.world?.peekBusted() : goals.every((g) => g.done)) {
         this.wantInteract = false;
@@ -1629,6 +1658,7 @@ export class StoryDirector {
           });
         });
         car.rotation.z = 0;
+        car.rotation.x = 0;
         this.camDist = CAM_DIST;
         this.controlling = false;
         this.moveX = this.moveY = 0;

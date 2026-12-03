@@ -17,6 +17,9 @@ export const CAR_STATS: Record<CarStyle, { max: number; acc: number; label: stri
   pickup: { max: 14, acc: 11, label: 'Pickup' },
 };
 
+/** The helicopter: flies by speed (see `beginDrive`): faster = higher, stop = land. */
+export const HELI_STATS = { max: 30, acc: 12, label: 'Helicopter' };
+
 export interface WorldUi {
   cash: number;
   stars: number;
@@ -249,14 +252,14 @@ export class OpenWorld {
   }
 
   /** `car` = the driven car's speed (m/s), or null on foot. */
-  update(dt: number, hero: { x: number; z: number }, car: number | null) {
+  update(dt: number, hero: { x: number; z: number }, car: number | null, airborne = false) {
     this.t += dt;
     this.rammedCd -= dt;
     this.trafficCd -= dt;
     this.depotCd -= dt;
     this.updateBills(dt, hero);
-    this.updatePeds(hero, car);
-    this.updatePolice(dt, hero, car);
+    if (!airborne) this.updatePeds(hero, car);
+    this.updatePolice(dt, hero, airborne ? 99 : car);
     this.updateJob(dt, hero);
     this.updateRain(dt, hero);
     this.uiT -= dt;

@@ -13,3 +13,8 @@
 | Rain | Dry 2-4 min, rain 1-2 min; fog thickens and the light dims. |
 
 Tests: `tests/openworld.test.ts`. Next ideas: shops / ATM, bikes and helicopters, a bigger city with districts.
+
+## City models (src/assets/city, from Docs/assets-pack/models_pack.zip)
+- **UK house** (`house/uk_house.glb`, 18 x 19 m): outer blocks (about 60% beyond ~140 m from the centre) become lawns with one house each, turned 0/90/180/270 degrees, with a collider and a minimap rectangle. Loaded in the background by `CityModels.ts`; chunks that were built before the file arrived get their houses when it loads.
+- **Helicopter** (`helicopter/helicopter.glb`): stands on the Helipad (cell 0,-1, pad at 20,-20, marked on the minimap). Walk up and tap Get in. Forward = take off, faster = higher (up to 46 m), stop = land; you can only get out when landed. Above 8 m it flies over the rooftops. In the air police cannot bust you and you cannot hit pedestrians. Rotors spin by speed.
+- The Minecraft-skin character in the pack is not used (City map rule: no Minecraft designs).
