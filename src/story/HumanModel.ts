@@ -9,6 +9,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { PlayerCharacter } from '../game/PlayerCharacter';
 import type { Body } from './Mobs';
 import humansUrl from '../assets/models/character/character_animated_pack/character_animated.glb?url';
+import { buildClip, WALK_CLIP, RUN_CLIP } from './walkRunClips';
 
 /**
  * A realistic rigged human ("Jack", src/assets/models/character/character_animated_pack/character_animated.glb: 9 skinned meshes,
@@ -54,16 +55,15 @@ export interface HumanBody extends Body {
 
 const FADE = 0.2; // crossfade between base clips (seconds)
 const FADE_ONCE = 0.1; // blend into / out of a one-shot clip
-const WALK_SPEED = 1.5; // m/s the Walk clip's feet match
-const RUN_SPEED = 4.5; // m/s the Run clip's feet match
+const WALK_SPEED = WALK_CLIP.speed; // m/s the Walk clip's feet match
+const RUN_SPEED = RUN_CLIP.speed; // m/s the Run clip's feet match
 /** Ground speed (m/s) each locomotion clip was authored for, slowest first: the clip closest to the real speed is played. */
 const LOCOMOTION: { clip: HumanClip; speed: number }[] = [
-  { clip: 'Stroll', speed: 0.7 },
   { clip: 'Walk', speed: WALK_SPEED },
-  { clip: 'Jog', speed: 2.4 },
   { clip: 'Run', speed: RUN_SPEED },
 ];
-const SPRINT_SPEED = 5.5; // the Sprint clip (sprinting falls back to Run when the file has no Sprint)
+/** Old locomotion clips of the glb: not used any more, Walk and Run come from walkRunClips.ts. */
+const OLD_CLIPS = new Set(['Walk', 'Run', 'Stroll', 'Walk_Natural', 'Jog', 'Run_InPlace', 'Sprint']);
 const EMOTES: HumanClip[] = ['Wave', 'Jump']; // emote 0 = wave, 1 = a cheer hop
 const JUMP_RISE = 0.22; // metres above the ground that count as a jump (the kerb is 0.14)
 const ATTACK_SCALE: Partial<Record<HumanClip, number>> = { Attack_Punch_Combo: 1.6, Attack_Kick: 1.5, Attack_Heavy_Swing: 1.5 };
@@ -213,7 +213,8 @@ class HumanModel implements HumanBody {
     mixer.addEventListener('finished', ((e: { action: THREE.AnimationAction }) => {
       if (e.action === this.oneShot && this.oneShotKind !== 'death') this.endOneShot();
     }) as never);
-    for (const c of templateClips) this.actions.set(c.name, mixer.clipAction(c));
+    const clips = [...templateClips.filter((c) => !OLD_CLIPS.has(c.name)), buildClip(WALK_CLIP), buildClip(RUN_CLIP)];
+    for (const c of clips) this.actions.set(c.name, mixer.clipAction(c));
     this.mixer = mixer;
     live++;
     this.ready = true;
@@ -345,7 +346,7 @@ class HumanModel implements HumanBody {
 
   // ---------------------------------------------------------------- animation control
 
-  /** Chooses Idle / Stroll / Walk / Jog / Run / Sprint / Crouch_Idle from the movement and crossfades to it. */
+  /** Chooses Idle / Walk / Run / Crouch_Idle from the movement and crossfades to it. */
   private pickBase(walking: boolean, speed: number, sprinting: boolean) {
     let name: HumanClip;
     let scale = 1;
@@ -354,9 +355,8 @@ class HumanModel implements HumanBody {
     } else if (!walking) {
       name = 'Idle';
     } else if (sprinting) {
-      const fast = this.actions.has('Sprint');
-      name = fast ? 'Sprint' : 'Run';
-      scale = clamp(speed / (fast ? SPRINT_SPEED : RUN_SPEED), 0.7, 1.5);
+      name = 'Run';
+      scale = clamp(speed / RUN_SPEED, 0.7, 1.5);
     } else {
       // the authored speed closest to the real one (log scale), playback speed matched so the feet do not slide
       let nat = WALK_SPEED;
@@ -371,7 +371,7 @@ class HumanModel implements HumanBody {
           nat = l.speed;
         }
       }
-      scale = clamp(speed / nat, 0.6, 1.6);
+      scale = clamp(speed / nat, 0.5, 2);
     }
     const next = this.actions.get(name);
     if (!next) return;
