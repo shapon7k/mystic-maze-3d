@@ -13,6 +13,8 @@ import { buildCity, createCar as createCityCar } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
+import { OpenWorld, CAR_STATS, WorldUi } from './OpenWorld';
+import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
 import { Beat, Episode, Shot, Vec2 } from './types';
 import { mobVoiceGain, ATTACK_HIT_DELAY, AIM_ASSIST, CombatUi, DODGE_COOLDOWN, DODGE_DISTANCE, DODGE_TIME, FoeStats, HERO_MAX_HP, HeroTimers, foeStats, healedAfterFight, inCone, takeDamage, weaponStats } from './Combat';
@@ -38,6 +40,8 @@ export interface StoryCallbacks {
   onMap?: (m: MapUi | null) => void;
   /** Free-roam button state (`roam` beat): in the car, or on foot next to it; `null` hides it. */
   onRoam?: (r: { inCar: boolean; canEnter: boolean } | null) => void;
+  /** Cash, wanted stars and the delivery job of the free-roam City; `null` hides them. */
+  onWorld?: (u: WorldUi | null) => void;
 }
 
 
@@ -343,7 +347,11 @@ export class StoryDirector {
     if (v > 0.03) this.cb.onSfx?.(name, v);
   }
 
-  private roamCar: { group: THREE.Group; x: number; z: number; h: number } | null = null;
+  private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle } | null = null;
+  /** Cars the hero left standing (any of them can be entered again). */
+  private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle }[] = [];
+  private world: OpenWorld | null = null;
+  private dayClock = 0;
   private wantInteract = false;
   private walkMul = 1;
 
@@ -458,6 +466,7 @@ export class StoryDirector {
   public dispose() {
     this.flyDisposables.forEach((x) => x.dispose());
     this.actors.forEach((a) => a.ch.dispose());
+    this.world?.dispose();
     this.village.dispose();
     this.cheats.dispose();
     this.moon.dispose();
@@ -525,6 +534,12 @@ export class StoryDirector {
     this.hemi.intensity = p.hemi;
     this.sun.intensity = p.sun;
     this.sun.color.setHex(p.sunColor);
+    const rain = this.world?.rain ?? 0;
+    if (rain > 0) {
+      fog.density *= 1 + 0.9 * rain;
+      this.hemi.intensity *= 1 - 0.25 * rain;
+      this.sun.intensity *= 1 - 0.5 * rain;
+    }
   }
 
   private updateSky(dt: number) {
@@ -1154,6 +1169,14 @@ export class StoryDirector {
     this.cb.onDialogue?.(null);
     this.walkMul = 1.8; // (a car left by an earlier `drive` mission stays where it was parked and can be entered again)
     const driveBeat: Extract<Beat, { type: 'drive' }> = { type: 'drive', objective: beat.objective, car: beat.car, goals: [], ordered: false };
+    if (!this.world) {
+      this.world = new OpenWorld(this.scene, this.village, {
+        toast: (t) => this.cb.onToast?.(t),
+        sfx: (n, v) => this.cb.onSfx?.(n, v),
+        ui: (u) => this.cb.onWorld?.(u),
+      });
+    }
+    const world = this.world;
     let inner: Runner | null = null;
     let uiT = 0;
     let last = '';
@@ -1164,29 +1187,73 @@ export class StoryDirector {
       this.cb.onControl?.(true);
       this.cb.onObjective?.(beat.objective);
     };
+    /** The car the hero could get into: a parked one, the starting car (until it was used) or a traffic car (carjack). */
+    const carNear = (hx: number, hz: number) => {
+      let bi = -1;
+      let bd = 4.5;
+      this.parkedCars.forEach((c, i) => {
+        const d = Math.hypot(hx - c.x, hz - c.z);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      });
+      if (bi >= 0) return { kind: 'parked' as const, i: bi };
+      const prop = beat.car.prop ? this.village.props[beat.car.prop] : null;
+      if (this.parkedCars.length === 0 && !this.roamCar && (!prop || prop.visible) && Math.hypot(hx - beat.car.at[0], hz - beat.car.at[1]) < 4.5) return { kind: 'start' as const, i: 0 };
+      const ti = world.nearTraffic(hx, hz, 5.5);
+      if (ti >= 0) return { kind: 'traffic' as const, i: ti };
+      return null;
+    };
+    const dayTick = (dt: number) => {
+      if (this.hour === null) return;
+      this.hourT = 1;
+      this.hour = (this.hour + (dt * 24) / 900) % 24; // a full day lasts 15 minutes
+      this.dayClock -= dt;
+      if (this.dayClock <= 0) {
+        this.dayClock = 0.5;
+        this.applyHour(this.hour);
+        this.cb.onClock?.(clockLabel(this.hour));
+      }
+    };
     this.yaw = Math.PI;
     this.pitch = 0.25;
     this.blend = 0;
     take();
     return (dt) => {
+      dayTick(dt);
       if (inner) {
         if (inner(dt)) {
           inner = null;
           this.blend = 1;
           take();
           this.wantInteract = false;
+          this.afterBusted(hero, world);
         }
         return false;
       }
       hero.moving = 0;
       this.moveHero(hero, dt);
-      const cp = this.roamCar ? [this.roamCar.x, this.roamCar.z] : beat.car.at;
-      const canEnter = Math.hypot(hero.x - cp[0], hero.z - cp[1]) < 4.5;
+      world.track(hero.x, hero.z);
+      world.update(dt, { x: hero.x, z: hero.z }, null);
+      this.afterBusted(hero, world);
+      const near = carNear(hero.x, hero.z);
+      const canEnter = near !== null;
       if (this.wantInteract) {
         this.wantInteract = false;
-        if (canEnter) {
+        if (near) {
           this.moveX = this.moveY = 0;
           hero.moving = 0;
+          if (near.kind === 'parked') this.roamCar = this.parkedCars.splice(near.i, 1)[0];
+          else if (near.kind === 'traffic') {
+            const c = world.jack(near.i);
+            if (!c) return false;
+            const parts = createStyledCar(c.color, c.style);
+            this.flyDisposables.push(...parts.geometries, ...parts.materials);
+            this.scene.add(parts.group);
+            this.roamCar = { group: parts.group, x: c.x, z: c.z, h: c.h, style: c.style };
+            this.cb.onToast?.('Carjacked!');
+          } else this.roamCar = null;
           inner = this.beginDrive(driveBeat, true);
           this.cb.onRoam?.({ inCar: true, canEnter: true });
           last = 'car';
@@ -1204,6 +1271,16 @@ export class StoryDirector {
       }
       return false;
     };
+  }
+
+  /** After the police caught the hero: back to the start by the Car Garage. */
+  private afterBusted(hero: Actor, world: OpenWorld) {
+    const fine = world.takeBusted();
+    if (fine === null) return;
+    hero.x = -17;
+    hero.z = 6.2;
+    hero.y = 0;
+    hero.ch.root.scale.setScalar(hero.scale);
   }
 
   private beginExplore(beat: Extract<Beat, { type: 'explore' }>): Runner {
@@ -1374,6 +1451,8 @@ export class StoryDirector {
       car = parts.group;
     }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
+    const style: CarStyle = reuse ? reuse.style : 'sedan';
+    const stats = CAR_STATS[style];
     let h = reuse ? reuse.h : (beat.car.yaw ?? 0); // heading: forward = (-sin h, -cos h)
     let cx = reuse ? reuse.x : beat.car.at[0];
     let cz = reuse ? reuse.z : beat.car.at[1];
@@ -1427,8 +1506,8 @@ export class StoryDirector {
         z: cz,
         heading: h,
         speed,
-        goals: goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === current(), label: g.label })),
-        landmarks: this.village.landmarks ?? [],
+        goals: [...goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === current(), label: g.label })), ...(this.world?.goals() ?? [])],
+        landmarks: [...(this.village.landmarks ?? []), ...(this.world?.landmarks ?? [])],
         inCar: true,
       });
     // the hero rides in the car
@@ -1453,14 +1532,14 @@ export class StoryDirector {
     let speed = 0;
     let bumpCd = 0;
     let uiT = 0;
-    const MAX_FWD = 17 * this.speedMul;
+    const MAX_FWD = stats.max * this.speedMul;
     const MAX_REV = -6;
     const fake = { x: 0, z: 0 } as unknown as Actor;
     const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
     return (dt) => {
       const gas = this.moveY;
       const steer = this.moveX;
-      if (gas > 0.05) speed += gas * 14 * dt;
+      if (gas > 0.05) speed += gas * stats.acc * dt;
       else if (gas < -0.05) speed += gas * (speed > 0 ? 24 : 9) * dt;
       else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 6 * dt);
       speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
@@ -1525,10 +1604,15 @@ export class StoryDirector {
         uiT = 0;
         emitMap(speed);
       }
-      if (free ? this.wantInteract : goals.every((g) => g.done)) {
+      if (free && this.world) {
+        this.world.track(cx, cz);
+        this.world.update(dt, { x: cx, z: cz }, Math.abs(speed));
+      }
+      if (free ? this.wantInteract || this.world?.peekBusted() : goals.every((g) => g.done)) {
         this.wantInteract = false;
         this.driving = false;
-        this.roamCar = { group: car, x: cx, z: cz, h }; // the car stays parked where the hero left it
+        this.roamCar = null;
+        this.parkedCars.push({ group: car, x: cx, z: cz, h, style }); // the car stays parked where the hero left it
         // step out beside the car
         const sx = Math.cos(h);
         const sz = -Math.sin(h);
@@ -2179,6 +2263,7 @@ export class StoryDirector {
         hero.turnDir = [Math.sin(yaw), Math.cos(yaw)];
         hero.turnTimer = 0.25;
         hero.ch.triggerAttack();
+        this.world?.melee(hero.x, hero.z, yaw);
         this.cb.onSfx?.('sword-swing', 0.6);
         this.swingCd = 0.45;
       }
@@ -2231,8 +2316,8 @@ export class StoryDirector {
       z: hero.z,
       heading: this.yaw,
       speed: 0,
-      goals: this.mapGoalsFn?.() ?? [],
-      landmarks: this.village.landmarks ?? [],
+      goals: [...(this.mapGoalsFn?.() ?? []), ...(this.world?.goals() ?? [])],
+      landmarks: [...(this.village.landmarks ?? []), ...(this.world?.landmarks ?? [])],
       inCar: false,
     });
   }

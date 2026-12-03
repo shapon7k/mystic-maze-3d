@@ -44,7 +44,25 @@ export interface AabbCollider {
   top?: number;
 }
 
+export interface TrafficCar {
+  x: number;
+  z: number;
+  /** Heading as used by the scene (forward = (-sin h, -cos h)). */
+  h: number;
+  color: number;
+  style: 'sedan' | 'sports' | 'suv' | 'pickup';
+  live: boolean;
+}
+
 export interface Village {
+  /** City: the scripted traffic cars (index = id for `jackCar`). */
+  traffic?(): TrafficCar[];
+  /** Carjack: the car with this index leaves traffic for a while (the caller drives its own copy). */
+  jackCar?(i: number): void;
+  /** City: the pedestrians (index = id for `hitPed`). */
+  peds?(): { x: number; z: number; live: boolean }[];
+  /** A pedestrian goes down (hidden) for a while. */
+  hitPed?(i: number): void;
   group: THREE.Group;
   colliders: AabbCollider[];
   /** Half extent of the walkable square (metres). */

@@ -9,6 +9,7 @@ import { VirtualJoystick } from './VirtualJoystick';
 import { ITEM_ICONS, WEAPONS } from '../game/Skins';
 import { CombatUi } from '../story/Combat';
 import type { MapUi } from '../story/StoryDirector';
+import type { WorldUi } from '../story/OpenWorld';
 
 export interface StoryUiState {
   dialogue: { name: string; text: string; done: boolean } | null;
@@ -21,6 +22,7 @@ export interface StoryUiState {
   combat: CombatUi | null;
   map: MapUi | null;
   roam: { inCar: boolean; canEnter: boolean } | null;
+  world: WorldUi | null;
 }
 
 /** Side of the small minimap: it never grows past 150 px and shrinks on short screens so it stays above the joystick. */
@@ -275,6 +277,20 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
           </button>
         )}
       </div>
+
+      {/* Cash, wanted stars, delivery job */}
+      {ui.world && (
+        <div className="absolute top-14 sm:top-16 right-2 sm:right-3 flex flex-col items-end gap-1 pointer-events-none select-none">
+          <div className="px-3 py-1 rounded bg-slate-900/80 border border-emerald-400/60 text-emerald-300 font-mono font-bold text-sm sm:text-base">${ui.world.cash}</div>
+          <div className={`px-2 py-0.5 rounded bg-slate-900/80 text-base sm:text-lg tracking-widest ${ui.world.stars > 0 && ui.world.hot ? 'animate-pulse text-red-400' : 'text-yellow-300'}`}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={i < ui.world!.stars ? '' : 'opacity-25'}>{'\u2605'}</span>
+            ))}
+          </div>
+          {ui.world.job && <div className="px-2 py-0.5 rounded bg-amber-500/90 text-slate-900 font-bold text-xs sm:text-sm">{ui.world.job}</div>}
+          {ui.world.rain && <div className="px-2 py-0.5 rounded bg-slate-900/70 text-sky-200 text-xs">{'\u{1F327}'} Rain</div>}
+        </div>
+      )}
 
       {/* Time of day */}
       {ui.clock && (

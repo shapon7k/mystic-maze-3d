@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng, AabbCollider, Village } from './VillageBuilder';
+import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 
 /**
@@ -378,19 +379,24 @@ export function buildCity(): Village {
   // ---- scripted traffic: a pool of 12 cars on the 3 nearest avenues each way ----
   const carColors = [0xd33a3a, 0xe8c030, 0x3a7ad3, 0xf0f0f0, 0x2e9e5b, 0xe07a2e, 0x7a4ad3, 0x222831];
   const carParts: CarParts[] = [];
-  type Slot = { axis: 'x' | 'z'; dir: 1 | -1; slot: number; car: THREE.Group };
+  const carStyles: CarStyle[] = ['sedan', 'suv', 'sports', 'pickup'];
+  type Slot = { axis: 'x' | 'z'; dir: 1 | -1; slot: number; car: THREE.Group; color: number; style: CarStyle };
   const slots: Slot[] = [];
   for (const axis of ['x', 'z'] as const) {
     for (const dir of [1, -1] as const) {
       for (let slot = 0; slot < 3; slot++) {
-        const parts = createCar(carColors[slots.length % carColors.length]);
+        const color = carColors[slots.length % carColors.length];
+        const style = carStyles[(slots.length * 5) % carStyles.length];
+        const parts = createStyledCar(color, style);
         carParts.push(parts);
         group.add(parts.group);
-        slots.push({ axis, dir, slot, car: parts.group });
+        slots.push({ axis, dir, slot, car: parts.group, color, style });
       }
     }
   }
   const movers: { x: number; z: number; r: number }[] = slots.map(() => ({ x: 0, z: 0, r: 2.2 }));
+  const takenUntil: number[] = slots.map(() => 0); // a car that was carjacked stays away until this time
+  const heads: number[] = slots.map(() => 0);
   const P = 260; // traffic window along the avenue
   const hash = (a: number, b: number, c: number) => {
     const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
@@ -398,7 +404,10 @@ export function buildCity(): Village {
   };
   let fx = 0;
   let fz = 0;
+  const trafficPos = slots.map(() => ({ x: 0, z: 0 }));
+  let nowT = 0;
   const placeCars = (t: number) => {
+    nowT = t;
     slots.forEach((s, n) => {
       // each pool car serves the avenue (nearest index + offset), where offset in {-1,0,1} is fixed by the pool slot
       const across = s.axis === 'x' ? fz : fx;
@@ -411,9 +420,14 @@ export function buildCity(): Village {
       const x = s.axis === 'x' ? p : lane;
       const z = s.axis === 'x' ? lane : p;
       s.car.position.set(x, 0, z);
-      s.car.rotation.y = s.axis === 'x' ? (s.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : s.dir === 1 ? Math.PI : 0;
-      movers[n].x = x;
-      movers[n].z = z;
+      heads[n] = s.axis === 'x' ? (s.dir === 1 ? -Math.PI / 2 : Math.PI / 2) : s.dir === 1 ? Math.PI : 0;
+      s.car.rotation.y = heads[n];
+      const gone = t < takenUntil[n];
+      s.car.visible = !gone;
+      movers[n].x = gone ? 1e6 : x;
+      movers[n].z = gone ? 1e6 : z;
+      trafficPos[n].x = x;
+      trafficPos[n].z = z;
     });
   };
 
@@ -422,6 +436,8 @@ export function buildCity(): Village {
   const pedMats: THREE.Material[] = [];
   type Ped = { g: THREE.Group; legs: THREE.Object3D[]; axis: 'x' | 'z'; side: 1 | -1; slot: number };
   const peds: Ped[] = [];
+  const pedDownUntil: number[] = [];
+  const pedPos: { x: number; z: number }[] = [];
   const shirts = [0xd33a3a, 0x3a7ad3, 0xe8c030, 0x2e9e5b, 0xf0f0f0, 0xb04ad3];
   const skinTones = [0xf0c8a0, 0xc68642, 0x8d5524, 0xe0ac69];
   for (const axis of ['x', 'z'] as const) {
@@ -450,12 +466,14 @@ export function buildCity(): Village {
         }
         group.add(g);
         peds.push({ g, legs, axis, side, slot });
+        pedDownUntil.push(0);
+        pedPos.push({ x: 0, z: 0 });
       }
     }
   }
   const movePeds = (t: number) => {
     const PW = 200;
-    for (const p of peds) {
+    peds.forEach((p, pi) => {
       const across = p.axis === 'x' ? fz : fx;
       const along = p.axis === 'x' ? fx : fz;
       const k = Math.max(-G, Math.min(G, Math.round(across / S) + p.slot - 1));
@@ -469,7 +487,10 @@ export function buildCity(): Village {
       const sw = Math.sin(t * 6 * speed + p.slot) * 0.7;
       p.legs[0].rotation.x = sw;
       p.legs[1].rotation.x = -sw;
-    }
+      p.g.visible = t >= pedDownUntil[pi];
+      pedPos[pi].x = p.g.position.x;
+      pedPos[pi].z = p.g.position.z;
+    });
   };
 
   // the courier's own car, parked at the kerb of the Garage Road (the `drive` beat takes over from it)
@@ -499,6 +520,14 @@ export function buildCity(): Village {
     },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
+    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] })),
+    jackCar(i: number) {
+      takenUntil[i] = nowT + 40;
+    },
+    peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] })),
+    hitPed(i: number) {
+      pedDownUntil[i] = nowT + 25;
+    },
     focus(x: number, z: number) {
       fx = x;
       fz = z;
