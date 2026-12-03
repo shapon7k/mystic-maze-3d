@@ -407,8 +407,17 @@ class HumanModel implements HumanBody {
     this.oneShotKind = null; // the base clip is chosen again on the next update
   }
 
-  /** Starts the Jump clip when the director lifts the actor off the ground (a jump), but not for a kerb step. */
-  private trackAir(lift: number, delta: number) {
+  /**
+   * Starts the Jump clip when the director lifts the actor off the ground (a jump), but not for a kerb step or a house door step.
+   *
+   * `root.userData.air`: the City director (CityDirector.update) writes there how high the actor is ABOVE THE GROUND UNDER HIM (a jump, a desk
+   * top). A kerb (0.14 m) or a door step (0.40 m) raises `root.position.y` too, but he is only walking up it, so it must not play Jump
+   * (the door step is higher than JUMP_RISE). When `air` is a number it is used instead of the raw `root.position.y`; actors the director
+   * does not set it for (the pedestrians, the tests) keep the old behaviour.
+   */
+  private trackAir(rawLift: number, delta: number) {
+    const air = this.root.userData.air as number | undefined;
+    const lift = typeof air === 'number' ? air : rawLift;
     const dy = Math.abs(lift - this.prevLift);
     this.prevLift = lift;
     if (!this.airborne) {
