@@ -1,6 +1,15 @@
 {
   "models": [
     {
+      "category": "character",
+      "name": "character_animated_pack",
+      "files": 3,
+      "models": [
+        "character/character_animated_pack/character_animated.glb",
+        "character/character_animated_pack/character_animated.gltf"
+      ]
+    },
+    {
       "category": "house",
       "name": "models_pack",
       "files": 50,
