@@ -35,6 +35,30 @@ export function insideGarage(x: number, z: number): boolean {
   return Math.abs(x - CX) < 5 * K && z > CZ - 4 * K && z < CZ + 4 * K;
 }
 
+/**
+ * FIXED CAMERA POINTS ("marking points") inside the garage. While the hero is inside, the camera does NOT orbit behind him (it would be
+ * squeezed against a wall, end up inside his coat, or pass through the wall); it sits at one of these four points, high in a corner
+ * 0.9 m from the walls, and looks at him. Which point is used depends on where he stands (`pickGarageCam`).
+ */
+export const GARAGE_CAMS: { x: number; y: number; z: number }[] = [
+  { x: CX - (5 * K - 0.9), y: GARAGE.floorY + 3.8, z: CZ - (4 * K - 0.9) }, // back left
+  { x: CX + (5 * K - 0.9), y: GARAGE.floorY + 3.8, z: CZ - (4 * K - 0.9) }, // back right
+  { x: CX - (5 * K - 0.9), y: GARAGE.floorY + 3.8, z: CZ + (4 * K - 0.9) }, // front left (the door side)
+  { x: CX + (5 * K - 0.9), y: GARAGE.floorY + 3.8, z: CZ + (4 * K - 0.9) }, // front right (the door side)
+];
+
+/**
+ * Which camera point to use for a hero at (heroX, heroZ): the one that is about 8 m away from him (so he is neither tiny nor filling the
+ * screen). `current` (-1 = none) is kept unless another point is clearly better (2 m), so the camera does not flicker between two points.
+ */
+export function pickGarageCam(heroX: number, heroZ: number, current: number): number {
+  const score = (i: number) => Math.abs(Math.hypot(heroX - GARAGE_CAMS[i].x, heroZ - GARAGE_CAMS[i].z) - 8);
+  let best = 0;
+  for (let i = 1; i < GARAGE_CAMS.length; i++) if (score(i) < score(best)) best = i;
+  if (current >= 0 && current < GARAGE_CAMS.length && score(current) <= score(best) + 2) return current;
+  return best;
+}
+
 /** The side of the building a shell part belongs to: the roof, or the wall it stands in (the door faces +Z = 'front'). */
 export type ShellSide = 'top' | 'left' | 'right' | 'back' | 'front';
 
