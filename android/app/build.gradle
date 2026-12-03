@@ -7,8 +7,9 @@ android {
         applicationId "com.mysticmaze3d.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes APP_VERSION_CODE (the workflow run number) so every build can update the previous one; local builds use 1
-        versionCode (System.getenv('APP_VERSION_CODE') ?: '1').toInteger()
+        // CI passes APP_VERSION_CODE (the workflow run number) so every build can update the previous one; local builds use 1.
+        // (Written as an assignment: `versionCode (x).toInteger()` is parsed as a call of versionCode() and fails with "Value is null".)
+        versionCode = Integer.parseInt(System.getenv('APP_VERSION_CODE') ?: '1')
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
