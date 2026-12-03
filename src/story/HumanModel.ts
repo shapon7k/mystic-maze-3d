@@ -23,7 +23,9 @@ import humansUrl from '../assets/models/character/character_animated_pack/charac
 
 export type HumanClip =
   | 'Idle' | 'Walk' | 'Run' | 'Jump' | 'Crouch_Idle' | 'Sit' | 'Attack_Punch_Combo' | 'Attack_Kick' | 'Attack_Heavy_Swing'
-  | 'Hit_React' | 'Death' | 'Wave';
+  | 'Hit_React' | 'Death' | 'Wave'
+  // locomotion clips designed in Prisma 3D and retargeted onto Jack (in place, one gait cycle each); optional in the file
+  | 'Stroll' | 'Walk_Natural' | 'Jog' | 'Run_InPlace' | 'Sprint';
 
 /** Colours multiplied into the clothes / hair textures, so one model can play many different people. Skin and eyes never change. */
 export interface HumanLook {
@@ -54,7 +56,14 @@ const FADE = 0.2; // crossfade between base clips (seconds)
 const FADE_ONCE = 0.1; // blend into / out of a one-shot clip
 const WALK_SPEED = 1.5; // m/s the Walk clip's feet match
 const RUN_SPEED = 4.5; // m/s the Run clip's feet match
-const RUN_FROM = 2.6; // at or above this movement speed (or when sprinting) the Run clip is used
+/** Ground speed (m/s) each locomotion clip was authored for, slowest first: the clip closest to the real speed is played. */
+const LOCOMOTION: { clip: HumanClip; speed: number }[] = [
+  { clip: 'Stroll', speed: 0.7 },
+  { clip: 'Walk', speed: WALK_SPEED },
+  { clip: 'Jog', speed: 2.4 },
+  { clip: 'Run', speed: RUN_SPEED },
+];
+const SPRINT_SPEED = 5.5; // the Sprint clip (sprinting falls back to Run when the file has no Sprint)
 const EMOTES: HumanClip[] = ['Wave', 'Jump']; // emote 0 = wave, 1 = a cheer hop
 const JUMP_RISE = 0.22; // metres above the ground that count as a jump (the kerb is 0.14)
 const ATTACK_SCALE: Partial<Record<HumanClip, number>> = { Attack_Punch_Combo: 1.6, Attack_Kick: 1.5, Attack_Heavy_Swing: 1.5 };
@@ -336,7 +345,7 @@ class HumanModel implements HumanBody {
 
   // ---------------------------------------------------------------- animation control
 
-  /** Chooses Idle / Walk / Run / Crouch_Idle from the movement and crossfades to it. */
+  /** Chooses Idle / Stroll / Walk / Jog / Run / Sprint / Crouch_Idle from the movement and crossfades to it. */
   private pickBase(walking: boolean, speed: number, sprinting: boolean) {
     let name: HumanClip;
     let scale = 1;
@@ -344,12 +353,25 @@ class HumanModel implements HumanBody {
       name = 'Crouch_Idle';
     } else if (!walking) {
       name = 'Idle';
-    } else if (sprinting || speed >= RUN_FROM) {
-      name = 'Run';
-      scale = clamp(speed / RUN_SPEED, 0.7, 1.5); // match the feet to the ground speed
+    } else if (sprinting) {
+      const fast = this.actions.has('Sprint');
+      name = fast ? 'Sprint' : 'Run';
+      scale = clamp(speed / (fast ? SPRINT_SPEED : RUN_SPEED), 0.7, 1.5);
     } else {
+      // the authored speed closest to the real one (log scale), playback speed matched so the feet do not slide
+      let nat = WALK_SPEED;
       name = 'Walk';
-      scale = clamp(speed / WALK_SPEED, 0.6, 1.6);
+      let best = Infinity;
+      for (const l of LOCOMOTION) {
+        if (!this.actions.has(l.clip)) continue;
+        const d = Math.abs(Math.log(Math.max(speed, 0.05) / l.speed));
+        if (d < best) {
+          best = d;
+          name = l.clip;
+          nat = l.speed;
+        }
+      }
+      scale = clamp(speed / nat, 0.6, 1.6);
     }
     const next = this.actions.get(name);
     if (!next) return;

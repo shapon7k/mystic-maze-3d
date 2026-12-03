@@ -80,8 +80,12 @@ describe('Animated human model (character_animated pack)', () => {
     expect(body.clip).toBe('Walk');
     run(body, 0.5, 4.5, true);
     expect(body.clip).toBe('Run');
+    run(body, 0.5, 2.4, true);
+    expect(body.clip).toBe('Jog'); // the authored speed closest to the real one wins
+    run(body, 0.5, 0.7, true);
+    expect(body.clip).toBe('Stroll');
     run(body, 0.5, 1.5, true, true);
-    expect(body.clip).toBe('Run'); // sprinting is always Run
+    expect(body.clip).toBe('Sprint'); // sprinting is always Sprint
     run(body, 0.5);
     expect(body.clip).toBe('Idle');
   });
