@@ -163,6 +163,10 @@ interface StoryHUDProps {
   onDodge: () => void;
   onWeapon: (index: number) => void;
   onInteract: () => void;
+  /** Helicopter UP / DOWN buttons: +1 climb, -1 descend, 0 hover. */
+  onLift: (v: number) => void;
+  /** Helicopter LAND button. */
+  onLand: () => void;
   onSkip: () => void;
   onExit: () => void;
   onReplay: () => void;
@@ -232,7 +236,74 @@ const DrivePads: React.FC<{ onMove: (x: number, y: number) => void }> = ({ onMov
   );
 };
 
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+/**
+ * Helicopter controls. The joystick (drawn by the HUD, bottom-left) flies: up/down = forward / back, left/right = turn.
+ * Here: UP and DOWN (hold) climb and descend, no button = hover, LAND settles the helicopter on the ground, and the altitude meter.
+ * Keyboard: Space = up, Shift or C = down (W/S/A/D fly, handled by the HUD).
+ */
+const HeliPads: React.FC<{ alt: number; onMove: (x: number, y: number) => void; onLift: (v: number) => void; onLand: () => void }> = ({ alt, onMove, onLift, onLand }) => {
+  const moveRef = useRef(onMove);
+  moveRef.current = onMove;
+  const liftRef = useRef(onLift);
+  liftRef.current = onLift;
+  const pad = useRef({ up: false, down: false });
+  const push = () => liftRef.current((pad.current.up ? 1 : 0) - (pad.current.down ? 1 : 0));
+  const hold = (k: 'up' | 'down') => (d: boolean) => {
+    pad.current[k] = d;
+    push();
+  };
+  useEffect(() => {
+    const isDown = (c: string) => c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyC';
+    const kd = (e: KeyboardEvent) => {
+      if (e.code === 'Space') pad.current.up = true;
+      else if (isDown(e.code)) pad.current.down = true;
+      else return;
+      push();
+    };
+    const ku = (e: KeyboardEvent) => {
+      if (e.code === 'Space') pad.current.up = false;
+      else if (isDown(e.code)) pad.current.down = false;
+      else return;
+      push();
+    };
+    window.addEventListener('keydown', kd);
+    window.addEventListener('keyup', ku);
+    return () => {
+      window.removeEventListener('keydown', kd);
+      window.removeEventListener('keyup', ku);
+      moveRef.current(0, 0);
+      liftRef.current(0);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <>
+      <div className="absolute left-3 bottom-44 sm:bottom-52 px-3 py-1 rounded bg-slate-900/80 border border-sky-400/60 text-sky-200 font-mono font-bold text-sm pointer-events-none z-20">
+        ALT {Math.round(alt)} m
+      </div>
+      <div className="absolute bottom-4 right-4 sm:bottom-8 sm:right-8 flex items-end gap-3 pointer-events-auto touch-none z-20">
+        <button
+          type="button"
+          aria-label="Land"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            onLand();
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          className="select-none touch-none w-20 h-24 sm:w-24 sm:h-28 rounded-2xl border-2 font-extrabold flex flex-col items-center justify-center shadow-lg bg-amber-600/85 border-amber-200/80 text-white active:scale-95"
+        >
+          <span className="text-3xl sm:text-4xl leading-none">{'\u2B07'}</span>
+          <span className="text-[10px] sm:text-xs tracking-widest uppercase mt-1">Land</span>
+        </button>
+        <HoldButton label={'\u25BC'} sub="Down" onHold={hold('down')} className="w-20 h-24 sm:w-24 sm:h-28 bg-sky-800/85 border-sky-300/80 text-white" />
+        <HoldButton label={'\u25B2'} sub="Up" onHold={hold('up')} className="w-24 h-32 sm:w-28 sm:h-36 bg-emerald-600/85 border-emerald-200/80 text-white" />
+      </div>
+    </>
+  );
+};
+
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onLift, onLand, onSkip, onExit, onReplay, nextTitle, onNext }) => {
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
@@ -307,6 +378,7 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
 
   const cinematic = !ui.controlling && !ui.end;
   const inCar = !!ui.map?.inCar;
+  const inAir = !!ui.map?.air; // flying the helicopter: joystick + UP / DOWN / LAND instead of the car pads
   const onFoot = ui.controlling && !inCar; // attack / jump buttons are for walking, not for driving
   useEffect(() => {
     if (!ui.map) setMapBig(false);
@@ -400,13 +472,14 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
         </div>
       )}
 
-      {/* Player control */}
-      {ui.controlling && !inCar && (
+      {/* Player control: the joystick on foot and in the helicopter, the car pads in a car */}
+      {ui.controlling && (!inCar || inAir) && (
         <div className="absolute bottom-3 left-3 sm:bottom-6 sm:left-6 pointer-events-auto touch-none">
           <VirtualJoystick onMove={onMove} />
         </div>
       )}
-      {ui.controlling && inCar && <DrivePads onMove={onMove} />}
+      {ui.controlling && inCar && !inAir && <DrivePads onMove={onMove} />}
+      {ui.controlling && inAir && <HeliPads alt={ui.map?.alt ?? 0} onMove={onMove} onLift={onLift} onLand={onLand} />}
 
       {/* Exit confirmation: the cross never ends the game by accident */}
       {confirmExit && (
