@@ -61,6 +61,10 @@ export interface MapUi {
   landmarks: { id: string; label: string; x: number; z: number; icon: string }[];
   /** True while the player drives the car (the HUD then shows the steering hints instead of the attack / jump buttons). */
   inCar: boolean;
+  /** True while the player flies the helicopter (the HUD then shows the helicopter controls: joystick, UP / DOWN, LAND). */
+  air?: boolean;
+  /** The helicopter's height above the ground in metres (the altitude meter). */
+  alt?: number;
 }
 
 export interface StoryOptions {
@@ -133,6 +137,11 @@ const HERO_RADIUS = 0.45;
 /** Jump: take-off speed (m/s) and gravity (m/s²) give a ~1.1 m leap, enough for a 0.9 m hedge or a 0.78 m desk. */
 const JUMP_SPEED = 6.4;
 const GRAVITY = 18;
+/** Helicopter: climb speed of the UP button (m/s), descent speed of LAND (m/s), ceiling (m) and the taxi speed on the ground (m/s). */
+const HELI_CLIMB = 9;
+const HELI_LAND = 7;
+const HELI_CEILING = 60;
+const HELI_TAXI = 4;
 /** Sound effects that are a mob's voice, and the body kinds that can make each one. */
 const MOB_VOICES: Record<string, string[]> = {
   'zombie-sounds': ['zombie', 'husk', 'bogged'],
@@ -314,6 +323,17 @@ export class StoryDirector {
     this.moveY = Math.max(-1, Math.min(1, y));
   }
 
+  /** Helicopter UP / DOWN buttons: +1 climbs, -1 descends, 0 hovers at the current height. Ignored unless a helicopter is being flown. */
+  public setLift(v: number) {
+    this.liftIn = Math.max(-1, Math.min(1, v));
+  }
+
+  /** Helicopter LAND button: the helicopter slows down and settles on the ground by itself (UP / DOWN cancel it). */
+  public landHelicopter() {
+    const v = this.roamCar;
+    if (this.driving && v && v.style === 'heli') this.landCmd = true;
+  }
+
   public addLook(dx: number, dy: number) {
     if (!this.controlling) return;
     this.yaw -= dx * 0.005 * this.lookSensitivity;
@@ -350,6 +370,9 @@ export class StoryDirector {
 
   private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' } | null = null;
   private heliUsed = false;
+  /** Helicopter input: the UP / DOWN buttons (-1..1) and the LAND command. */
+  private liftIn = 0;
+  private landCmd = false;
   /** Cars the hero left standing (any of them can be entered again). */
   private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' }[] = [];
   private world: OpenWorld | null = null;
@@ -1261,7 +1284,7 @@ export class StoryDirector {
             const hp = this.village.props.heli;
             this.heliUsed = true;
             this.roamCar = { group: hp as THREE.Group, x: hp.position.x, z: hp.position.z, h: 0, style: 'heli' };
-            this.cb.onToast?.('Helicopter: go forward to take off, faster = higher, stop to land');
+            this.cb.onToast?.('Helicopter: joystick to fly, hold UP to climb, DOWN to descend, LAND to land');
           } else this.roamCar = null;
           inner = this.beginDrive(driveBeat, true);
           this.cb.onRoam?.({ inCar: true, canEnter: true });
@@ -1445,6 +1468,9 @@ export class StoryDirector {
   /**
    * GTA-style driving section. The hero (hidden) rides inside a blocky car: joystick up/down = gas/brake-reverse,
    * left/right = steer. The orbit camera trails behind the car. Mission markers are reached with the car.
+   *
+   * HELICOPTER (free roam): joystick up/down = fly forward / back, left/right = turn. The UP / DOWN buttons (`setLift`) climb and
+   * descend, with no button it hovers, LAND (`landHelicopter`) settles it on the ground by itself. On the ground it only taxis slowly.
    */
   private beginDrive(beat: Extract<Beat, { type: 'drive' }>, free = false): Runner {
     this.skipping = false;
@@ -1472,6 +1498,8 @@ export class StoryDirector {
     car.rotation.y = h;
     this.scene.add(car);
     this.wantInteract = false;
+    this.liftIn = 0;
+    this.landCmd = false;
     const ordered = beat.ordered !== false;
     const goals = beat.goals.map((g) => {
       const grp = new THREE.Group();
@@ -1521,6 +1549,8 @@ export class StoryDirector {
         goals: [...goals.map((g, i) => ({ x: g.at[0], z: g.at[1], done: g.done, current: i === current(), label: g.label })), ...(this.world?.goals() ?? [])],
         landmarks: [...(this.village.landmarks ?? []), ...(this.world?.landmarks ?? [])],
         inCar: true,
+        air,
+        alt,
       });
     // the hero rides in the car
     hero.walk = null;
@@ -1551,16 +1581,25 @@ export class StoryDirector {
     return (dt) => {
       const gas = this.moveY;
       const steer = this.moveX;
-      if (gas > 0.05) speed += gas * stats.acc * dt;
+      if (air) {
+        // joystick up/down = fly forward / back (the speed eases toward the stick); the height is NOT tied to the speed any more
+        const landing = this.landCmd && this.liftIn === 0;
+        const top = alt < 1.5 ? HELI_TAXI : MAX_FWD; // on the ground the helicopter only taxis
+        const tgt = landing ? 0 : gas >= 0 ? gas * top : -gas * MAX_REV;
+        const rate = Math.abs(tgt) > Math.abs(speed) ? stats.acc : 8;
+        speed += Math.max(-rate * dt, Math.min(rate * dt, tgt - speed));
+      } else if (gas > 0.05) speed += gas * stats.acc * dt;
       else if (gas < -0.05) speed += gas * (speed > 0 ? 24 : 9) * dt;
-      else speed -= Math.sign(speed) * Math.min(Math.abs(speed), (air ? 4 : 6) * dt);
+      else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 6 * dt);
       speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
       if (air) h -= steer * 1.5 * dt;
       else h -= steer * 1.9 * Math.min(1, Math.abs(speed) / 5) * Math.sign(speed) * dt;
       if (air) {
-        // faster = higher; at a standstill the helicopter settles back on the ground
-        const target = Math.max(0, Math.min(46, (speed - 3) * 2.6));
-        alt += Math.max(-9 * dt, Math.min(9 * dt, target - alt));
+        // UP / DOWN climb and descend, with no button it hovers; LAND settles it on the ground (a button press cancels LAND)
+        if (this.liftIn !== 0) this.landCmd = false;
+        const climb = this.landCmd ? -HELI_LAND : this.liftIn * HELI_CLIMB;
+        alt = Math.max(0, Math.min(HELI_CEILING, alt + climb * dt));
+        if (this.landCmd && alt <= 0) this.landCmd = false;
       }
       cx += -Math.sin(h) * speed * dt;
       cz += -Math.cos(h) * speed * dt;
@@ -1640,10 +1679,12 @@ export class StoryDirector {
       }
       if (air && this.wantInteract && alt > 1.5) {
         this.wantInteract = false;
-        this.cb.onToast?.('Land first: stop the helicopter');
+        this.cb.onToast?.('Land first: tap LAND');
       }
       if (free ? this.wantInteract || this.world?.peekBusted() : goals.every((g) => g.done)) {
         this.wantInteract = false;
+        this.liftIn = 0;
+        this.landCmd = false;
         this.driving = false;
         this.roamCar = null;
         this.parkedCars.push({ group: car, x: cx, z: cz, h, style }); // the car stays parked where the hero left it
