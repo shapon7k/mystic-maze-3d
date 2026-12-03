@@ -1,7 +1,8 @@
 name: Build Signed Android APK
 
 # Automatic: every push to main builds a SIGNED release APK (and it can still be started by hand from Actions -> Run workflow).
-# Docs-only pushes are skipped. Builds queue one after another (cancel-in-progress off): a push and a manual run that start together
+# Docs-only pushes are skipped, and so are pushes that only touch model-uploads/ (3D model zip uploads: the "Unzip models" workflow handles those).
+# Builds queue one after another (cancel-in-progress off): a push and a manual run that start together
 # used to cancel each other ("Canceling since a higher priority waiting request for build-apk exists"), which showed up as a failed build.
 # The APK is published ONLY as a GitHub Release (prerelease "apk-<run number>"). GitHub Actions artifacts are NOT used.
 #
@@ -17,6 +18,7 @@ on:
     paths-ignore:
       - 'Docs/**'
       - '**.md'
+      - 'model-uploads/**'
   workflow_dispatch:
 
 concurrency:
