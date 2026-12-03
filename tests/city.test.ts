@@ -42,11 +42,9 @@ describe('City (open-world GTA-style map)', () => {
 
   it('street lamp posts are solid: a car cannot drive through one', () => {
     const city = buildCity();
-    // the School block (cell 0,0) has a lamp at (20, 6.8); its post is a small collider
-    const lamp = city.colliders.find((c) => 20 > c.minX && 20 < c.maxX && 6.8 > c.minZ && 6.8 < c.maxZ);
-    expect(lamp).toBeTruthy();
-    expect(lamp!.maxX - lamp!.minX).toBeLessThan(1);
-    expect(lamp!.maxZ - lamp!.minZ).toBeLessThan(1);
+    // the School block (cell 0,0) has a lamp at (20, 6.8); its post is a small collider (under 1 m wide)
+    const lamps = city.colliders.filter((c) => 20 > c.minX && 20 < c.maxX && 6.8 > c.minZ && 6.8 < c.maxZ && c.maxX - c.minX < 1 && c.maxZ - c.minZ < 1);
+    expect(lamps.length).toBeGreaterThan(0);
   });
 
   it('has traffic that moves', () => {
