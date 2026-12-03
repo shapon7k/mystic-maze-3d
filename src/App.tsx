@@ -9,9 +9,12 @@ import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
+import { MissionPanel } from './components/MissionPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { GfxBugPanel } from './components/GfxBugPanel';
 import { EPISODES, getEpisode } from './story/episodes';
+import { CITY_MISSIONS, CITY_ROAM_ID, cityRoamEpisode } from './story/episodeCityFree';
+import type { Episode } from './story/types';
 
 const DEFAULT_SETTINGS: GameSettings = {
   lookSensitivity: 1.0,
@@ -34,6 +37,10 @@ export default function App() {
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [engine, setEngine] = useState<GameEngine | null>(null);
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
+  /** True while a City episode is played (the optional mission panel is shown). */
+  const [cityMode, setCityMode] = useState(false);
+  /** Episode id of the mission the player picked (null in free roam). */
+  const [missionId, setMissionId] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => {
     try {
@@ -97,12 +104,15 @@ export default function App() {
     engineRef.current?.applySettings(next);
   }, []);
 
-  const handleStartStory = useCallback((episodeId: string) => {
-    const episode = getEpisode(episodeId);
+  /** Starts an episode by id; `override` plays that episode object instead (the free-roam episode that starts where the hero stood). */
+  const handleStartStory = useCallback((episodeId: string, override?: Episode) => {
+    const episode = override ?? getEpisode(episodeId);
     if (!engineRef.current || !audioManagerRef.current || !episode) return;
     audioManagerRef.current.ensureContext();
     audioManagerRef.current.playUIClick();
     lastEpisodeRef.current = episodeId;
+    setCityMode(episode.scene === 'city');
+    setMissionId(CITY_MISSIONS.some((m) => m.id === episodeId) ? episodeId : null);
     setStoryUi(EMPTY_UI);
     engineRef.current.startStory(episode, {
       onDialogue: (dialogue) => setStoryUi((u) => ({ ...u, dialogue })),
@@ -131,10 +141,21 @@ export default function App() {
     audioManagerRef.current?.playUIClick();
     engineRef.current?.endStory();
     setStoryUi(EMPTY_UI);
+    setCityMode(false);
+    setMissionId(null);
     setGameState('TITLE');
   }, []);
 
   const handleReplay = useCallback(() => handleStartStory(lastEpisodeRef.current), [handleStartStory]);
+
+  /** "Choose a mission": plays that mission (the city restarts in the mission's own episode). */
+  const handleChooseMission = useCallback((id: string) => handleStartStory(id), [handleStartStory]);
+
+  /** "Close mission": gives the mission up and goes back to free roam, standing where the hero was. */
+  const handleCloseMission = useCallback(() => {
+    const p = engineRef.current?.storyDirector?.heroPosition;
+    handleStartStory(CITY_ROAM_ID, cityRoamEpisode(p ? [p.x, p.z] : undefined));
+  }, [handleStartStory]);
 
   const story = () => engineRef.current?.storyDirector;
   const currentIndex = EPISODES.findIndex((e) => e.id === lastEpisodeRef.current);
@@ -150,7 +171,7 @@ export default function App() {
 
       {gameState === 'STORY' && (
         <StoryHUD
-          ui={storyUi}
+          ui={cityMode ? { ...storyUi, objective: null } : storyUi}
           onMove={(x, y) => story()?.setMove(x, y)}
           onLook={(dx, dy) => story()?.addLook(dx, dy)}
           onAdvance={() => story()?.advance()}
@@ -164,6 +185,18 @@ export default function App() {
           onReplay={handleReplay}
           nextTitle={nextEpisode?.title}
           onNext={nextEpisode ? () => handleStartStory(nextEpisode.id) : undefined}
+        />
+      )}
+
+      {gameState === 'STORY' && cityMode && (
+        <MissionPanel
+          objective={storyUi.objective}
+          freeRoam={storyUi.roam !== null}
+          controlling={storyUi.controlling && !storyUi.end}
+          missions={CITY_MISSIONS}
+          currentId={missionId}
+          onChoose={handleChooseMission}
+          onCloseMission={handleCloseMission}
         />
       )}
 
