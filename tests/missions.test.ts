@@ -152,7 +152,8 @@ describe('City Missions', () => {
     tick(0.3);
     expect(st.roam).toBeTruthy();
 
-    // the helicopter (its glTF does not load in tests, so show the stand-in): take off by going forward, land by stopping
+    // the helicopter (its glTF does not load in tests, so show the stand-in).
+    // The height is NOT tied to the joystick: the UP button climbs, with no button it hovers, LAND settles it on the ground.
     const heli = d.village.props.heli;
     heli.visible = true;
     hero().x = heli.position.x + 3;
@@ -161,16 +162,19 @@ describe('City Missions', () => {
     sd.interact();
     tick(0.2);
     expect(st.roam?.inCar).toBe(true);
-    sd.setMove(0, 1);
-    tick(7);
+    sd.setLift(1); // UP (9 m/s)
+    tick(2);
+    sd.setLift(0); // hover
+    tick(0.3);
     expect(heli.position.y).toBeGreaterThan(8);
+    const hover = heli.position.y;
+    tick(1);
+    expect(heli.position.y).toBeCloseTo(hover, 1); // with no button it keeps its height
     sd.interact(); // too high to get out
     tick(0.2);
     expect(st.roam?.inCar).toBe(true);
-    sd.setMove(0, -1);
-    tick(10);
-    sd.setMove(0, 0);
-    tick(6);
+    sd.landHelicopter(); // LAND (7 m/s): it settles on the ground by itself
+    tick(8);
     expect(heli.position.y).toBeLessThan(1.5);
     sd.interact();
     tick(0.5);
