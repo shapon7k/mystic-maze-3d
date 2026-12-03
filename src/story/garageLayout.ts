@@ -27,12 +27,42 @@ export const GARAGE = {
   mia: [CX + 12.4, CZ + 11.4] as [number, number],
 };
 
-/** Model parts hidden while the player is inside, so the camera can see him and the car. */
+/** Model parts that can come between the camera and the player when he is inside (see `hiddenShellSides`). */
 export const GARAGE_SHELL = ['Roof', 'Ceiling_Lights', 'Wall_Back', 'Wall_Left', 'Wall_Right', 'Wall_Front', 'Window_Glass', 'Window_Frame', 'Door_Frame', 'Garage_Door', 'Sign'];
 
 /** True inside the garage walls. */
 export function insideGarage(x: number, z: number): boolean {
   return Math.abs(x - CX) < 5 * K && z > CZ - 4 * K && z < CZ + 4 * K;
+}
+
+/** The side of the building a shell part belongs to: the roof, or the wall it stands in (the door faces +Z = 'front'). */
+export type ShellSide = 'top' | 'left' | 'right' | 'back' | 'front';
+
+/** `dx`, `dz` = the part's centre minus the garage centre (metres). Roof and ceiling lights are 'top'; the rest by the nearer wall. */
+export function shellSideOf(name: string, dx: number, dz: number): ShellSide {
+  if (name === 'Roof' || name === 'Ceiling_Lights') return 'top';
+  if (Math.abs(dx) / (5 * K) > Math.abs(dz) / (4 * K)) return dx < 0 ? 'left' : 'right';
+  return dz < 0 ? 'back' : 'front';
+}
+
+/**
+ * Which sides of the garage to hide this frame. Nothing while the player is outside. While he is inside, only the sides the camera is
+ * OUTSIDE of (a wall between the camera and him would block the view) and the roof when the camera is above it; so from inside the
+ * garage every wall stays. With no camera known yet, every side is hidden.
+ */
+export function hiddenShellSides(heroX: number, heroZ: number, cam: { x: number; y: number; z: number } | null, roofY: number): Set<ShellSide> {
+  const hide = new Set<ShellSide>();
+  if (!insideGarage(heroX, heroZ)) return hide;
+  if (!cam) return new Set<ShellSide>(['top', 'left', 'right', 'back', 'front']);
+  const hw = 5 * K;
+  const hd = 4 * K;
+  const m = 0.5; // a camera this close to a wall would be cut by it, so that wall hides too
+  if (cam.y > roofY - m) hide.add('top');
+  if (cam.x < CX - hw + m) hide.add('left');
+  if (cam.x > CX + hw - m) hide.add('right');
+  if (cam.z < CZ - hd + m) hide.add('back');
+  if (cam.z > CZ + hd - m) hide.add('front');
+  return hide;
 }
 
 /** Solid boxes [x0, z0, x1, z1] in model metres: walls, back furniture, tyres, oil drums, lift posts. */
