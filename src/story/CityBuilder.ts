@@ -484,7 +484,8 @@ export function buildCity(): Village {
     for (const dir of [1, -1] as const) {
       for (let slot = 0; slot < 3; slot++) {
         const color = carColors[slots.length % carColors.length];
-        const style = carStyles[(slots.length * 5) % carStyles.length];
+        // every 6th traffic car is the GT coupe (gt_sportscar.glb), the rest cycle through the other styles
+        const style: CarStyle = slots.length % 6 === 5 ? 'gt' : carStyles[(slots.length * 5) % carStyles.length];
         const parts = createStyledCar(color, style);
         carParts.push(parts);
         group.add(parts.group);
@@ -493,7 +494,7 @@ export function buildCity(): Village {
     }
   }
   const movers: { x: number; z: number; r: number }[] = slots.map(() => ({ x: 0, z: 0, r: 2.2 }));
-  // once the glTF cars have arrived the sedan / sports traffic cars become the BMW- / Lamborghini-style models
+  // once the glTF cars have arrived the sedan / sports / gt traffic cars become the BMW- / Lamborghini-style / GT coupe models
   void preloadCarModels().then(() => {
     slots.forEach((sl) => {
       if (!hasCarModel(sl.style)) return;

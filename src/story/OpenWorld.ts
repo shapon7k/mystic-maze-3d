@@ -15,6 +15,7 @@ export const CAR_STATS: Record<CarStyle, { max: number; acc: number; label: stri
   sports: { max: 22, acc: 18, label: 'Sports car' },
   suv: { max: 15, acc: 12, label: 'SUV' },
   pickup: { max: 14, acc: 11, label: 'Pickup' },
+  gt: { max: 24, acc: 19, label: 'GT sports car' },
 };
 
 /** The helicopter: flies by speed (see `beginDrive`): faster = higher, stop = land. */

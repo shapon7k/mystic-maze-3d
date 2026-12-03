@@ -68,3 +68,12 @@ free roaming and goals in any order). Keep the Minecraft look and a family-frien
 - Add: every side activity reachable on foot; every main goal reachable without any vehicle; vehicle paths stay inside the border and off water/walls rules;
   threat level gain, decay and reset; patrol size per star; respawn keeps progress; rewards are given once; NPC and mob caps hold.
 - Run `bun install && bun run test` on a real machine before trusting results (sandbox has no `node_modules`).
+
+## GT sports car (`gt` style)
+
+`src/assets/city/cars/gt_sportscar.glb`: a red GT coupe with black stripes designed in Prisma 3D (`car1.gltf`), optimised for the phone
+(about 26k triangles, 512 px textures, about 3 MB; the original was 15 MB / 104k triangles), 4.8 m long, wheels on y = 0, front toward +Z
+like the other glTF cars. Four `Wheel_FL/FR/BL/BR` pivots sit on the axle centres, so the existing wheel spin (`rotation.x`) works.
+Windows are translucent. The paint is textured, so the colour passed to `createVehicle` is ignored for this car.
+Style `gt` = `CarStyle` 'gt' (`CAR_STATS.gt`: faster than the Lamborghini-style sports car); every 6th traffic car is a GT. Until the model has
+loaded (and in tests) the blocky sports car stands in. Check the licence of the original model before publishing to Google Play.

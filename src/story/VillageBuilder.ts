@@ -50,7 +50,7 @@ export interface TrafficCar {
   /** Heading as used by the scene (forward = (-sin h, -cos h)). */
   h: number;
   color: number;
-  style: 'sedan' | 'sports' | 'suv' | 'pickup';
+  style: 'sedan' | 'sports' | 'suv' | 'pickup' | 'gt';
   live: boolean;
 }
 
