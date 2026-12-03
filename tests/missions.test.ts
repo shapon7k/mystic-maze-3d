@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { StoryDirector, MapUi } from '../src/story/StoryDirector';
-import { EPISODES } from '../src/story/episodes';
+import { EPISODES, getEpisode } from '../src/story/episodes';
+import { CITY_EXTRA_EPISODES, CITY_MISSIONS, cityRoamEpisode } from '../src/story/episodeCityFree';
 import { buildCity } from '../src/story/CityBuilder';
 import { SCHOOL } from '../src/story/SchoolBuilder';
 import type { CombatUi } from '../src/story/Combat';
+import type { Episode } from '../src/story/types';
 
-/** Runs the City Missions episode headless (no renderer): the same director the game uses, driven by a tiny script. */
-function setup() {
-  const ep = EPISODES.find((e) => e.id === 'city-free')!;
+/**
+ * Runs a City episode headless (no renderer): the same director the game uses, driven by a tiny script.
+ * The City starts in free roam (`city-free`); every mission is its own episode (city-m1..m3) that ends in free roam.
+ */
+function setup(ep: Episode = getEpisode('city-m1')!) {
   const log: string[] = [];
   const st = { ctrl: false, map: null as MapUi | null, combat: null as CombatUi | null, roam: null as { inCar: boolean; canEnter: boolean } | null, objective: '' as string | null };
   const sd = new StoryDirector(ep, {
@@ -44,6 +48,30 @@ function setup() {
 }
 
 describe('City Missions', () => {
+  it('the City starts in free roam: no mission is forced, missions are optional', () => {
+    const { st, untilObjective, tick } = setup(getEpisode('city-free')!);
+    expect(untilObjective('Free roam')).toBe(true);
+    expect(st.objective ?? '').not.toContain('Mission');
+    tick(0.3);
+    expect(st.roam).toBeTruthy();
+  });
+
+  it('missions are separate episodes found by getEpisode, not listed in the menu', () => {
+    for (const m of CITY_MISSIONS) {
+      expect(getEpisode(m.id), m.id).toBeTruthy();
+      expect(EPISODES.some((e) => e.id === m.id)).toBe(false);
+    }
+    expect(getEpisode('city-roam')).toBeTruthy();
+    expect(CITY_EXTRA_EPISODES.length).toBe(CITY_MISSIONS.length + 1);
+  });
+
+  it('"Close mission" free-roam episode starts where the hero stood and goes straight to free roam', () => {
+    const { hero, st, untilObjective } = setup(cityRoamEpisode([30, -5]));
+    expect(Math.hypot(hero().x - 30, hero().z + 5)).toBeLessThan(0.01);
+    expect(untilObjective('Free roam')).toBe(true);
+    expect(st.objective ?? '').not.toContain('Mission');
+  });
+
   it('marks the School and the Car Garage on the minimap while the player walks', () => {
     const { st, untilObjective } = setup();
     expect(untilObjective('Mission 1: walk to the blue car')).toBe(true);
@@ -98,15 +126,15 @@ describe('City Missions', () => {
     expect(h.y).toBeLessThan(0.8);
   });
 
-  it('plays through the four missions: drive, school tour, zombies, free roam', () => {
-    const { sd, d, st, log, hero, tick, untilObjective } = setup();
-    // Mission 1: walk to the car, then drive to the school gate (a tiny auto-pilot steers toward the marker)
+  it('Mission 1 (city-m1): walk to the car, drive to the school gate, then free roam with the car and the helicopter', () => {
+    const { sd, d, st, log, hero, tick, untilObjective } = setup(getEpisode('city-m1')!);
+    // walk to the car, then drive to the school gate (a tiny auto-pilot steers toward the marker)
     expect(untilObjective('Mission 1: walk to the blue car')).toBe(true);
     hero().x = -21;
     hero().z = 6.4;
     expect(untilObjective('Mission 1: drive to the School', 5)).toBe(true);
     tick(0.3);
-    for (let t = 0; t < 120 && !log.includes('Mission 1 complete!'); t += 0.033) {
+    for (let t = 0; t < 120 && !log.includes('Mission 1 complete! Free roam'); t += 0.033) {
       sd.update(0.033);
       const m = st.map;
       const cur = m?.goals.find((g) => g.current && !g.done);
@@ -117,45 +145,9 @@ describe('City Missions', () => {
       }
     }
     sd.setMove(0, 0);
-    expect(log).toContain('Mission 1 complete!');
+    expect(log).toContain('Mission 1 complete! Free roam');
 
-    // Mission 2: Class 1, the talk, then the Library and the Computer Lab
-    expect(untilObjective('Mission 2: walk into the School')).toBe(true);
-    hero().x = 13.55;
-    hero().z = 23;
-    expect(untilObjective('Mission 2: tour the School')).toBe(true);
-    hero().x = 20;
-    hero().z = 23.5;
-    tick(0.5);
-    hero().x = 26.7;
-    hero().z = 23;
-    tick(1);
-    expect(log).toContain('Mission 2 complete!');
-
-    // Mission 3: sword, the gate, two zombies; ATTACK and DODGE are live in the fight
-    expect(untilObjective('Mission 3: run to the School gate')).toBe(true);
-    expect(log).toContain('Diamond Sword');
-    hero().x = 20;
-    hero().z = 10;
-    for (let t = 0; t < 30 && !st.combat; t += 0.033) {
-      sd.update(0.033);
-      sd.advance();
-    }
-    expect(st.combat).toBeTruthy();
-    for (let t = 0; t < 90 && !log.includes('Mission 3 complete: the street is safe!'); t += 0.033) {
-      sd.update(0.033);
-      sd.advance();
-      const near = ['zombie1', 'zombie2'].map((id) => d.actors.get(id)).filter((a: { fall: number }) => a.fall < 1).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
-      if (near) {
-        d.yaw = Math.atan2(-(near.x - hero().x), -(near.z - hero().z));
-        sd.setMove(0, Math.hypot(near.x - hero().x, near.z - hero().z) > 1.4 ? 1 : 0);
-        sd.attack();
-      }
-    }
-    sd.setMove(0, 0);
-    expect(log).toContain('Mission 3 complete: the street is safe!');
-
-    // Mission 4: free roam, and the car parked at the school gate can be entered again
+    // the mission ends in free roam, and the car parked at the school gate can be entered again
     expect(untilObjective('Free roam')).toBe(true);
     tick(0.3);
     expect(st.roam).toBeTruthy();
@@ -185,13 +177,60 @@ describe('City Missions', () => {
     expect(st.roam?.inCar).toBe(false);
   });
 
+  it('Mission 2 (city-m2): Class 1, the talk, then the Library and the Computer Lab, then free roam', () => {
+    const { st, log, hero, tick, untilObjective } = setup(getEpisode('city-m2')!);
+    expect(untilObjective('Mission 2: walk into the School')).toBe(true);
+    hero().x = 13.55;
+    hero().z = 23;
+    expect(untilObjective('Mission 2: tour the School')).toBe(true);
+    hero().x = 20;
+    hero().z = 23.5;
+    tick(0.5);
+    hero().x = 26.7;
+    hero().z = 23;
+    tick(1);
+    expect(log).toContain('Mission 2 complete! Free roam');
+    expect(untilObjective('Free roam')).toBe(true);
+    tick(0.3);
+    expect(st.roam).toBeTruthy();
+  });
+
+  it('Mission 3 (city-m3): sword, the gate, two zombies (ATTACK and DODGE live in the fight), then free roam', () => {
+    const { sd, d, st, log, hero, tick, untilObjective } = setup(getEpisode('city-m3')!);
+    expect(untilObjective('Mission 3: run to the School gate')).toBe(true);
+    expect(log).toContain('Diamond Sword');
+    hero().x = 20;
+    hero().z = 10;
+    for (let t = 0; t < 30 && !st.combat; t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+    }
+    expect(st.combat).toBeTruthy();
+    for (let t = 0; t < 90 && !log.includes('Mission 3 complete: the street is safe! Free roam'); t += 0.033) {
+      sd.update(0.033);
+      sd.advance();
+      const near = ['zombie1', 'zombie2'].map((id) => d.actors.get(id)).filter((a: { fall: number }) => a.fall < 1).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
+      if (near) {
+        d.yaw = Math.atan2(-(near.x - hero().x), -(near.z - hero().z));
+        sd.setMove(0, Math.hypot(near.x - hero().x, near.z - hero().z) > 1.4 ? 1 : 0);
+        sd.attack();
+      }
+    }
+    sd.setMove(0, 0);
+    expect(log).toContain('Mission 3 complete: the street is safe! Free roam');
+    expect(untilObjective('Free roam')).toBe(true);
+    tick(0.3);
+    expect(st.roam).toBeTruthy();
+  });
+
   it('every mission target is on the map and on open ground', () => {
-    const { ep } = setup();
     const city = buildCity();
     const spots: [number, number][] = [];
-    for (const b of ep.beats) {
-      if (b.type === 'control') spots.push(b.target);
-      if (b.type === 'drive' || b.type === 'explore') b.goals.forEach((g) => spots.push(g.at));
+    for (const ep of CITY_EXTRA_EPISODES) {
+      for (const b of ep.beats) {
+        if (b.type === 'control') spots.push(b.target);
+        if (b.type === 'drive' || b.type === 'explore') b.goals.forEach((g) => spots.push(g.at));
+      }
     }
     expect(spots.length).toBeGreaterThanOrEqual(6);
     for (const [x, z] of spots) {
