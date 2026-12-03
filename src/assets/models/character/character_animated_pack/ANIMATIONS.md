@@ -24,3 +24,16 @@ Tips
 - Speed up/slow down Walk/Run playback to match your character movement speed to avoid foot sliding.
 - To attach a weapon, parent it to the `rightHand` bone.
 - Files: .glb = single file (recommended); .gltf = same data, embedded base64 (like your original).
+
+## Extra locomotion clips (from your Prisma 3D project "New_Project_3")
+
+Cut from the Cozmo timeline (Walking, Jogging, Run in Place, Running, Slow Stroll), retargeted onto Jack's skeleton,
+root motion removed (in place), each cut at one seamless gait cycle so it loops.
+
+| Clip | Length | Loop | Authored ground speed |
+|---|---|---|---|
+| Stroll | 1.70 s | yes | ~0.7 m/s (slow stroll) |
+| Walk_Natural | 1.07 s | yes | ~1.4 m/s (Prisma "Walking") |
+| Jog | 0.73 s | yes | ~2.4 m/s |
+| Run_InPlace | 0.97 s | yes | 0 m/s (running on the spot) |
+| Sprint | 0.57 s | yes | ~5.5 m/s (Prisma "Running") |

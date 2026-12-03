@@ -61,3 +61,10 @@ Minecraft assets are covered by the "Release replacement checklist" in `README.m
 `tests/humanModel.test.ts` parses the real `character_animated.gltf` (textures dropped, Node has no image decoder) and checks
 the rig, the 12 clips, height and facing, Idle / Walk / Run selection, the walk cycle, wave, the three attacks, defend, jump vs
 kerb, Death / revive, the per-actor colour look and clean disposal.
+
+## Extra locomotion clips (Prisma 3D, `New_Project_3`)
+
+`character_animated.glb` also carries 5 clips cut from the Prisma timeline and retargeted onto Jack (in place, one gait cycle each):
+Stroll (~0.7 m/s), Walk_Natural (~1.4), Jog (~2.4), Run_InPlace (0 m/s, not used by the code yet) and Sprint (~5.5).
+While moving, `pickBase` plays the clip whose authored speed is closest to the real one: Stroll 0.7, Walk 1.5, Jog 2.4, Run 4.5 m/s
+(playback speed scaled to the ground speed); sprinting plays Sprint. Files without these clips fall back to Walk / Run.
