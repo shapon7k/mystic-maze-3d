@@ -16,13 +16,17 @@ import { ActorDef, Beat, Episode, Vec2 } from './types';
  *   city-free   free roam hub (the menu entry): short welcome, then `roam`
  *   city-m1     Mission 1  Drive to the School            `control` (walk to the car) + `drive` (steer to the school gate)
  *   city-m2     Mission 2  School Tour                    `control` into Class 1, a short talk, `explore` Library + Computer Lab
- *   city-m3     Mission 3  Street Trouble                 `give` the Diamond Sword, `control` to the gate, `battle` two zombies
+ *   city-m3     Mission 3  Street Trouble                 `give` the Diamond Sword, `control` to the gate, `battle` two street thugs
  *   city-roam   free roam only (used by "Close mission"; starts where the hero stood)
  * Only `city-free` is in EPISODES (menu); the others are in CITY_EXTRA_EPISODES and found by getEpisode().
  * The UI for choosing / closing is src/components/MissionPanel.tsx (wired in App.tsx).
  *
+ * NO BLOCKY CHARACTERS in the City: every person (Mia, Teacher Rose, the street thugs) is a clone of the main character, the realistic
+ * human (`kind: 'human_3d'`, HumanModel.ts); the pedestrians on the sidewalks are clones too (CityBuilder.ts).
+ *
  * Buttons while walking: ATTACK (sword swing / real hit in a fight), JUMP (clears 0.9 m: desks, benches, the school hedge), DODGE in a fight.
  * Layout: avenues every 40 m (roads 10 m wide), the School block is x 10..30, z 12..32 with the gate at (20, 8); Class 1 is at (13.55, 23).
+ * Street lamps stand at (20, 6.8) and the block corners, so the school-gate start is beside the lamp, not on it.
  */
 
 /** The missions shown in "Choose a mission" (episode ids). */
@@ -37,7 +41,7 @@ export const CITY_ROAM_ID = 'city-roam';
 const GARAGE_CAR = { at: [-21, 4.3] as Vec2, yaw: Math.PI / 2, color: 0x2f6fe0, prop: 'garageCar' };
 /** Start by the Car Garage; also where a mission that starts at the school begins. */
 const GARAGE_START: Vec2 = [-17, 6];
-const SCHOOL_GATE_START: Vec2 = [20, 6.5];
+const SCHOOL_GATE_START: Vec2 = [23.5, 6.5];
 
 /** Free roaming that never ends (the car stays where it was parked). */
 const ROAM: Beat = { type: 'roam', objective: 'Free roam: explore the city', car: GARAGE_CAR };
@@ -52,10 +56,10 @@ const SETUP: Beat[] = [
 function cast(heroAt: Vec2): ActorDef[] {
   return [
     { id: 'hero', name: 'Jay', skin: 4, pos: heroAt, yaw: Math.PI, hero: true, kind: 'human_3d' },
-    { id: 'mia', name: 'Mia', skin: 1, pos: [-14.6, 6.4], yaw: Math.PI * 0.75 },
-    { id: 'teacher', name: 'Teacher Rose', skin: 2, pos: [13.55, 27.6], yaw: Math.PI },
-    { id: 'zombie1', name: 'Zombie', skin: 0, kind: 'zombie', pos: [15, 2.5], yaw: Math.PI, hidden: true },
-    { id: 'zombie2', name: 'Zombie', skin: 0, kind: 'zombie', pos: [25, 2.5], yaw: Math.PI, hidden: true },
+    { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d', pos: [-14.6, 6.4], yaw: Math.PI * 0.75 },
+    { id: 'teacher', name: 'Teacher Rose', skin: 2, kind: 'human_3d', pos: [13.55, 27.6], yaw: Math.PI },
+    { id: 'thug1', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [15, 2.5], yaw: Math.PI, hidden: true },
+    { id: 'thug2', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [25, 2.5], yaw: Math.PI, hidden: true },
   ];
 }
 
@@ -141,13 +145,13 @@ const episodeMission2 = cityEpisode(
   ]
 );
 
-/** Mission 3: take the Diamond Sword, run to the School gate and beat two zombies. Starts at the School gate. */
+/** Mission 3: take the Diamond Sword, run to the School gate and beat two street thugs. Starts at the School gate. */
 const episodeMission3 = cityEpisode(
   'city-m3',
   21,
   'CITY · MISSION 3',
   'Mission 3: Street Trouble',
-  'Zombies on the street! Take the Diamond Sword and drive them away from the School gate. Then free roam.',
+  'Two street thugs block the School gate! Take the Diamond Sword and drive them away. Then free roam.',
   SCHOOL_GATE_START,
   [
     ...SETUP,
@@ -155,12 +159,12 @@ const episodeMission3 = cityEpisode(
     { type: 'title', text: 'Mission 3', sub: 'Street Trouble', seconds: 2.4 },
     { type: 'give', who: 'hero', weapon: 0, toast: 'Diamond Sword' },
     { type: 'hold', who: 'hero', item: 'sword' },
-    { type: 'toast', text: 'Zombies are on the street! Tap ATTACK to hit and DODGE to roll away' },
+    { type: 'toast', text: 'Street thugs are on the road! Tap ATTACK to hit and DODGE to roll away' },
     { type: 'control', objective: 'Mission 3: run to the School gate', target: [20, 10], radius: 2 },
-    { type: 'appear', who: 'zombie1' },
-    { type: 'appear', who: 'zombie2' },
-    { type: 'say', who: 'hero', text: 'Zombies, right on the road! Here we go.', shot: { kind: 'close', on: 'hero' } },
-    { type: 'battle', foes: [{ id: 'zombie1', hits: 3 }, { id: 'zombie2', hits: 3 }], cry: 'zombie-sounds' },
+    { type: 'appear', who: 'thug1' },
+    { type: 'appear', who: 'thug2' },
+    { type: 'say', who: 'hero', text: 'Two thugs, right on the road! Here we go.', shot: { kind: 'close', on: 'hero' } },
+    { type: 'battle', foes: [{ id: 'thug1', hits: 3 }, { id: 'thug2', hits: 3 }] },
     { type: 'sfx', name: 'Unlocked_achievement' },
     { type: 'toast', text: 'Mission 3 complete: the street is safe! Free roam' },
     ROAM,
