@@ -11,6 +11,15 @@
     },
     {
       "category": "house",
+      "name": "car_garage_3d_model",
+      "files": 4,
+      "models": [
+        "house/car_garage_3d_model/car_garage.glb",
+        "house/car_garage_3d_model/car_garage.obj"
+      ]
+    },
+    {
+      "category": "house",
       "name": "models_pack",
       "files": 50,
       "models": [
