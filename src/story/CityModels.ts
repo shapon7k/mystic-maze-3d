@@ -9,13 +9,14 @@ import houseUrl from '../assets/city/house/uk_house.glb?url';
 import heliUrl from '../assets/city/helicopter/helicopter.glb?url';
 import bmwUrl from '../assets/city/cars/bmw_style_sedan.glb?url';
 import lamboUrl from '../assets/city/cars/lambo_style_supercar.glb?url';
+import gtUrl from '../assets/city/cars/gt_sportscar.glb?url';
 import garageUrl from '../assets/models/house/car_garage_3d_model/car_garage.glb?url';
 import { createCar, CarParts, CarStyle } from './CarModels';
 
 /** The City's own glTF models (assets/city): a UK style house, a helicopter, cars and the Car Garage. Metres, Y up, front faces +Z. */
-export type CityModelKey = 'house' | 'heli' | 'bmw' | 'lambo' | 'garage';
+export type CityModelKey = 'house' | 'heli' | 'bmw' | 'lambo' | 'gt' | 'garage';
 
-const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, bmw: bmwUrl, lambo: lamboUrl, garage: garageUrl };
+const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, bmw: bmwUrl, lambo: lamboUrl, gt: gtUrl, garage: garageUrl };
 const cache = new Map<CityModelKey, Promise<THREE.Object3D | null>>();
 
 /** Loads (once) and returns the model template; resolves null when it cannot load (tests, no browser, offline). Clone it per use. */
@@ -51,17 +52,17 @@ export function loadCityModel(key: CityModelKey): Promise<THREE.Object3D | null>
   return p;
 }
 
-/** The glTF cars (assets/city/cars): the sedan style is the BMW-style car, the sports style the Lamborghini-style one. */
-const CAR_MODEL: Partial<Record<CarStyle, CityModelKey>> = { sedan: 'bmw', sports: 'lambo' };
+/** The glTF cars (assets/city/cars): the sedan style is the BMW-style car, the sports style the Lamborghini-style one, the gt style the red GT coupe (gt_sportscar.glb, designed in Prisma 3D). */
+const CAR_MODEL: Partial<Record<CarStyle, CityModelKey>> = { sedan: 'bmw', sports: 'lambo', gt: 'gt' };
 
 /** Starts loading the car models (call once; they are used as soon as they have arrived). */
 export function preloadCarModels(): Promise<unknown> {
-  return Promise.all([loadCityModel('bmw'), loadCityModel('lambo')]);
+  return Promise.all([loadCityModel('bmw'), loadCityModel('lambo'), loadCityModel('gt')]);
 }
 
 const loaded: Partial<Record<CityModelKey, THREE.Object3D>> = {};
 void preloadCarModels().then(() => undefined);
-for (const k of ['bmw', 'lambo'] as const) void loadCityModel(k).then((m) => m && (loaded[k] = m));
+for (const k of ['bmw', 'lambo', 'gt'] as const) void loadCityModel(k).then((m) => m && (loaded[k] = m));
 
 /** True when `createVehicle` would give the glTF model for this style (the models have arrived). */
 export function hasCarModel(style: CarStyle): boolean {

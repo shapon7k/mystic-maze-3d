@@ -8,8 +8,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 /** A blocky car. Front toward -Z (heading 0), wheels touch y = 0. Dispose `geometries` and `materials` when done. */
 export type CarParts = { group: THREE.Group; geometries: THREE.BufferGeometry[]; materials: THREE.Material[] };
-export type CarStyle = 'sedan' | 'sports' | 'suv' | 'pickup';
-export const CAR_STYLES: CarStyle[] = ['sedan', 'sports', 'suv', 'pickup'];
+export type CarStyle = 'sedan' | 'sports' | 'suv' | 'pickup' | 'gt';
+export const CAR_STYLES: CarStyle[] = ['sedan', 'sports', 'suv', 'pickup', 'gt'];
 
 const GLASS = 0x9fd4ff;
 const TIRE = 0x15151a;
@@ -137,7 +137,7 @@ function pickup(k: Kit, c: number) {
   k.wheels(0.88, -1.6, 1.55, 0.38);
 }
 
-const BUILD: Record<CarStyle, (k: Kit, c: number) => void> = { sedan, sports, suv, pickup };
+const BUILD: Record<CarStyle, (k: Kit, c: number) => void> = { sedan, sports, suv, pickup, gt: sports }; // the gt style is a glTF model (CityModels.ts); the blocky fallback is the sports car
 
 /** A blocky car in one of 4 styles (2 draw calls). Front toward -Z. */
 export function createCar(color: number, style: CarStyle = 'sedan'): CarParts {
