@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.mysticmaze3d.game',
-  appName: 'Mystic Maze 3D',
+  appName: 'GTA 6 in Blocks world',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
