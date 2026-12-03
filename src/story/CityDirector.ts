@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { StoryDirector } from './StoryDirector';
+import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -15,6 +16,9 @@ export const SPRINT_MUL = 1.6;
 /** A car is solid for the walking hero: half length / half width of its body plus the hero's radius (m). */
 const CAR_HALF_LEN = 2.1 + 0.45;
 const CAR_HALF_WID = 0.95 + 0.45;
+/** Garage camera: seconds to blend between the normal camera and the fixed point, and how quickly it glides from one point to another (per second). */
+const GARAGE_BLEND_TIME = 0.45;
+const GARAGE_GLIDE = 3;
 
 /**
  * The director the game plays episodes with. It is a StoryDirector plus:
@@ -25,6 +29,9 @@ const CAR_HALF_WID = 0.95 + 0.45;
  *     and eases back level when the stick is released or the helicopter lands.
  *  3. SOLID CARS: the hero on foot can not walk into a car's body (traffic cars and the cars he parked): he is pushed out of it, so a car that
  *     reaches him from the side shoves him aside instead of driving through him. (Traffic also brakes for him, see CityBuilder.)
+ *  4. GARAGE CAMERA: while the hero (or his car) is inside the Car Garage the camera sits at a FIXED POINT in a corner (garageLayout.ts,
+ *     GARAGE_CAMS) and looks at him, instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed
+ *     through them. Walking is steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
  *
  * (1) and (2) are 0 on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
@@ -37,6 +44,14 @@ export class CityDirector extends StoryDirector {
   private roll = 0;
   /** True while the RUN button is on. */
   private sprinting = false;
+  /** Garage camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
+  private garageW = 0;
+  private garageIdx = -1;
+  private garageStarted = false;
+  private readonly garagePos = new THREE.Vector3();
+  private readonly garageLook = new THREE.Vector3();
+  private readonly tmpA = new THREE.Vector3();
+  private readonly tmpB = new THREE.Vector3();
 
   /** RUN button: on = the hero sprints while he walks, off = normal speed. */
   public override setSprint(on: boolean) {
@@ -58,6 +73,7 @@ export class CityDirector extends StoryDirector {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
     this.pushHeroOutOfCars();
+    this.steerByGarageCamera();
     // the hero's speed is 3.6 m/s x walkMul (StoryDirector.moveHero): scale walkMul for this frame only
     const base: number = d.walkMul;
     const boosted = this.sprinting && this.controlling && !d.driving && !d.battling ? base * SPRINT_MUL : base;
@@ -66,6 +82,8 @@ export class CityDirector extends StoryDirector {
     if (d.walkMul === boosted) d.walkMul = base; // (a beat that set its own walkMul during the frame, like `roam`, keeps it)
     const heli = this.flyingHelicopter();
     const dt = Math.min(delta, 0.05);
+
+    this.applyGarageCamera(dt);
 
     // height: camera and look-at point go up with the helicopter
     const lift = heli ? Math.max(0, heli.position.y) : 0;
@@ -81,6 +99,64 @@ export class CityDirector extends StoryDirector {
     this.roll += (target - this.roll) * Math.min(1, dt * ROLL_RATE);
     if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
   }
+
+  // ---------------------------------------------------------------- garage camera
+
+  /** True while the player steers the hero (on foot or in a car) inside the garage walls. */
+  private heroInGarage(): boolean {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (!this.controlling) return false;
+    const hero = d.actors?.get('hero') as { x: number; z: number } | undefined;
+    return !!hero && insideGarage(hero.x, hero.z);
+  }
+
+  /** On foot inside the garage the stick is steered relative to the fixed camera (set before the hero moves this frame). */
+  private steerByGarageCamera() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (!this.garageStarted || d.driving || !this.heroInGarage()) return;
+    const hero = d.actors.get('hero') as { x: number; z: number };
+    const dx = hero.x - this.garagePos.x;
+    const dz = hero.z - this.garagePos.z;
+    if (Math.abs(dx) + Math.abs(dz) > 1e-3) d.yaw = Math.atan2(-dx, -dz); // forward = (-sin yaw, -cos yaw) = away from the camera
+  }
+
+  /** After the normal camera was built: blend it toward the fixed garage point while the hero is inside. */
+  private applyGarageCamera(dt: number) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const inside = this.heroInGarage();
+    const step = dt / GARAGE_BLEND_TIME;
+    this.garageW = inside ? Math.min(1, this.garageW + step) : Math.max(0, this.garageW - step);
+    if (!inside && this.garageW <= 0) {
+      this.garageStarted = false;
+      this.garageIdx = -1;
+      return;
+    }
+    const hero = d.actors?.get('hero') as { x: number; z: number; y: number; ground: number } | undefined;
+    if (!hero) return;
+    const look: THREE.Vector3 | undefined = d.camLook;
+    if (!this.garageStarted) {
+      // start from where the normal camera is, so the blend has no jump
+      this.garagePos.copy(this.camera.position);
+      if (look) this.garageLook.copy(look);
+      this.garageStarted = true;
+    }
+    if (inside) this.garageIdx = pickGarageCam(hero.x, hero.z, this.garageIdx);
+    const cam = GARAGE_CAMS[Math.max(0, this.garageIdx)];
+    const k = 1 - Math.exp(-dt * GARAGE_GLIDE);
+    this.tmpA.set(cam.x, cam.y, cam.z);
+    this.garagePos.lerp(this.tmpA, k);
+    this.tmpB.set(hero.x, hero.ground + hero.y + 1.1, hero.z);
+    this.garageLook.lerp(this.tmpB, Math.min(1, k * 2));
+    const w = this.garageW * this.garageW * (3 - 2 * this.garageW); // smoothstep
+    this.camera.position.lerp(this.garagePos, w);
+    this.tmpA.copy(look ?? this.garageLook).lerp(this.garageLook, w);
+    this.camera.lookAt(this.tmpA);
+  }
+
+  // ---------------------------------------------------------------- solid cars
 
   /** The hero on foot is pushed out of every car body (traffic cars and cars he parked), so no car drives through him and he does not walk into one. */
   private pushHeroOutOfCars() {
