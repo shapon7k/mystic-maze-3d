@@ -40,12 +40,40 @@ describe('City (open-world GTA-style map)', () => {
     expect(city.heightAt!(0, 0)).toBe(0); // an intersection
   });
 
+  it('street lamp posts are solid: a car cannot drive through one', () => {
+    const city = buildCity();
+    // the School block (cell 0,0) has a lamp at (20, 6.8); its post is a small collider
+    const lamp = city.colliders.find((c) => 20 > c.minX && 20 < c.maxX && 6.8 > c.minZ && 6.8 < c.maxZ);
+    expect(lamp).toBeTruthy();
+    expect(lamp!.maxX - lamp!.minX).toBeLessThan(1);
+    expect(lamp!.maxZ - lamp!.minZ).toBeLessThan(1);
+  });
+
   it('has traffic that moves', () => {
     const city = buildCity();
     const a = JSON.stringify(city.movers!().map((m) => [m.x, m.z]));
     city.update(5);
     expect(city.movers!().length).toBeGreaterThanOrEqual(12);
     expect(JSON.stringify(city.movers!().map((m) => [m.x, m.z]))).not.toBe(a);
+  });
+
+  it('traffic brakes for the hero standing in its lane and stops before him', () => {
+    const city = buildCity();
+    city.update(0);
+    // car 1 drives along +x on the avenue nearest to the hero; the hero stands 8 m in front of it, in its lane
+    const c = city.traffic!()[1];
+    const hx = c.x + -Math.sin(c.h) * 8;
+    const hz = c.z + -Math.cos(c.h) * 8;
+    city.focus!(hx, hz);
+    let min = Infinity;
+    for (let t = 0.05; t < 15; t += 0.05) {
+      city.update(t);
+      const q = city.traffic!()[1];
+      min = Math.min(min, Math.hypot(q.x - hx, q.z - hz));
+    }
+    expect(min).toBeGreaterThan(4); // it never reaches him (a car at 7-12 m/s would have driven through him in 15 s)
+    const end = city.traffic!()[1];
+    expect(Math.hypot(end.x - hx, end.z - hz)).toBeLessThan(10); // and it stood close in front of him
   });
 
   it('free roam: the start and the car are on an open road, inside the map', () => {
@@ -66,5 +94,9 @@ describe('City (open-world GTA-style map)', () => {
 
   it('Jay is the realistic glTF human (Docs/humans.gltf)', () => {
     expect(ep.actors.find((a) => a.hero)!.kind).toBe('human_3d');
+  });
+
+  it('every person in the City is a clone of the main character: no blocky characters', () => {
+    for (const a of ep.actors) expect(a.kind, a.id).toBe('human_3d');
   });
 });
