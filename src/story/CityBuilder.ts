@@ -10,7 +10,7 @@ import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 import { createHumanModel } from './HumanModel';
-import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage } from './garageLayout';
+import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage, hiddenShellSides, shellSideOf, type ShellSide } from './garageLayout';
 import { houseColliders, houseFloors, prepareHouseTemplate } from './HouseInterior';
 import type { Body } from './Mobs';
 
@@ -228,7 +228,7 @@ export function buildCity(): Village {
   // ---- chunks (one road cell each) ----
   type HouseSpot = { x: number; z: number; yaw: number };
   type Floor = AabbCollider & { y: number };
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean; floors: Floor[]; garage: boolean; garageModel?: THREE.Object3D };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; housed: boolean; floors: Floor[]; garage: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
   let houseTemplate: THREE.Object3D | null = null;
   const addHouses = (c: Chunk) => {
     if (!houseTemplate || c.housed) return;
@@ -248,7 +248,23 @@ export function buildCity(): Village {
     o.scale.setScalar(GARAGE.scale);
     c.group.add(o);
     c.garageModel = o;
+    // which side of the building each shell part belongs to: focus() hides only the sides the camera is outside of
+    o.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const mid = new THREE.Vector3();
+    c.shell = [];
+    c.roofY = GARAGE.floorY + 4 * GARAGE.scale;
+    for (const name of GARAGE_SHELL) {
+      const part = o.getObjectByName(name);
+      if (!part) continue;
+      box.setFromObject(part).getCenter(mid);
+      if (name === 'Roof') c.roofY = box.min.y;
+      c.shell.push({ part, side: shellSideOf(name, mid.x - GARAGE.center[0], mid.z - GARAGE.center[1]) });
+    }
   };
+  // where the camera was in the last frame (read from the garage apron's render call), so focus() knows which walls are in its way
+  const camPos = new THREE.Vector3();
+  let camSeen = false;
   const chunks = new Map<string, Chunk>();
   /** Where the player stands higher than the pavement (the floors and door steps of the walk-in houses of the loaded cells). */
   const floorRects: Floor[] = [];
@@ -391,7 +407,14 @@ export function buildCity(): Village {
     const ms = mergeGeometries(stat, false)!;
     stat.forEach((g) => g.dispose());
     ch.geos.push(ms);
-    ch.group.add(new THREE.Mesh(ms, staticMat));
+    const staticMesh = new THREE.Mesh(ms, staticMat);
+    if (garageBlock) {
+      staticMesh.onBeforeRender = (_renderer, _scene, camera) => {
+        camPos.setFromMatrixPosition(camera.matrixWorld);
+        camSeen = true;
+      };
+    }
+    ch.group.add(staticMesh);
     if (schoolGlow.length) {
       const mg = mergeGeometries(schoolGlow, false)!;
       schoolGlow.forEach((g) => g.dispose());
@@ -662,13 +685,12 @@ export function buildCity(): Village {
       fx = x;
       fz = z;
       focus(x, z);
-      const garage = chunks.get(`${GARAGE.cell[0]},${GARAGE.cell[1]}`)?.garageModel;
-      if (garage) {
-        const show = !insideGarage(x, z);
-        for (const name of GARAGE_SHELL) {
-          const part = garage.getObjectByName(name);
-          if (part) part.visible = show;
-        }
+      // the Car Garage: while the hero is inside, hide only what is between the camera and him (the walls the camera is outside of, the roof
+      // when the camera is above it); the other walls stay. See garageLayout.ts (hiddenShellSides).
+      const gc = chunks.get(`${GARAGE.cell[0]},${GARAGE.cell[1]}`);
+      if (gc?.shell) {
+        const hide = hiddenShellSides(x, z, camSeen ? { x: camPos.x, y: camPos.y, z: camPos.z } : null, gc.roofY ?? GARAGE.floorY + 4 * GARAGE.scale);
+        for (const s of gc.shell) s.part.visible = !hide.has(s.side);
       }
     },
     update(t: number) {
