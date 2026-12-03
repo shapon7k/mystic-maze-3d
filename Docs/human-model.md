@@ -1,42 +1,63 @@
-# Realistic human model (City Courier)
+# Realistic animated human (City Courier)
 
-`Docs/humans.gltf` is a rigged, textured human ("Jack", exported by Prisma3D Pro). The City Courier map
-(`episodeCity.ts`, scene `city`) uses it for the hero **Jay**. Every other map keeps the blocky skins.
+`src/assets/models/character/character_animated_pack/character_animated.glb` is a rigged, textured, **animated** human
+("Jack"). The City Courier map (`episodeCityFree.ts`, scene `city`) uses it for the hero **Jay**. Every other map keeps the
+blocky skins. The pack came in as `model-uploads/character/character_animated_pack.zip` and was unzipped by the "Unzip models"
+workflow (see `model-uploads/README.md`); the `.gltf` next to the `.glb` is the same data, used by the tests.
 
 ## How it is wired
 
-- `ActorDef.kind = 'human_3d'` (new `MobKind`, `types.ts`). `StoryDirector` already builds `isQuadMob(kind)` actors with
-  `createMob(kind)`, and `Mobs.ts` now returns `createHumanModel()` for `'human_3d'`. `StoryDirector.ts` itself is untouched.
-- `src/story/HumanModel.ts` implements the same `Body` interface as `PlayerCharacter` (walk, idle, wave / cheer / dance emotes,
-  attack, defend, facing), so beats like `walk`, `anim`, `face`, `control` and `drive` work without changes.
-- Only `episodeCity.ts` sets `kind: 'human_3d'` (on `hero`). A test in `tests/city.test.ts` keeps it that way.
-- To give another actor the same body: add `kind: 'human_3d'` to that actor. Note there is a single model (a man), so it
-  would look like Jay; the textures are not tinted per actor.
+- `ActorDef.kind = 'human_3d'` (`MobKind`, `types.ts`). `StoryDirector` builds `isQuadMob(kind)` actors with `createMob(kind)`,
+  and `Mobs.ts` returns `createHumanModel()` for `'human_3d'`. `StoryDirector.ts` itself is untouched.
+- `src/story/HumanModel.ts` implements the same `Body` interface as `PlayerCharacter`, so beats like `walk`, `anim`, `face`,
+  `control` and `drive` work without changes. It adds `clip`, `play(name)` and `revive()` (type `HumanBody`).
+- `createHumanModel({ look, standIn })`: `look` = `{ top, bottom, hair }` colours multiplied into the shirt + jacket, trousers
+  and hair textures (each actor gets its own material copies; skin, eyes and shoes never change). `standIn: false` hides the
+  blocky stand-in while the glTF loads, for crowd NPCs.
+
+## Animation (THREE.AnimationMixer, one per actor)
+
+Clips in the pack: Idle, Walk, Run, Jump, Crouch_Idle, Sit, Attack_Punch_Combo, Attack_Kick, Attack_Heavy_Swing, Hit_React,
+Death, Wave (see the pack's `ANIMATIONS.md`). Walk matches about 1.5 m/s, Run about 4.5 m/s.
+
+| Game state (`Body` call) | Clip |
+| --- | --- |
+| not moving | Idle |
+| moving, speed < 2.6 m/s | Walk (playback speed = speed / 1.5) |
+| moving, speed >= 2.6 m/s or sprinting | Run (playback speed = speed / 4.5) |
+| `setDefending(true)` | Crouch_Idle |
+| `triggerAttack()` | fists: Attack_Punch_Combo and Attack_Kick alternate; weapon in hand (`setWeapon(w)` with `w`): Attack_Heavy_Swing |
+| `triggerEmote(0)` / `(1)` | Wave / Jump (a cheer hop); walking away cancels it |
+| the director lifts `root.position.y` more than 0.22 m above the ground | Jump (a 0.14 m kerb step does not count) |
+| `play('Death')` / `revive()` | Death stays on the last frame / gets up |
+| `play('Hit_React')`, `play('Sit')` | one-shot over the base clip |
+
+The base clip crossfades (0.2 s); one-shot clips blend in and out (0.1 s) and return to the base clip when they end.
+Nothing in `StoryDirector` calls `play(...)` yet, so Hit_React, Death and Sit are ready but unused.
 
 ## About the file
 
-- 9 skinned meshes (body, trousers, shirt, 2 shoes, jacket, hair, eyes, eyebrows), 31 bones, 512 x 512 PNG textures, **no animation clips**.
-- About 5.4 MB because the buffers and textures are embedded as base64 data URIs. It is imported with `?url`, so Vite copies it
-  to `dist/assets` and it is fetched once, the first time a human_3d actor is created.
-- The rest pose is an **A-pose** (arms about 57 degrees below horizontal). `HumanModel.ts` lowers the arms a little further
-  (`ARM_REST_DROP`) for the standing pose and raises them (`ARM_UP`) for waving / cheering.
+- 9 skinned meshes (Body, Trousers, Shirt, RightShoe, LeftShoe, Jacket, Hair, Eyes, Eyebrows), 31 bones, 12 clips, 512 x 512 PNG
+  textures. GLTFLoader names the meshes `Shirt_1`, `Hair_1` ... (the file has each name twice); `HumanModel.ts` strips that suffix.
+- Imported with `?url`, so Vite copies it to `dist/assets`; it is fetched once, the first time a human_3d actor is created.
 - The model faces +Z, its right side is -X, and it is about 1.84 m tall: the same convention and size as the blocky characters.
-- Animation is procedural. Poses are written in character space and converted to each bone's local rotation every frame
-  (`HumanModel.pose()`), because the bone axes are Blender-style and not aligned with the world axes.
+- The clips have no root motion (the hip only moves up / down), so `HumanModel` places the actor at the director's x / z.
 
 ## Behaviour worth knowing
 
 - While the glTF loads (or if it fails to load) a blocky `PlayerCharacter` stands in, so Jay is never missing.
-- Materials are made matte (the file ships roughness 0) and alpha-tested (the texture atlas has transparent padding).
+- Materials are made matte and alpha-tested (the texture atlas has transparent padding).
 - The shared geometry and textures are freed when the last human_3d actor is disposed (leaving the episode).
 - `drive` beat: the hero is scaled to ~0 while he rides in the car, exactly like the blocky hero.
+- `Docs/humans.gltf` (the old static model) is no longer used by the code.
 
 ## Release note
 
-Check the licence of `humans.gltf` (and of its Jack textures) before publishing to Google Play, the same way the
+Check the licence of the model (and of its Jack textures) before publishing to Google Play, the same way the
 Minecraft assets are covered by the "Release replacement checklist" in `README.md`.
 
 ## Tests
 
-`tests/humanModel.test.ts` parses the real `humans.gltf` (textures dropped, Node has no image decoder) and checks the
-rig, height and facing, idle arms, walk cycle, wave / cheer / attack poses and clean disposal.
+`tests/humanModel.test.ts` parses the real `character_animated.gltf` (textures dropped, Node has no image decoder) and checks
+the rig, the 12 clips, height and facing, Idle / Walk / Run selection, the walk cycle, wave, the three attacks, defend, jump vs
+kerb, Death / revive, the per-actor colour look and clean disposal.

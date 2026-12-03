@@ -8,37 +8,69 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PlayerCharacter } from '../game/PlayerCharacter';
 import type { Body } from './Mobs';
-import humansUrl from '../../Docs/humans.gltf?url';
+import humansUrl from '../assets/models/character/character_animated_pack/character_animated.glb?url';
 
 /**
- * A realistic rigged human ("Jack", Docs/humans.gltf: 9 skinned meshes, 31 bones, no baked animation) that drives
- * exactly like the blocky PlayerCharacter (the `Body` interface), so the story can use it for any actor.
- * Used only where an actor says `kind: 'human_3d'` (the City Courier hero, see episodeCity.ts); every other map keeps the blocky skins.
+ * A realistic rigged human ("Jack", src/assets/models/character/character_animated_pack/character_animated.glb: 9 skinned meshes,
+ * 31 bones, 12 baked animation clips) that drives exactly like the blocky PlayerCharacter (the `Body` interface), so the story can
+ * use it for any actor. Used where an actor says `kind: 'human_3d'` (the City Courier hero, see episodeCityFree.ts).
  *
- * The file is an A-pose with Blender-style bone axes, so poses are written in CHARACTER space (x = his left, y up,
- * z = forward) as rotations relative to the parent bone, and converted to each bone's local quaternion every frame.
- * While the glTF is still loading (or if it cannot load) a blocky PlayerCharacter stands in, so the actor is never missing.
+ * Animation: one THREE.AnimationMixer per actor plays the clips of the pack (Idle, Walk, Run, Jump, Crouch_Idle, Sit,
+ * Attack_Punch_Combo, Attack_Kick, Attack_Heavy_Swing, Hit_React, Death, Wave). The base clip (Idle / Walk / Run / Crouch_Idle) follows the
+ * movement every frame and crossfades; one-shot clips (attack, wave, jump, hit) play over it and blend back. While the glTF is still
+ * loading (or if it cannot load) a blocky PlayerCharacter stands in, so the actor is never missing.
  */
 
-const EMOTE_DURATION = 2.4;
-const EMOTE_COUNT = 3; // 0 = wave, 1 = cheer, 2 = dance
-const ATTACK_DURATION = 0.42;
-/**
- * The file's rest pose is an A-pose: the arms already point ~57 deg below horizontal. This extra drop (radians) makes them
- * hang almost straight down, a little away from the body. Raising an arm overhead is about -2.45 from the rest pose.
- */
-const ARM_REST_DROP = 0.3;
-const ARM_UP = -2.45;
+export type HumanClip =
+  | 'Idle' | 'Walk' | 'Run' | 'Jump' | 'Crouch_Idle' | 'Sit' | 'Attack_Punch_Combo' | 'Attack_Kick' | 'Attack_Heavy_Swing'
+  | 'Hit_React' | 'Death' | 'Wave';
 
-const mix = (a: number, b: number, w: number) => a + (b - a) * w;
-const AX = new THREE.Vector3(1, 0, 0);
-const AY = new THREE.Vector3(0, 1, 0);
-const AZ = new THREE.Vector3(0, 0, 1);
+/** Colours multiplied into the clothes / hair textures, so one model can play many different people. Skin and eyes never change. */
+export interface HumanLook {
+  /** Shirt and jacket. */
+  top?: number;
+  /** Trousers. */
+  bottom?: number;
+  hair?: number;
+}
+
+export interface HumanOptions {
+  look?: HumanLook;
+  /** Show the blocky stand-in while the glTF loads (default true). Crowd NPCs pass false, so no blocky figure is ever seen. */
+  standIn?: boolean;
+}
+
+/** The human body: a `Body` plus direct access to the animation clips. */
+export interface HumanBody extends Body {
+  /** Name of the clip playing now (a one-shot if one is active, else the base clip); '' until the glTF has loaded. */
+  readonly clip: string;
+  /** Plays a clip once over the base animation (Death stays on its last frame until `revive`). */
+  play(name: HumanClip): void;
+  /** Gets up after Death. */
+  revive(): void;
+}
+
+const FADE = 0.2; // crossfade between base clips (seconds)
+const FADE_ONCE = 0.1; // blend into / out of a one-shot clip
+const WALK_SPEED = 1.5; // m/s the Walk clip's feet match
+const RUN_SPEED = 4.5; // m/s the Run clip's feet match
+const RUN_FROM = 2.6; // at or above this movement speed (or when sprinting) the Run clip is used
+const EMOTES: HumanClip[] = ['Wave', 'Jump']; // emote 0 = wave, 1 = a cheer hop
+const JUMP_RISE = 0.22; // metres above the ground that count as a jump (the kerb is 0.14)
+const ATTACK_SCALE: Partial<Record<HumanClip, number>> = { Attack_Punch_Combo: 1.6, Attack_Kick: 1.5, Attack_Heavy_Swing: 1.5 };
+
+/** Which texture-tinted mesh follows which `HumanLook` colour. */
+const LOOK_PARTS: Record<string, keyof HumanLook> = { Shirt: 'top', Jacket: 'top', Trousers: 'bottom', Hair: 'hair' };
+
+/** GLTFLoader renames the meshes "Shirt_1", "Eyes_1" ... (the file has the same names twice): drop that suffix. */
+const baseName = (n: string) => n.replace(/_\d+$/, '');
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // ---------------------------------------------------------------- shared template (loaded once, cloned per actor)
 
 let templatePromise: Promise<THREE.Object3D | null> | null = null;
 let template: THREE.Object3D | null = null;
+let templateClips: THREE.AnimationClip[] = [];
 let live = 0;
 
 /** Matte, alpha-tested materials (the file ships mirror-shiny, opaque ones) and no frustum culling (the bounds are those of the rest pose). */
@@ -52,7 +84,7 @@ function prepare(scene: THREE.Object3D) {
     for (const m of mats as THREE.MeshStandardMaterial[]) {
       m.roughness = 0.85;
       m.metalness = 0;
-      if (m.map && mesh.name !== 'Eyes') m.alphaTest = 0.5; // texture atlas padding is transparent
+      if (m.map && baseName(mesh.name) !== 'Eyes') m.alphaTest = 0.5; // texture atlas padding is transparent
       m.needsUpdate = true;
     }
   });
@@ -68,10 +100,11 @@ function loadTemplate(): Promise<THREE.Object3D | null> {
         .then((g) => {
           prepare(g.scene);
           template = g.scene;
+          templateClips = g.animations;
           return g.scene;
         })
         .catch((e) => {
-          console.warn('humans.gltf could not be loaded; using the blocky character', e);
+          console.warn('character_animated.glb could not be loaded; using the blocky character', e);
           templatePromise = null; // try again next time
           return null;
         });
@@ -80,10 +113,11 @@ function loadTemplate(): Promise<THREE.Object3D | null> {
   return templatePromise;
 }
 
-/** Test / preload hook: hands over an already parsed glTF scene instead of fetching the file. */
-export function provideHumanTemplate(scene: THREE.Object3D) {
+/** Test / preload hook: hands over an already parsed glTF scene (and its clips) instead of fetching the file. */
+export function provideHumanTemplate(scene: THREE.Object3D, clips: THREE.AnimationClip[] = []) {
   prepare(scene);
   template = scene;
+  templateClips = clips;
   templatePromise = Promise.resolve(scene);
 }
 
@@ -107,99 +141,51 @@ function releaseTemplate() {
   mats.forEach((m) => m.dispose());
   texs.forEach((t) => t.dispose());
   template = null;
+  templateClips = [];
   templatePromise = null;
 }
 
-// ---------------------------------------------------------------- rig
+// ---------------------------------------------------------------- the actor
 
-type Role = 'hip' | 'waist' | 'chest' | 'head' | 'lThigh' | 'rThigh' | 'lCalf' | 'rCalf' | 'lFoot' | 'rFoot' | 'lArm' | 'rArm' | 'lFore' | 'rFore' | 'other';
-
-const ROLE_OF: Record<string, Role> = {
-  hip: 'hip',
-  waist: 'waist',
-  chest: 'chest',
-  head: 'head',
-  leftThigh: 'lThigh',
-  rightThigh: 'rThigh',
-  leftCalf: 'lCalf',
-  rightCalf: 'rCalf',
-  leftFoot: 'lFoot',
-  rightFoot: 'rFoot',
-  leftUpperArm: 'lArm',
-  rightUpperArm: 'rArm',
-  leftForearm: 'lFore',
-  rightForearm: 'rFore',
-};
-
-interface Rec {
-  bone: THREE.Bone;
-  role: Role;
-  parent: Rec | null;
-  /** Rest orientation in model space. */
-  rest: THREE.Quaternion;
-  /** Animated orientation in model space (this frame). */
-  world: THREE.Quaternion;
-  /** Accumulated character-space rotation from the root down to this bone (this frame). */
-  acc: THREE.Quaternion;
-  restY: number;
-}
-
-/** Pose parameters. Angles in radians; swings are positive FORWARD, knee/elbow flex positive bends the joint. */
-interface Pose {
-  lSwing: number; rSwing: number;
-  lKnee: number; rKnee: number;
-  lArm: number; rArm: number;
-  lElbow: number; rElbow: number;
-  /** Extra arm drop from the file's A-pose (ARM_REST_DROP = hanging at the side); ARM_UP raises it overhead. */
-  lDrop: number; rDrop: number;
-  /** Forearm side-to-side sway (waving). */
-  lWave: number; rWave: number;
-  lean: number;
-  hipYaw: number;
-  hipY: number;
-  spineYaw: number;
-  headTilt: number;
-}
-
-const newPose = (): Pose => ({
-  lSwing: 0, rSwing: 0, lKnee: 0, rKnee: 0, lArm: 0, rArm: 0, lElbow: 0.12, rElbow: 0.12,
-  lDrop: ARM_REST_DROP, rDrop: ARM_REST_DROP, lWave: 0, rWave: 0, lean: 0, hipYaw: 0, hipY: 0, spineYaw: 0, headTilt: 0,
-});
-const POSE_KEYS = Object.keys(newPose()) as (keyof Pose)[];
-
-class HumanModel implements Body {
+class HumanModel implements HumanBody {
   public readonly root = new THREE.Group();
   /** Held-item hook used by `hold` beats; belongs to the blocky stand-in, so it is never seen on the glTF human. */
   public readonly sword: THREE.Object3D;
 
   private readonly stand = new PlayerCharacter();
+  private readonly look: HumanLook;
   private holder: THREE.Object3D | null = null;
-  private recs: Rec[] = [];
+  private mixer: THREE.AnimationMixer | null = null;
+  private readonly actions = new Map<string, THREE.AnimationAction>();
+  private readonly ownMats: THREE.Material[] = [];
   private ready = false;
   private disposed = false;
 
   private yaw = 0;
   private targetYaw = 0;
-  private walkPhase = 0;
-  private attackT = -1;
-  private emoteT = -1;
-  private emoteIndex = -1;
+
+  /** The looping clip that follows the movement (null while a one-shot clip plays). */
+  private base: THREE.AnimationAction | null = null;
+  private oneShot: THREE.AnimationAction | null = null;
+  private oneShotKind: 'emote' | 'attack' | 'air' | 'hit' | 'death' | null = null;
+  private dead = false;
   private defending = false;
-  private defendBlend = 0;
+  private hasWeapon = false;
+  private emoteIndex = -1;
+  private punchNext = true;
 
-  private readonly cur = newPose();
-  private readonly tgt = newPose();
-  private readonly out = newPose();
-  private readonly q1 = new THREE.Quaternion();
-  private readonly q2 = new THREE.Quaternion();
-  private readonly rel = new THREE.Quaternion();
-  /** Orientation of the hip's parent (model space): the frame the hip is posed in. */
-  private rootFrame = new THREE.Quaternion();
+  // jump detection: the director lifts `root.position.y` for jumps and kerbs, so we watch it
+  private ground = 0;
+  private prevLift = 0;
+  private still = 0;
+  private airborne = false;
 
-  constructor() {
+  constructor(opts: HumanOptions = {}) {
+    this.look = opts.look ?? {};
     this.sword = this.stand.sword;
     this.root.name = 'HumanModel';
     this.root.add(this.stand.root);
+    if (opts.standIn === false) this.stand.root.visible = false;
     void loadTemplate().then((t) => {
       if (t && !this.disposed) this.attach(t);
     });
@@ -210,35 +196,46 @@ class HumanModel implements Body {
     holder.position.y = 0.012; // the soles of the shoes sit a hair below y = 0
     const hip = holder.getObjectByName('hip') as THREE.Bone | undefined;
     if (!hip || !(hip as THREE.Bone).isBone) return; // not the expected rig: keep the stand-in
-    holder.updateMatrixWorld(true);
-    const rootQ = new THREE.Quaternion();
-    if (hip.parent) hip.parent.getWorldQuaternion(rootQ);
-    const add = (bone: THREE.Bone, parent: Rec | null) => {
-      const rec: Rec = {
-        bone,
-        role: ROLE_OF[bone.name] ?? 'other',
-        parent,
-        rest: bone.getWorldQuaternion(new THREE.Quaternion()),
-        world: new THREE.Quaternion(),
-        acc: new THREE.Quaternion(),
-        restY: bone.position.y,
-      };
-      this.recs.push(rec);
-      bone.children.forEach((c) => {
-        if ((c as THREE.Bone).isBone) add(c as THREE.Bone, rec);
-      });
-    };
-    add(hip, null);
-    this.rootFrame = rootQ;
+    this.applyLook(holder);
     this.holder = holder;
     this.root.add(holder);
     this.stand.root.visible = false;
+    const mixer = new THREE.AnimationMixer(holder);
+    mixer.addEventListener('finished', ((e: { action: THREE.AnimationAction }) => {
+      if (e.action === this.oneShot && this.oneShotKind !== 'death') this.endOneShot();
+    }) as never);
+    for (const c of templateClips) this.actions.set(c.name, mixer.clipAction(c));
+    this.mixer = mixer;
     live++;
     this.ready = true;
-    this.pose();
+    this.mixer.update(0);
+  }
+
+  /** Gives this actor its own copies of the clothes / hair materials, tinted with the look colours. */
+  private applyLook(holder: THREE.Object3D) {
+    holder.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const part = LOOK_PARTS[baseName(mesh.name)];
+      const color = part ? this.look[part] : undefined;
+      if (color === undefined) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const own = mats.map((m) => {
+        const c = (m as THREE.MeshStandardMaterial).clone();
+        c.color.set(color);
+        this.ownMats.push(c);
+        return c;
+      });
+      mesh.material = Array.isArray(mesh.material) ? own : own[0];
+    });
   }
 
   // ---------------------------------------------------------------- Body API
+
+  public get clip(): string {
+    const a = this.oneShot ?? this.base;
+    return a ? a.getClip().name : '';
+  }
 
   public setFacing(yaw: number) {
     this.yaw = this.targetYaw = yaw;
@@ -246,12 +243,16 @@ class HumanModel implements Body {
   }
 
   public setWeapon(w: { texture: THREE.Texture; size: number; grip: number } | null) {
+    this.hasWeapon = w !== null; // a weapon in hand: attacks use the two-handed swing
     if (!this.ready) this.stand.setWeapon(w);
   }
 
   public triggerAttack() {
-    if (this.attackT < 0) this.attackT = 0;
     this.stand.triggerAttack();
+    if (!this.ready || this.dead || this.oneShotKind === 'attack') return;
+    const name: HumanClip = this.hasWeapon ? 'Attack_Heavy_Swing' : this.punchNext ? 'Attack_Punch_Combo' : 'Attack_Kick';
+    if (!this.hasWeapon) this.punchNext = !this.punchNext;
+    this.playOnce(name, 'attack');
   }
 
   public setDefending(b: boolean) {
@@ -260,15 +261,33 @@ class HumanModel implements Body {
   }
 
   public triggerEmote(i?: number) {
-    this.emoteIndex = i !== undefined ? ((i % EMOTE_COUNT) + EMOTE_COUNT) % EMOTE_COUNT : (this.emoteIndex + 1) % EMOTE_COUNT;
-    this.emoteT = 0;
+    this.emoteIndex = i !== undefined ? ((i % EMOTES.length) + EMOTES.length) % EMOTES.length : (this.emoteIndex + 1) % EMOTES.length;
     this.stand.triggerEmote(this.emoteIndex);
+    if (!this.ready || this.dead || this.oneShotKind === 'attack') return;
+    this.playOnce(EMOTES[this.emoteIndex], 'emote');
+  }
+
+  public play(name: HumanClip) {
+    if (!this.ready) return;
+    if (name === 'Death') {
+      this.dead = true;
+      this.playOnce('Death', 'death');
+    } else {
+      this.playOnce(name, name === 'Hit_React' ? 'hit' : 'emote');
+    }
+  }
+
+  public revive() {
+    if (!this.dead) return;
+    this.dead = false;
+    this.endOneShot();
   }
 
   public update(
     delta: number, x: number, z: number, _cameraYaw: number, speed: number, isMoving: boolean,
     isSprinting: boolean, dirX: number, dirZ: number, _isFirstPerson: boolean
   ) {
+    const lift = this.root.position.y; // the director's jump / kerb height from the last frame
     this.root.position.set(x, 0, z);
     if (isMoving && (Math.abs(dirX) > 0.01 || Math.abs(dirZ) > 0.01)) this.targetYaw = Math.atan2(dirX, dirZ);
     let d = this.targetYaw - this.yaw;
@@ -278,7 +297,7 @@ class HumanModel implements Body {
     this.root.rotation.y = this.yaw;
 
     const walking = isMoving && speed > 0.1;
-    if (!this.ready) {
+    if (!this.ready || !this.mixer) {
       // blocky stand-in: it only animates its limbs; this wrapper does the placing and turning
       this.stand.update(delta, 0, 0, 0, speed, isMoving, isSprinting, dirX, dirZ, false);
       this.stand.root.position.set(0, 0, 0);
@@ -286,219 +305,109 @@ class HumanModel implements Body {
       return;
     }
 
-    // ---- base pose: walk / sprint / idle
-    const t = this.tgt;
-    Object.assign(t, newPose());
-    if (walking) {
-      this.walkPhase += delta * (isSprinting ? 11 : 8);
-      const s = Math.sin(this.walkPhase);
-      const sw = isSprinting ? 0.8 : 0.55;
-      const aw = isSprinting ? 0.85 : 0.5;
-      t.lSwing = s * sw;
-      t.rSwing = -s * sw;
-      t.lKnee = Math.max(0, -s) * (isSprinting ? 1.2 : 0.75);
-      t.rKnee = Math.max(0, s) * (isSprinting ? 1.2 : 0.75);
-      t.lArm = -s * aw;
-      t.rArm = s * aw;
-      t.lElbow = 0.2 + Math.max(0, t.lArm) * (isSprinting ? 1.3 : 0.9);
-      t.rElbow = 0.2 + Math.max(0, t.rArm) * (isSprinting ? 1.3 : 0.9);
-      t.lean = isSprinting ? 0.2 : 0.06;
-      t.hipYaw = s * 0.07;
-      t.hipY = -Math.abs(s) * (isSprinting ? 0.05 : 0.03);
-      t.spineYaw = -s * 0.08;
-    } else {
-      const breath = Math.sin(performance.now() * 0.002) * 0.012;
-      t.lean = breath;
-      t.lArm = t.rArm = 0.04;
+    if (!this.dead) {
+      this.trackAir(lift, delta);
+      if (this.oneShotKind === 'emote' && walking) this.endOneShot(); // walking away cancels a wave
+      if (!this.oneShot) this.pickBase(walking, speed, isSprinting);
     }
-    const k = Math.min(1, delta * 16);
-    for (const key of POSE_KEYS) this.cur[key] = mix(this.cur[key], t[key], delta > 0 ? k : 1);
-    Object.assign(this.out, this.cur);
-    this.applyActions(delta, walking);
-    this.pose();
+    this.mixer.update(delta);
   }
 
   public dispose() {
     this.disposed = true;
     this.stand.dispose();
+    if (this.mixer && this.holder) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.holder);
+    }
+    this.mixer = null;
+    this.actions.clear();
+    this.base = this.oneShot = null;
     if (this.holder) {
       this.root.remove(this.holder);
       this.holder = null;
       live = Math.max(0, live - 1);
       releaseTemplate();
     }
-    this.recs = [];
+    this.ownMats.forEach((m) => m.dispose());
+    this.ownMats.length = 0;
     this.ready = false;
   }
 
-  // ---------------------------------------------------------------- actions (defend / emote / attack overlay the base pose)
+  // ---------------------------------------------------------------- animation control
 
-  private applyActions(delta: number, walking: boolean) {
-    const o = this.out;
-    this.defendBlend = THREE.MathUtils.damp(this.defendBlend, this.defending ? 1 : 0, 14, delta);
-    const db = this.defendBlend;
-    if (db > 0.001) {
-      o.lArm = mix(o.lArm, 1.15, db);
-      o.rArm = mix(o.rArm, 1.15, db);
-      o.lElbow = mix(o.lElbow, 1.55, db);
-      o.rElbow = mix(o.rElbow, 1.55, db);
-      o.lean += 0.12 * db;
+  /** Chooses Idle / Walk / Run / Crouch_Idle from the movement and crossfades to it. */
+  private pickBase(walking: boolean, speed: number, sprinting: boolean) {
+    let name: HumanClip;
+    let scale = 1;
+    if (this.defending) {
+      name = 'Crouch_Idle';
+    } else if (!walking) {
+      name = 'Idle';
+    } else if (sprinting || speed >= RUN_FROM) {
+      name = 'Run';
+      scale = clamp(speed / RUN_SPEED, 0.7, 1.5); // match the feet to the ground speed
+    } else {
+      name = 'Walk';
+      scale = clamp(speed / WALK_SPEED, 0.6, 1.6);
     }
-
-    let ew = 0;
-    let t = 0;
-    if (this.emoteT >= 0) {
-      if (walking) {
-        this.emoteT = -1;
-      } else {
-        this.emoteT += delta;
-        t = this.emoteT;
-        if (t >= EMOTE_DURATION) this.emoteT = -1;
-        else ew = Math.min(1, t / 0.25, (EMOTE_DURATION - t) / 0.25);
-      }
+    const next = this.actions.get(name);
+    if (!next) return;
+    if (this.base !== next) {
+      next.reset().setEffectiveWeight(1).fadeIn(FADE).play();
+      if (this.base) this.base.fadeOut(FADE);
+      this.base = next;
     }
-    if (ew > 0) {
-      if (this.emoteIndex === 0) {
-        // wave: right arm overhead, forearm sways
-        o.rDrop = mix(o.rDrop, ARM_UP, ew);
-        o.rArm = mix(o.rArm, 0, ew);
-        o.rElbow = mix(o.rElbow, 0.1, ew);
-        o.rWave = Math.sin(t * 13) * 0.5 * ew;
-        o.headTilt = 0.1 * ew;
-      } else if (this.emoteIndex === 1) {
-        // cheer: both arms up, little hops
-        o.lDrop = mix(o.lDrop, ARM_UP, ew);
-        o.rDrop = mix(o.rDrop, ARM_UP, ew);
-        o.lArm = mix(o.lArm, 0, ew);
-        o.rArm = mix(o.rArm, 0, ew);
-        o.lElbow = mix(o.lElbow, 0.1, ew);
-        o.rElbow = mix(o.rElbow, 0.1, ew);
-        o.hipY += Math.abs(Math.sin(t * 9)) * 0.1 * ew;
-      } else {
-        // dance: pumping arms, stepping legs, hip sway
-        const s9 = Math.sin(t * 9);
-        o.lArm = mix(o.lArm, 1.0 + s9 * 0.9, ew);
-        o.rArm = mix(o.rArm, 1.0 - s9 * 0.9, ew);
-        o.lElbow = mix(o.lElbow, 1.2, ew);
-        o.rElbow = mix(o.rElbow, 1.2, ew);
-        o.lSwing = mix(o.lSwing, s9 * 0.35, ew);
-        o.rSwing = mix(o.rSwing, -s9 * 0.35, ew);
-        o.hipY -= Math.abs(s9) * 0.04 * ew;
-        o.spineYaw += Math.sin(t * 4.5) * 0.35 * ew;
-        o.headTilt = Math.sin(t * 4.5) * 0.15 * ew;
-      }
-    }
-
-    // attack: overhead chop with the right arm (applied last)
-    if (this.attackT >= 0) {
-      this.attackT += delta;
-      const p = this.attackT / ATTACK_DURATION;
-      if (p >= 1) {
-        this.attackT = -1;
-      } else {
-        const aw = Math.min(1, Math.sin(p * Math.PI) * 4);
-        let ang: number;
-        let twist: number;
-        if (p < 0.35) {
-          const kk = p / 0.35; // wind-up: raise the arm up and forward
-          ang = 2.4 * kk;
-          twist = 0.25 * kk;
-        } else {
-          const kk = (p - 0.35) / 0.65; // slam down
-          const e = 1 - (1 - kk) * (1 - kk);
-          ang = 2.4 - 2.2 * e;
-          twist = 0.25 - 0.6 * e;
-        }
-        o.rArm = mix(o.rArm, ang, aw);
-        o.rElbow = mix(o.rElbow, 0.3, aw);
-        o.spineYaw += twist * aw;
-      }
-    }
+    next.setEffectiveTimeScale(scale);
   }
 
-  // ---------------------------------------------------------------- pose -> bones
-
-  /** Writes the relative character-space rotation of one bone into `this.rel`. */
-  private relFor(r: Rec) {
-    const o = this.out;
-    const rel = this.rel.identity();
-    const q1 = this.q1;
-    const q2 = this.q2;
-    switch (r.role) {
-      case 'hip':
-        rel.setFromAxisAngle(AY, o.hipYaw);
-        r.bone.position.y = r.restY + o.hipY;
-        break;
-      case 'waist':
-        q1.setFromAxisAngle(AY, o.spineYaw * 0.5);
-        q2.setFromAxisAngle(AX, o.lean * 0.5);
-        rel.copy(q1).multiply(q2);
-        break;
-      case 'chest':
-        q1.setFromAxisAngle(AY, o.spineYaw * 0.5);
-        q2.setFromAxisAngle(AX, o.lean * 0.5);
-        rel.copy(q1).multiply(q2);
-        break;
-      case 'head':
-        rel.setFromAxisAngle(AZ, o.headTilt);
-        break;
-      case 'lThigh':
-        rel.setFromAxisAngle(AX, -o.lSwing);
-        break;
-      case 'rThigh':
-        rel.setFromAxisAngle(AX, -o.rSwing);
-        break;
-      case 'lCalf':
-        rel.setFromAxisAngle(AX, o.lKnee);
-        break;
-      case 'rCalf':
-        rel.setFromAxisAngle(AX, o.rKnee);
-        break;
-      case 'lFoot':
-        rel.setFromAxisAngle(AX, (o.lSwing - o.lKnee) * 0.8);
-        break;
-      case 'rFoot':
-        rel.setFromAxisAngle(AX, (o.rSwing - o.rKnee) * 0.8);
-        break;
-      case 'rArm': // his right arm is on the -x side: +Z lowers it
-        q1.setFromAxisAngle(AX, -o.rArm);
-        q2.setFromAxisAngle(AZ, o.rDrop);
-        rel.copy(q1).multiply(q2);
-        break;
-      case 'lArm':
-        q1.setFromAxisAngle(AX, -o.lArm);
-        q2.setFromAxisAngle(AZ, -o.lDrop);
-        rel.copy(q1).multiply(q2);
-        break;
-      case 'rFore':
-        q1.setFromAxisAngle(AZ, o.rWave);
-        q2.setFromAxisAngle(AX, -o.rElbow);
-        rel.copy(q1).multiply(q2);
-        break;
-      case 'lFore':
-        q1.setFromAxisAngle(AZ, -o.lWave);
-        q2.setFromAxisAngle(AX, -o.lElbow);
-        rel.copy(q1).multiply(q2);
-        break;
-      default:
-        break;
+  private playOnce(name: HumanClip, kind: 'emote' | 'attack' | 'air' | 'hit' | 'death') {
+    const a = this.actions.get(name);
+    if (!a) return;
+    if (this.oneShot && this.oneShot !== a) this.oneShot.fadeOut(FADE_ONCE);
+    a.reset();
+    a.setLoop(THREE.LoopOnce, 1);
+    a.clampWhenFinished = true;
+    a.setEffectiveTimeScale(ATTACK_SCALE[name] ?? 1);
+    a.setEffectiveWeight(1);
+    a.fadeIn(FADE_ONCE).play();
+    if (this.base) {
+      this.base.fadeOut(FADE_ONCE);
+      this.base = null;
     }
+    this.oneShot = a;
+    this.oneShotKind = kind;
   }
 
-  private pose() {
-    for (const r of this.recs) {
-      this.relFor(r);
-      // accumulated character-space rotation, then the bone's new model-space orientation
-      if (r.parent) r.acc.copy(this.rel).multiply(r.parent.acc);
-      else r.acc.copy(this.rel);
-      r.world.copy(r.acc).multiply(r.rest);
-      const pw = r.parent ? r.parent.world : this.rootFrame;
-      r.bone.quaternion.copy(this.q1.copy(pw).invert()).multiply(r.world);
+  private endOneShot() {
+    if (this.oneShot) this.oneShot.fadeOut(FADE);
+    this.oneShot = null;
+    this.oneShotKind = null; // the base clip is chosen again on the next update
+  }
+
+  /** Starts the Jump clip when the director lifts the actor off the ground (a jump), but not for a kerb step. */
+  private trackAir(lift: number, delta: number) {
+    const dy = Math.abs(lift - this.prevLift);
+    this.prevLift = lift;
+    if (!this.airborne) {
+      if (lift - this.ground > JUMP_RISE) {
+        this.airborne = true;
+        this.still = 0;
+        if (this.oneShotKind !== 'attack') this.playOnce('Jump', 'air');
+      } else if (dy < 0.01) {
+        this.ground = lift; // not moving vertically: this is the ground (road 0, kerb 0.14, a desk top ...)
+      }
+    } else {
+      this.still = dy < 0.004 ? this.still + delta : 0;
+      if (this.still > 0.12 || lift - this.ground < 0.08) {
+        this.airborne = false; // landed (on the ground or on something)
+        this.ground = lift;
+      }
     }
   }
 }
 
-/** A realistic human built from Docs/humans.gltf (blocky stand-in until it has loaded). */
-export function createHumanModel(): Body {
-  return new HumanModel();
+/** A realistic animated human (blocky stand-in until the glTF has loaded). `look` tints clothes and hair so every clone is a different person. */
+export function createHumanModel(opts: HumanOptions = {}): HumanBody {
+  return new HumanModel(opts);
 }
