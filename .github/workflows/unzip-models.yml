@@ -1,0 +1,51 @@
+name: Unzip models
+
+# model-uploads/<category>/<name>.zip (car, house, character, ... any folder name) push korlei ei workflow zip ta unzip kore
+# src/assets/models/<category>/<name>/ e rakhe, zip muche phele (git history te thake), tarpor src/assets/models/index.json update kore commit kore.
+# Folder chhara model-uploads/<name>.zip dile category hoy "other". Details: model-uploads/README.md
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'model-uploads/**.zip'
+      - 'model-uploads/**.ZIP'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unzip-models
+  cancel-in-progress: false
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip all zips in model-uploads
+        id: unzip
+        continue-on-error: true
+        run: python3 tools/unzip-models.py
+
+      - name: Commit models and remove zips
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A src/assets/models model-uploads
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "chore: unzip uploaded models and remove zips"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Fail if a zip could not be unzipped
+        if: steps.unzip.outcome == 'failure'
+        run: |
+          echo "::error::Some zip files could not be unzipped. They are still in model-uploads/. See the 'Unzip all zips' step for the reason."
+          exit 1
