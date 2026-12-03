@@ -32,6 +32,9 @@ const GARAGE_GLIDE = 3;
  *  4. GARAGE CAMERA: while the hero (or his car) is inside the Car Garage the camera sits at a FIXED POINT in a corner (garageLayout.ts,
  *     GARAGE_CAMS) and looks at him, instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed
  *     through them. Walking is steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
+ *  5. NO JUMP ON A DOOR STEP: every actor's `root.userData.air` is set to his height above the ground under him (`Actor.y`: jumps and desk tops,
+ *     NOT kerbs, door steps or house floors). HumanModel uses it to decide when to play the Jump clip, so walking up the 0.40 m door step of a
+ *     house (higher than the model's jump threshold) no longer makes the character jump.
  *
  * (1) and (2) are 0 on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
@@ -72,6 +75,7 @@ export class CityDirector extends StoryDirector {
   public override update(delta: number) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
+    this.reportAirHeights();
     this.pushHeroOutOfCars();
     this.steerByGarageCamera();
     // the hero's speed is 3.6 m/s x walkMul (StoryDirector.moveHero): scale walkMul for this frame only
@@ -98,6 +102,23 @@ export class CityDirector extends StoryDirector {
     const target = -stick * MAX_ROLL;
     this.roll += (target - this.roll) * Math.min(1, dt * ROLL_RATE);
     if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
+  }
+
+  // ---------------------------------------------------------------- jump detection
+
+  /**
+   * Tells every actor's model how high he is above the ground under him (`Actor.y`), before the frame is posed. A house door step (0.40 m) and
+   * the house floor lift `root.position.y` too, but they are part of the ground (`heightAt`), so they are not in `Actor.y` and never look
+   * like a jump to HumanModel.trackAir.
+   */
+  private reportAirHeights() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const actors = d.actors as Map<string, { y: number; ch?: { root?: THREE.Object3D } }> | undefined;
+    actors?.forEach((a) => {
+      const root = a.ch?.root;
+      if (root && typeof a.y === 'number') root.userData.air = a.y;
+    });
   }
 
   // ---------------------------------------------------------------- garage camera
