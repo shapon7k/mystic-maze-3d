@@ -217,7 +217,7 @@ describe('City Missions', () => {
     for (let t = 0; t < 90 && !log.includes('Mission 3 complete: the street is safe! Free roam'); t += 0.033) {
       sd.update(0.033);
       sd.advance();
-      const near = ['zombie1', 'zombie2'].map((id) => d.actors.get(id)).filter((a: { fall: number }) => a.fall < 1).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
+      const near = ['thug1', 'thug2'].map((id) => d.actors.get(id)).filter((a: { fall: number }) => a.fall < 1).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
       if (near) {
         d.yaw = Math.atan2(-(near.x - hero().x), -(near.z - hero().z));
         sd.setMove(0, Math.hypot(near.x - hero().x, near.z - hero().z) > 1.4 ? 1 : 0);
