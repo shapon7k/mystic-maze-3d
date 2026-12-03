@@ -10,6 +10,9 @@ import type { Episode } from '../story/types';
 
 type MenuScreen = 'splash' | 'menu' | 'story';
 
+/** The game's name, shown on the splash screen, the main menu and in About. */
+const GAME_NAME = 'GTA 6 in Blocks world';
+
 interface MenuFlowProps {
   onStartStory: (episodeId: string) => void;
   onOpenSettings: () => void;
@@ -46,7 +49,7 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
       onClick={onContinue}
     >
       <Emblem />
-      <h1 className="mm-title" style={{ marginTop: '1.6cqw' }}>Mystic Maze 3D</h1>
+      <h1 className="mm-title" style={{ marginTop: '1.6cqw' }}>{GAME_NAME}</h1>
       <p className="mm-tagline">Explore. Observe. Remember. Navigate. Escape.</p>
       <div style={{ marginTop: '4cqw', height: '4.4cqw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         {ready ? (
@@ -68,7 +71,7 @@ const MainMenuScreen: React.FC<{
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
-      <h1 className="mm-title" style={{ marginTop: '1.2cqw' }}>Mystic Maze 3D</h1>
+      <h1 className="mm-title" style={{ marginTop: '1.2cqw' }}>{GAME_NAME}</h1>
       <p className="mm-tagline">
         An open-world blocky city: walk, drive and explore anywhere.
       </p>
@@ -182,7 +185,7 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div className="mm-overlay" onClick={onClose}>
     <div className="mm-panel" onClick={(e) => e.stopPropagation()}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <h2>About Mystic Maze 3D</h2>
+        <h2>About {GAME_NAME}</h2>
         <button type="button" className="mm-iconbtn" onClick={onClose} title="Close">
           <X />
         </button>
