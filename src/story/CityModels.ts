@@ -9,15 +9,16 @@ import houseUrl from '../assets/city/house/uk_house.glb?url';
 import doorUrl from '../assets/city/door/door.glb?url';
 import heliUrl from '../assets/city/helicopter/helicopter.glb?url';
 import planeUrl from '../assets/city/plane/airplane.glb?url';
+import airportUrl from '../assets/city/airport/GLB/airport_full.glb?url';
 import bmwUrl from '../assets/city/cars/bmw_style_sedan.glb?url';
 import lamboUrl from '../assets/city/cars/lambo_style_supercar.glb?url';
 import garageUrl from '../assets/models/house/car_garage_3d_model/car_garage.glb?url';
 import { createCar, CarParts, CarStyle } from './CarModels';
 
-/** The City's own glTF models (assets/city): a UK style house, a helicopter, cars and the Car Garage. Metres, Y up, front faces +Z. */
-export type CityModelKey = 'house' | 'heli' | 'plane' | 'bmw' | 'lambo' | 'garage' | 'door';
+/** The City's own glTF models (assets/city): a UK style house, a helicopter, cars, the Car Garage and the Airport. Metres, Y up, front faces +Z. */
+export type CityModelKey = 'house' | 'heli' | 'plane' | 'bmw' | 'lambo' | 'garage' | 'door' | 'airport';
 
-const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, plane: planeUrl, bmw: bmwUrl, lambo: lamboUrl, garage: garageUrl, door: doorUrl };
+const URLS: Record<CityModelKey, string> = { house: houseUrl, heli: heliUrl, plane: planeUrl, bmw: bmwUrl, lambo: lamboUrl, garage: garageUrl, door: doorUrl, airport: airportUrl };
 const cache = new Map<CityModelKey, Promise<THREE.Object3D | null>>();
 /** Animation clips of the loaded models (Object3D.clone does not carry them): e.g. the door's Open and Close. */
 export const modelClips: Partial<Record<CityModelKey, THREE.AnimationClip[]>> = {};

@@ -12,6 +12,7 @@ import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from
 import { createHumanModel } from './HumanModel';
 import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage, hiddenShellSides, shellSideOf, type ShellSide } from './garageLayout';
 import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
+import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
 import type { Body } from './Mobs';
 
 /**
@@ -26,6 +27,7 @@ import type { Body } from './Mobs';
  * Traffic cars also keep apart from EACH OTHER: the rear car of a queue keeps a gap, at a crossing the car that would arrive later waits
  * for the other one, and two bodies that still touch are pulled apart (so one car never sits inside another in a traffic jam).
  * Pedestrians are clones of the main character (the realistic human, HumanModel.ts), not blocky figures.
+ * The AIRPORT (AirportBuilder.ts) lies on the south edge of the map: it replaces 8 blocks, covers the avenues under it and has permanent colliders.
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
 /** The propeller plane: parked beside the helipad, nose toward +X (heading as used by the scene: forward = (-sin h, -cos h)). */
@@ -227,6 +229,8 @@ export function buildCity(): Village {
     geometries.push(merged);
     group.add(new THREE.Mesh(merged, staticMat));
   }
+  // airport: terminal, tower, hangar, trucks, planes and trees are solid from the start (the model itself loads in the background below)
+  colliders.push(...airportColliders());
   const permanent = colliders.length;
 
   // ---- chunks (one road cell each) ----
@@ -383,7 +387,8 @@ export function buildCity(): Village {
       const iz0 = bz0 + 2.5;
       const ix1 = bx1 - 2.5;
       const iz1 = bz1 - 2.5;
-      if (!garageBlock) {
+      const airportBlock = airportCovers(bx0, bz0, bx1, bz1); // the airport takes over this block (AirportBuilder.ts)
+      if (!garageBlock && !airportBlock) {
         stat.push(slabGeo(bx0, bz0, bx1, bz1, CURB, 0xb4b6b8)); // raised sidewalk (the kerb separates it from the road)
         stat.push(slabGeo(bx0, bz0, bx1, bz0 + 0.25, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz1 - 0.25, bx1, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx0, bz0, bx0 + 0.25, bz1, CURB + 0.01, 0xd9dbdd), slabGeo(bx1 - 0.25, bz0, bx1, bz1, CURB + 0.01, 0xd9dbdd));
       }
@@ -403,7 +408,10 @@ export function buildCity(): Village {
         rects.push([ax0, az0, ax1, az1]);
       };
       const schoolBlock = i === SCHOOL.cell[0] && j === SCHOOL.cell[1];
-      if (schoolBlock) {
+      if (airportBlock) {
+        // a block under the airport: only a lawn (the model's own ground covers it, 10 cm higher); no buildings, no lamp posts
+        stat.push(flatGeo(bx0, bz0, bx1, bz1, 0.06, AIRPORT.lawn));
+      } else if (schoolBlock) {
         // the hand-built, walk-in School replaces the random block of cell 0,0
         const school = buildSchool(CURB, r);
         stat.push(...school.stat);
@@ -472,7 +480,7 @@ export function buildCity(): Village {
       }
       // street lamps on the sidewalk corners
       // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
-      const lampSpots = garageBlock ? [] : [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]];
+      const lampSpots = garageBlock || airportBlock ? [] : [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]];
       for (const [px, pz] of lampSpots) {
         stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
         cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
@@ -517,6 +525,7 @@ export function buildCity(): Village {
       mapBuildings.push(...c.rects);
       floorRects.push(...c.floors);
     });
+    mapBuildings.push(...airportRects()); // the airport's terminal, tower and hangar are always on the minimap
   };
   let lastCi = Number.NaN;
   let lastCj = Number.NaN;
@@ -649,7 +658,8 @@ export function buildCity(): Village {
       // a car that has stood still for 5 s goes on anyway (so a ring of cars waiting for each other can never freeze the traffic)
       if (live && waited[n] < 5) {
         for (let m = 0; m < slots.length; m++) {
-          if (m === n || t < takenUntil[m]) continue;
+          // (a car that is hidden inside the airport does not count: nobody queues behind a car they cannot see)
+          if (m === n || t < takenUntil[m] || inAirport(trafficPos[m].x, trafficPos[m].z, 4)) continue;
           const rx = trafficPos[m].x - px;
           const rz = trafficPos[m].z - pz;
           const mfx = -Math.sin(heads[m]);
@@ -679,7 +689,7 @@ export function buildCity(): Village {
       ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
       delay[n] += (1 - ease[n]) * dt;
       waited[n] = ease[n] < 0.05 ? waited[n] + dt : Math.max(0, waited[n] - dt * 2);
-      const gone = !live;
+      const gone = !live || inAirport(px, pz, 4); // inside the airport the avenues are under its ground: the car is not shown (and is no obstacle)
       s.car.visible = !gone;
       movers[n].x = gone ? 1e6 : px;
       movers[n].z = gone ? 1e6 : pz;
@@ -723,7 +733,7 @@ export function buildCity(): Village {
       pedPos[pi].x = x;
       pedPos[pi].z = z;
       const alive = t >= pedDownUntil[pi];
-      const near = Math.hypot(x - fx, z - fz) < 90;
+      const near = Math.hypot(x - fx, z - fz) < 90 && !inAirport(x, z, 2);
       p.body.root.visible = alive && near;
       if (alive && near) {
         p.body.update(dt, x, z, 0, speed, true, false, p.axis === 'x' ? dir : 0, p.axis === 'z' ? dir : 0, false);
@@ -776,6 +786,15 @@ export function buildCity(): Village {
     plane.userData.prop = o.getObjectByName('Propeller');
     plane.visible = true;
   });
+  // the Airport on the south edge of the map (glTF, loaded in the background; AirportBuilder.ts): scaled 0.4, 10 cm above the roads it covers
+  void loadCityModel('airport').then((m) => {
+    if (!m) return;
+    const o = m.clone();
+    o.name = 'Airport';
+    o.scale.setScalar(AIRPORT.scale);
+    o.position.set(AIRPORT.center[0], AIRPORT.y, AIRPORT.center[1]);
+    group.add(o);
+  });
   void Promise.all([loadCityModel('house'), loadCityModel('door')]).then(([m, door]) => {
     doorTemplate = door;
     if (m) {
@@ -810,6 +829,7 @@ export function buildCity(): Village {
     heightAt(x: number, z: number) {
       // inside a walk-in house (and on its door step) the player stands on the house floor
       for (const f of floorRects) if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ) return CURB + f.y;
+      if (inAirport(x, z)) return AIRPORT.y; // the airport ground lies 10 cm above the roads it covers
       const mx = (((x % S) + S) % S);
       const mz = (((z % S) + S) % S);
       const onBlock = mx >= H && mx <= S - H && mz >= H && mz <= S - H && Math.abs(x) < B && Math.abs(z) < B;
