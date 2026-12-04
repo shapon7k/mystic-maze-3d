@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { StoryDirector } from './StoryDirector';
+import { AirTraffic } from './AirTraffic';
+import { PlaneMission } from './PlaneMission';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
 
@@ -56,6 +58,9 @@ export class CityDirector extends StoryDirector {
   /** Helicopter camera: 0 = normal camera, 1 = helicopter camera; its current horizontal offset behind the helicopter (-1 = not set). */
   private heliW = 0;
   private heliReach = -1;
+  /** City only: the AI planes of the Airport, and the flight of Mission 4. */
+  private airTraffic: AirTraffic | null = null;
+  private planeMission: PlaneMission | null = null;
   /** True while the RUN button is on. */
   private sprinting = false;
   /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
@@ -101,6 +106,7 @@ export class CityDirector extends StoryDirector {
     const aircraft = this.flyingAircraft();
     const heli = aircraft && d.roamCar.style === 'heli' ? aircraft : null;
     const dt = Math.min(delta, 0.05);
+    this.updateAviation(dt);
 
     this.applyGarageCamera(dt);
     this.applyHelicopterCamera(heli, dt);
@@ -118,6 +124,36 @@ export class CityDirector extends StoryDirector {
     const target = -stick * MAX_ROLL;
     this.roll += (target - this.roll) * Math.min(1, dt * ROLL_RATE);
     if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
+  }
+
+  // ---------------------------------------------------------------- aviation (AI planes, Mission 4)
+
+  private updateAviation(dt: number) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (d.episode.scene !== 'city') return;
+    if (!this.airTraffic) this.airTraffic = new AirTraffic(this.scene);
+    this.airTraffic.update(dt);
+    if (d.episode.id !== 'city-m4') return;
+    if (!this.planeMission) {
+      this.planeMission = new PlaneMission(this.scene, { toast: (t) => d.cb.onToast?.(t), sfx: (n) => d.cb.onSfx?.(n, 0.8) });
+      const onMap = d.cb.onMap;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      d.cb.onMap = (m: any) => {
+        const g = this.planeMission?.goal();
+        onMap?.(m && g ? { ...m, goals: [...m.goals, g] } : m);
+      };
+    }
+    const flying = this.flyingAircraft();
+    this.planeMission.update(dt, flying && d.roamCar.style === 'plane' ? flying.position : null);
+    const text = this.planeMission.objective();
+    if (text && this.controlling && d.lastObjective !== text) d.cb.onObjective?.(text);
+  }
+
+  public override dispose() {
+    this.airTraffic?.dispose();
+    this.planeMission?.dispose();
+    super.dispose();
   }
 
   // ---------------------------------------------------------------- helicopter camera
