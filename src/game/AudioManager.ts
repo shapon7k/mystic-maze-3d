@@ -17,6 +17,8 @@ export class AudioManager {
   private musicName: string | null = null;
   private steps: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private stepsWanted = false;
+  private engine: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private engineWanted: number | null = null;
 
   private soundVolume = 0.8;
   private musicVolume = 0.6;
@@ -168,6 +170,57 @@ export class AudioManager {
     });
   }
 
+  /**
+   * The car's engine while the hero drives: a loop of `car-engine-speeding` whose pitch and loudness follow `speed` (0 = idle .. 1 = full
+   * speed). `null` switches the engine off (fades out). Safe to call every frame.
+   */
+  public setEngine(speed: number | null) {
+    this.engineWanted = speed;
+    if (speed === null) {
+      const e = this.engine;
+      this.engine = null;
+      if (e && this.ctx) {
+        e.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+        window.setTimeout(() => {
+          try {
+            e.src.stop();
+          } catch {
+            // already stopped
+          }
+        }, 600);
+      }
+      return;
+    }
+    if (!this.ctx || !this.sfxGain) {
+      this.ensureContext();
+      if (!this.ctx || !this.sfxGain) return;
+    }
+    const ctx = this.ctx;
+    const tune = (e: { src: AudioBufferSourceNode; gain: GainNode }, s: number) => {
+      const k = Math.max(0, Math.min(1, s));
+      e.src.playbackRate.setTargetAtTime(0.75 + k * 0.9, ctx.currentTime, 0.1);
+      e.gain.gain.setTargetAtTime(0.12 + k * 0.38, ctx.currentTime, 0.1);
+    };
+    if (this.engine) {
+      tune(this.engine, speed);
+      return;
+    }
+    const out = this.sfxGain;
+    void this.load('car-engine-speeding').then((buf) => {
+      if (!buf || this.engineWanted === null || this.engine) return;
+      const src = ctx.createBufferSource();
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(g);
+      g.connect(out);
+      src.start();
+      this.engine = { src, gain: g };
+      tune(this.engine, this.engineWanted);
+    });
+  }
+
   public playUIClick() {
     if (!this.ctx || !this.sfxGain) return;
     const t = this.ctx.currentTime;
@@ -186,6 +239,7 @@ export class AudioManager {
 
   public dispose() {
     this.setFootsteps(false);
+    this.setEngine(null);
     this.playMusic(null);
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close();
   }

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SOUNDS, CITY_SOUNDS, CITY_SOUND_FILES, type CitySoundName } from '../src/game/Sounds';
 import { CITY_EXTRA_EPISODES, CITY_SFX } from '../src/story/episodeCityFree';
 import { EPISODES } from '../src/story/episodes';
+import { AudioManager } from '../src/game/AudioManager';
 import type { Beat, Episode } from '../src/story/types';
 
 /** The City sound registry (src/game/Sounds.ts) against the folder src/assets/sounds/city/ and the City episodes that play the sounds. */
@@ -94,5 +95,46 @@ describe('City sounds: the episodes', () => {
 
   it('the old Unlocked_achievement sound is no longer the mission-complete sound', () => {
     for (const id of ['city-m1', 'city-m2', 'city-m3']) expect(sfxNames(CITY_EXTRA_EPISODES.find((e) => e.id === id)!)).not.toContain('Unlocked_achievement');
+  });
+});
+
+/** The code that asks for sounds: every name must be registered (a name that is not registered is silent, which is how the car doors went quiet). */
+describe('City sounds: the code', () => {
+  const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
+  const read = (rel: string) => readFileSync(srcDir + rel, 'utf8');
+  // old Minecraft sounds that are gone from the repo; the code still asks for them and they stay silent (the cheat blocks, the bow)
+  const KNOWN_SILENT = new Set(['bell', 'fire-ball']);
+  const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityBuilder.ts', 'story/PlaneMission.ts', 'story/CityDirector.ts'];
+
+  it('every sound the code plays is registered (or is one of the known silent Minecraft leftovers)', () => {
+    for (const f of files) {
+      const src = read(f);
+      for (const m of src.matchAll(/(?:onSfx\??\.|sfx\??\.?)\(\s*'([^']+)'/g)) {
+        expect(m[1] in SOUNDS || KNOWN_SILENT.has(m[1]), `${f}: "${m[1]}" is not registered in Sounds.ts`).toBe(true);
+      }
+    }
+  });
+
+  it('getting into and out of the car no longer asks for the removed door-open / door-close sounds', () => {
+    const src = read('story/StoryDirector.ts');
+    expect(src).not.toMatch(/'door-close'|'door-open'/);
+    expect(src).toContain("door: 'car-door'");
+    expect(src).toContain("start: 'car-engine-start'");
+    expect(src).toContain('onEngine');
+  });
+
+  it('the engine loop uses the car-engine-speeding sound and the app wires it', () => {
+    expect(read('game/AudioManager.ts')).toContain("'car-engine-speeding'");
+    expect(read('App.tsx')).toContain('setEngine');
+  });
+
+  it('the engine can be switched on and off without an audio device', () => {
+    const a = new AudioManager();
+    expect(() => {
+      a.setEngine(0);
+      a.setEngine(0.7);
+      a.setEngine(null);
+      a.dispose();
+    }).not.toThrow();
   });
 });

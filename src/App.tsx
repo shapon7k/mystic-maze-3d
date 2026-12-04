@@ -127,6 +127,7 @@ export default function App() {
       onSfx: (name, volume) => audioManagerRef.current?.playSfx(name, volume),
       onMusic: (name, volume, loop) => audioManagerRef.current?.playMusic(name, volume, loop),
       onFootsteps: (on) => audioManagerRef.current?.setFootsteps(on),
+      onEngine: (speed) => audioManagerRef.current?.setEngine(speed),
       onClock: (clock) => setStoryUi((u) => ({ ...u, clock })),
       onEnd: (end) => setStoryUi((u) => ({ ...u, end })),
       onCombat: (combat) => setStoryUi((u) => ({ ...u, combat })),

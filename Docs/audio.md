@@ -1,61 +1,43 @@
 # Audio
 
-All game audio lives in `src/assets/sounds/` and is registered in `src/game/Sounds.ts`.
-The registry key is the **file name without `.mp3`** (e.g. `zombie-sounds`). Story beats use that key:
-`{ type: 'sfx', name: 'zombie-sounds' }`, `{ type: 'music', name: 'BG1' }`, `{ type: 'anim', ..., sfx: 'sword-swing' }`.
+Sounds live in `src/assets/sounds/` (the City ones in `src/assets/sounds/city/`) and are registered in `src/game/Sounds.ts`.
+Story beats and code use the **registry name**: `{ type: 'sfx', name: 'car-door' }`, `{ type: 'music', name: 'BG1' }`,
+`playSfx('hit_sound')`. A name that is not registered is simply **not played** (no error), so `tests/citySounds.test.ts` checks that
+every name the episodes and the code ask for exists.
 
-Source of the new files: `part1.zip` (15 files) and `part2.zip` (19 files). All 34 were added; the files are used
-exactly as supplied (not re-encoded), so the bundled set is larger than the old mono 56 kbps copies.
+The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors) are gone from the repo. `bell` (cheat blocks) and `fire-ball`
+(bow shots) are still asked for by the code and stay silent; they are listed as known silent in the test.
 
-## 1. Files removed (old bundled sounds)
+## City sounds (`src/assets/sounds/city/`)
 
-`achievement`, `bell`, `bow`, `cave`, `cave2`, `chest`, `door_close`, `door_open`, `grass_walk`, `hit`, `hurt`,
-`music_day`, `music_title`, `nom`, `sheep`, `skeleton`, `swing`, `villager`, `wood`, `zombie` (all `.mp3` in
-`src/assets/sounds/`), plus the whole old `src/assets/sounds/library/` folder (41 originals) and its README.
+| Name | File | Where it plays |
+| --- | --- | --- |
+| `car-door` | `car-door-opening-walking-on-leaves.mp3` | Getting INTO and OUT OF the car. Free roam: `StoryDirector.beginDrive` (enter and exit). Mission 1: episode beats before the drive and at the school gate |
+| `car-engine-start` | `car-engine-startin.mp3` | The engine starts: free roam when the hero gets in, Mission 1 before the drive |
+| `car-engine-speeding` | `car-engine-speeding.mp3` | The engine LOOP while driving a car: `AudioManager.setEngine(speed)`, pitch and loudness follow the speed (idle to full). Switched off when the hero gets out. Not for the helicopter / plane |
+| `fight` | `fighting-sound-effect.mp3` | Mission 3: right before the street fight |
+| `mission-complete` | `gta-san-andreas-mission-complete-sound-hq.mp3` | End of every mission (Missions 1 to 3 in `episodeCityFree.ts`, Mission 4 in `PlaneMission.ts`) |
+| `car-starting` | `car-starting_3yX7REv.mp3` | not used yet (another start-up sound) |
+| `fight-cartoon` | `cartoon-fight-cloud.mp3` | not used yet (the cartoon fight) |
+| `wasted` | `gta-v-death-sound-effect-102.mp3` | not used yet (the hero went down) |
+| `purchase` | `purchase-for-my-teardrop.mp3` | not used yet |
+| `faaah` | `faaah.mp3` | not used yet (a funny fail sound) |
+| `city-intro` | `gta-san-andreas-abertura-oficial.mp3` | not used yet (the City opening jingle) |
 
-## 2. Files added and used (`src/assets/sounds/`, bundled)
+## Other bundled sounds (`src/assets/sounds/`)
 
-| New file | Zip | Replaces old sound | Where it is used |
-| --- | --- | --- | --- |
-| `BG1.mp3` | part1 | `music_day` **and** `music_title` | Background music (looping) in `episodeDay1` (title + day), `episodeLP1`, `episodeLP2`, `episodeLP3`, `episodeLP6`; opening title music in `episodeDay1` and `episodeLP1` |
-| `bell.mp3` | part1 | `bell` | `episode1`, `episodeLP2`, `episodeLP6` |
-| `cave_sound1.mp3` | part1 | `cave` | sfx in `episodeDay1`, `episodeLP3`, `episodeLP4`, `episodeLP6` |
-| `cave_sound2.mp3` | part1 | `cave2` | cave music/sfx in `episodeDay1`, `episodeLP1`–`episodeLP6` |
-| `character-Taking-damage.mp3` | part1 | `hurt` | `ouch()` in `story/lostPrincess.ts` (hero takes a hit) |
-| `chest-open-and-close.mp3` | part1 | `chest` | `episodeDay1`, `episodeLP1`–`episodeLP5` |
-| `door-close.mp3` | part1 | `door_close` | `episodeDay1` |
-| `door-open.mp3` | part1 | `door_open` | `episodeDay1`, `episodeLP4`, `episodeLP5` |
-| `fire-ball.mp3` | part1 | `bow` (no bow file in the new set) | arrow/shot beats in `episodeDay1`, `episodeLP3`, `episodeLP6` |
-| `Unlocked_achievement.mp3` | part2 | `achievement` | `episodeDay1`, `episodeLP1`–`episodeLP6` |
-| `eating_food.mp3` | part2 | `nom` | `episodeDay1` |
-| `hit_sound.mp3` | part2 | `hit` | sword hit in `fight()` (`lostPrincess.ts`), `episodeDay1`, `episodeLP3`, `episodeLP4`, `episodeLP6` |
-| `sheep-sounds.mp3` | part2 | `sheep` | `episodeDay1` (renamed from `sheep sounds.mp3`: no spaces in file names) |
-| `skeleton-noise.mp3` | part2 | `skeleton` | `episodeDay1`, `episodeLP2`, `episodeLP4`; also the skeleton cry in `fight(..., 'skeleton-noise')` |
-| `sword-swing.mp3` | part2 | `swing` | every `anim ... sfx` attack in `episode1`, `episodeLP1`–`episodeLP4`, `episodeLP6`, `fight()` |
-| `tool-break.mp3` | part2 | `wood` (no wood file in the new set) | chopping/placing wood in `episodeDay1`, `episodeLP1` |
-| `villager-sound-effect.mp3` | part2 | `villager` | Kiko's wave in `episode1` |
-| `walking-on-grass.mp3` | part2 | `grass_walk` | looping footsteps, `AudioManager.setFootsteps()` |
-| `zombie-sounds.mp3` | part2 | `zombie` | zombie cry in `episodeDay1`, `episodeLP1`, `episodeLP2`, `episodeLP3`, `episodeLP6`; default cry of `fight()` |
+`BG1` (music, loops), `walking-on-grass` (footsteps loop), `hit_sound`, `sword-swing`, `tool-break` (car bumps), `character-Taking-damage`,
+`Unlocked_achievement` (goals reached), `chest-open-and-close`, `eating_food`, `villager-sound-effect`, `house-door-open` / `house-door-close`
+(the walk-in houses, `CityBuilder.ts`).
 
-## 3. Files added but not used yet (`src/assets/sounds/library/`, not bundled)
+## Cars: who plays what
 
-part1: `cave_sounds3.mp3`, `creeper-explosion.mp3`, `dog-bark.mp3`, `end_portal_activation.mp3`, `explosion.mp3`,
-`glass-break.mp3`.
-part2: `piston_sound.mp3`, `skeleton-death.mp3`, `village_OH.mp3`, `villager-complete-trade.mp3`,
-`villager-hurhh.mp3`, `witch-idle.mp3`, `yes1.mp3`, `zombie-death.mp3`, `zombie-sound.mp3`.
+- Mission 1 (scripted `drive`): the episode plays `car-door` and `car-engine-start` as beats, the drive itself only adds the engine loop.
+- Free roam (the interact button, a parked car, a carjack): `StoryDirector.beginDrive(..., free = true)` plays `car-door` + `car-engine-start`
+  when the hero gets in and `car-door` when he gets out; the engine loop runs in both cases (`onEngine` callback, wired in `App.tsx`).
 
-To use one: move it to `src/assets/sounds/`, import it in `src/game/Sounds.ts`, then reference its name in a story beat.
+## Adding a sound
 
-## 4. Code changes
-
-- `src/game/Sounds.ts`: imports and `SOUNDS` keys rewritten to the new file names.
-- `src/game/AudioManager.ts`: footsteps now load `walking-on-grass` (was `grass_walk`).
-- `src/story/episode1.ts`, `episodeDay1.ts`, `episodeLP1.ts`–`episodeLP6.ts`, `lostPrincess.ts`: every `sfx` / `music`
-  name and every `fight()` cry argument changed to the new names.
-- `src/assets/sounds/library/README.md`: rewritten for the new library.
-
-## 5. Substitutions to know about
-
-- The new set has no title song, bow or wood sound, so: `music_title` → `BG1` (same track as the day music),
-  `bow` → `fire-ball`, `wood` → `tool-break`. To change any of these, edit the `name` / `sfx` value in the episode files.
-- `cave_sounds3.mp3`, `zombie-sound.mp3` and the other unused files are in `library/` if you prefer a different match.
+1. Put the file in `src/assets/sounds/city/` (or `src/assets/sounds/`).
+2. Import it in `src/game/Sounds.ts`, add it to `CITY_SOUNDS` + `CITY_SOUND_FILES` (City) or to `SOUNDS`.
+3. Use its name in an episode beat or in code. `npm test` fails if a file is not registered or a name is unknown.

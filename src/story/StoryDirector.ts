@@ -34,6 +34,8 @@ export interface StoryCallbacks {
   onMusic?: (name: string | null, volume?: number, loop?: boolean) => void;
   /** True while the hero walks (looping footsteps). */
   onFootsteps?: (active: boolean) => void;
+  /** The car's engine while the hero drives: 0 (idle) .. 1 (full speed); `null` = engine off (the hero got out). */
+  onEngine?: (speed: number | null) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
   /** Health bars / cooldowns while a `battle` beat runs; `null` when no fight is on. */
   onCombat?: (c: CombatUi | null) => void;
@@ -157,6 +159,8 @@ const MOB_VOICES: Record<string, string[]> = {
   'skeleton-noise': ['skeleton', 'ice_skeleton'],
   'villager-sound-effect': ['human', 'vindicator', 'evoker', 'pillager'],
 };
+/** Sounds of the City car (registry: src/game/Sounds.ts). Free roam plays them here; the missions play their own as episode beats. */
+const CAR_SOUNDS = { door: 'car-door', start: 'car-engine-start' } as const;
 const WALKER_RADIUS = 0.35;
 const CAM_DIST = 4.2;
 const TYPE_CPS = 40;
@@ -514,6 +518,7 @@ export class StoryDirector {
     this.cb.onTitle?.(null);
     this.cb.onClock?.(null);
     this.cb.onFootsteps?.(false);
+    this.cb.onEngine?.(null);
     this.cb.onMusic?.(null);
   }
 
@@ -1577,7 +1582,12 @@ export class StoryDirector {
     hero.ch.root.scale.setScalar(0.001); // update() keeps root.visible true, so shrink the hero away while he rides in the car
     hero.x = cx;
     hero.z = cz;
-    this.cb.onSfx?.('door-close', 0.8);
+    if (free) {
+      // getting into the car in free roam: the door, then the engine starts (the missions play these as episode beats)
+      this.cb.onSfx?.(CAR_SOUNDS.door, 0.8);
+      if (!air) this.cb.onSfx?.(CAR_SOUNDS.start, 0.7);
+    }
+    if (!air) this.cb.onEngine?.(0);
     this.controlling = true;
     this.exploring = false;
     this.battling = false;
@@ -1593,6 +1603,7 @@ export class StoryDirector {
     let speed = 0;
     let bumpCd = 0;
     let uiT = 0;
+    let engineSent = 0; // the engine loudness last sent to the audio (cars only)
     const MAX_FWD = stats.max * this.speedMul;
     const MAX_REV = plane ? 0 : -6; // a plane cannot reverse
     let stallToast = 0;
@@ -1735,6 +1746,14 @@ export class StoryDirector {
         this.cb.onObjective?.(objective());
       }
       goals.forEach((g) => (g.grp.position.y = Math.sin(this.time * 2.2) * 0.15));
+      if (!air) {
+        // the engine note follows the speed (idle .. full)
+        const es = Math.min(1, Math.abs(speed) / Math.max(1, MAX_FWD));
+        if (Math.abs(es - engineSent) > 0.02) {
+          engineSent = es;
+          this.cb.onEngine?.(es);
+        }
+      }
       uiT += dt;
       if (uiT >= 0.08) {
         uiT = 0;
@@ -1762,7 +1781,8 @@ export class StoryDirector {
         hero.z = cz + sz * 2.4;
         hero.ch.root.scale.setScalar(hero.scale);
         hero.ch.setFacing(Math.atan2(-sx, -sz));
-        this.cb.onSfx?.('door-open', 0.8);
+        this.cb.onEngine?.(null);
+        if (free) this.cb.onSfx?.(CAR_SOUNDS.door, 0.8); // stepping out in free roam (a mission plays its own door sound as a beat)
         goals.forEach((g) => {
           this.scene.remove(g.grp);
           g.grp.children.forEach((c) => {
