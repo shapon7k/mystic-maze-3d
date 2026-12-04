@@ -1,6 +1,6 @@
 # Asset resources (GitHub) for the GTA-style open world
 
-Collected by the project owner as places to look for 3D assets (buildings, city kits, maps, terrain, props, vehicles). **Nothing from these repositories is in the game yet.** The list is only where to look.
+Collected by the project owner as places to look for 3D assets (buildings, city kits, maps, terrain, props, vehicles). **Collected so far:** `kayquer/kit-cidade-lowpoly` (CC0), saved in [`collected-assets/low-poly-city-kit/`](../collected-assets/low-poly-city-kit/SOURCE.md) (not in the game build yet). The others are only where to look.
 
 ## Clone URLs
 

@@ -63,4 +63,5 @@ Tests run in GitHub Actions. APKs are built manually with the *Build APK* workfl
 
 - Own work: `door.glb` (`tools/make-door-model.py`), the house door sounds, the procedural blocky cars and city.
 - Provided by the project owner: the UK house, helicopter, BMW / Lambo style car and garage models, the human character pack and the City sounds (`src/assets/sounds/city/`). Keep their file names.
+- Collected (CC0, not in the game yet): the *Low Poly City Kit* by Kayque Rotondo and Cláudia Dias Roxinol, `collected-assets/low-poly-city-kit/` (129 city models, modular road / terrain tiles, vehicles). Source and licence: its `SOURCE.md`.
 - The Minecraft assets of the old story mode live only on the `minecraft-story` branch (owner: Mojang / Microsoft). Replace or remove them there before any release.
