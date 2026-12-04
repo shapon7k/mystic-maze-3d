@@ -25,6 +25,10 @@ import { GARAGE } from './garageLayout';
  * NO BLOCKY CHARACTERS in the City: every person (Mia, Teacher Rose, the street thugs) is a clone of the main character, the realistic
  * human (`kind: 'human_3d'`, HumanModel.ts); the pedestrians on the sidewalks are clones too (CityBuilder.ts).
  *
+ * SOUNDS: the missions use the City sounds (registry: src/game/Sounds.ts, files: src/assets/sounds/city/), see `CITY_SFX` below:
+ * the car door and the engine when the hero takes the car (Mission 1), the street fight when the thugs attack (Mission 3) and the
+ * mission-complete sound at the end of every mission.
+ *
  * Buttons while walking: ATTACK (sword swing / real hit in a fight), JUMP (clears 0.9 m: desks, benches, the school hedge), DODGE in a fight.
  * Layout: avenues every 40 m (roads 10 m wide), the School block is x 10..30, z 12..32 with the gate at (20, 8); Class 1 is at (13.55, 23).
  * Street lamps stand at (20, 6.8) and the block corners, so the school-gate start is beside the lamp, not on it.
@@ -39,6 +43,16 @@ export const CITY_MISSIONS: { id: string; title: string; sub: string }[] = [
 ];
 /** Episode id of "free roam only". */
 export const CITY_ROAM_ID = 'city-roam';
+
+/** The City sounds the missions play (names of the registry in src/game/Sounds.ts; checked by tests/citySounds.test.ts). */
+export const CITY_SFX = {
+  carDoor: 'car-door',
+  engine: 'car-engine-start',
+  fight: 'fight',
+  missionComplete: 'mission-complete',
+} as const;
+
+const sfx = (name: string, volume?: number): Beat => ({ type: 'sfx', name, volume });
 
 const GARAGE_CAR = { at: GARAGE.car as Vec2, yaw: GARAGE.carYaw, color: 0x2f6fe0, prop: 'garageCar' };
 /** Start by the Car Garage. */
@@ -102,13 +116,16 @@ const episodeMission1 = cityEpisode(
     { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
     { type: 'title', text: 'Mission 1', sub: 'Drive to the School', seconds: 2.4 },
     { type: 'control', objective: 'Mission 1: walk to the blue car', target: GARAGE.atCar, radius: 1.8 },
+    sfx(CITY_SFX.carDoor, 0.8), // the hero gets in ...
+    sfx(CITY_SFX.engine, 0.8), // ... and starts the engine
     {
       type: 'drive',
       objective: 'Mission 1: drive to the School',
       car: GARAGE_CAR,
       goals: [{ id: 'school-gate', label: 'School gate', at: [20, 2.2], radius: 5 }],
     },
-    { type: 'sfx', name: 'Unlocked_achievement' },
+    sfx(CITY_SFX.carDoor, 0.8), // ... and out again at the school gate
+    sfx(CITY_SFX.missionComplete),
     { type: 'toast', text: 'Mission 1 complete! Free roam' },
     ROAM,
     { type: 'end', text: 'See you!', sub: '' },
@@ -140,7 +157,7 @@ const episodeMission2 = cityEpisode(
         { id: 'lab', label: 'Computer Lab', at: [26.7, 23], radius: 2.4 },
       ],
     },
-    { type: 'sfx', name: 'Unlocked_achievement' },
+    sfx(CITY_SFX.missionComplete),
     { type: 'toast', text: 'Mission 2 complete! Free roam' },
     ROAM,
     { type: 'end', text: 'See you!', sub: '' },
@@ -166,8 +183,9 @@ const episodeMission3 = cityEpisode(
     { type: 'appear', who: 'thug1' },
     { type: 'appear', who: 'thug2' },
     { type: 'say', who: 'hero', text: 'Two thugs, right on the road! Here we go.', shot: { kind: 'close', on: 'hero' } },
+    sfx(CITY_SFX.fight, 0.6), // the street fight starts
     { type: 'battle', foes: [{ id: 'thug1', hits: 3 }, { id: 'thug2', hits: 3 }] },
-    { type: 'sfx', name: 'Unlocked_achievement' },
+    sfx(CITY_SFX.missionComplete),
     { type: 'toast', text: 'Mission 3 complete: the street is safe! Free roam' },
     ROAM,
     { type: 'end', text: 'See you!', sub: '' },
