@@ -1,0 +1,48 @@
+newmtl grass
+Kd 0.337 0.549 0.275
+
+newmtl asphalt
+Kd 0.216 0.227 0.243
+
+newmtl concrete
+Kd 0.627 0.635 0.647
+
+newmtl white
+Kd 0.933 0.933 0.922
+
+newmtl yellow
+Kd 0.941 0.765 0.157
+
+newmtl glass
+Kd 0.314 0.588 0.784
+
+newmtl wall
+Kd 0.804 0.816 0.831
+
+newmtl roof
+Kd 0.373 0.412 0.471
+
+newmtl red
+Kd 0.784 0.196 0.176
+
+newmtl blue
+Kd 0.137 0.314 0.627
+
+newmtl dark
+Kd 0.118 0.125 0.141
+
+newmtl metal
+Kd 0.529 0.569 0.608
+
+newmtl trunk
+Kd 0.431 0.294 0.176
+
+newmtl leaf
+Kd 0.196 0.451 0.216
+
+newmtl orange
+Kd 0.922 0.471 0.118
+
+newmtl light
+Kd 1.000 0.941 0.588
+
