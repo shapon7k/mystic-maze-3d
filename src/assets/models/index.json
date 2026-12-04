@@ -10,6 +10,14 @@
       ]
     },
     {
+      "category": "character",
+      "name": "female_pack",
+      "files": 1,
+      "models": [
+        "character/female_pack/running.gltf"
+      ]
+    },
+    {
       "category": "house",
       "name": "car_garage_3d_model",
       "files": 4,

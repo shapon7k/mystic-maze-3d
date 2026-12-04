@@ -11,9 +11,10 @@ workflow (see `model-uploads/README.md`); the `.gltf` next to the `.glb` is the 
   and `Mobs.ts` returns `createHumanModel()` for `'human_3d'`. `StoryDirector.ts` itself is untouched.
 - `src/story/HumanModel.ts` implements the same `Body` interface as `PlayerCharacter`, so beats like `walk`, `anim`, `face`,
   `control` and `drive` work without changes. It adds `clip`, `play(name)` and `revive()` (type `HumanBody`).
-- `createHumanModel({ look, standIn })`: `look` = `{ top, bottom, hair }` colours multiplied into the shirt + jacket, trousers
-  and hair textures (each actor gets its own material copies; skin, eyes and shoes never change). `standIn: false` hides the
-  blocky stand-in while the glTF loads, for crowd NPCs.
+- `createHumanModel({ model, look, standIn })`: `model` = `'male'` (default, Jack) or `'female'` (Lena, see below); `look` = `{ top, bottom, hair }`
+  colours multiplied into the shirt + jacket (Lena: T-shirt), trousers (Lena: pants + belt) and hair (Lena: also eyebrows + eyelashes) textures
+  (each actor gets its own material copies; skin, eyes and shoes never change). `standIn: false` hides the blocky stand-in while the glTF
+  loads, for crowd NPCs.
 
 ## Animation (THREE.AnimationMixer, one per actor)
 
@@ -50,6 +51,28 @@ Nothing in `StoryDirector` calls `play(...)` yet, so Hit_React, Death and Sit ar
 - The shared geometry and textures are freed when the last human_3d actor is disposed (leaving the episode).
 - `drive` beat: the hero is scaled to ~0 while he rides in the car, exactly like the blocky hero.
 - `Docs/humans.gltf` (the old static model) is no longer used by the code.
+
+## The female character (Lena)
+
+`src/assets/models/character/female_pack/running.gltf` is a second rigged human, **Lena** (Prisma3D Pro, 1.79 m tall, 9 skinned meshes: Body,
+Tshirt, Sneakers, Pants, Hair, Eyes, Eyelash, Eyebrow, Belt; 31 bones with the **same names as Jack's rig**). The file holds only one
+animation (a run), and her rest pose is a stride about 10 m away from the origin, so she is not used as it is:
+
+- **Clips.** She plays Jack's clips (Idle, Walk, Run, Jump, ... Wave), retargeted by `src/story/humanRetarget.ts`: the quaternion tracks are
+  copied (the same bone names mean the same limb directions, whatever pose the mesh was exported in), the hip height track is scaled by the
+  leg length ratio (1.09) so her shoes stay on the ground, other position tracks are dropped (they would give her Jack's bone lengths), and
+  bones without a track keep Jack's rest rotation. The Walk and Run clips were cut from a Lena file, so their hip height is kept as it is.
+  The hip track also pulls her from the 10 m offset to the actor's position. Idle starts at full weight on the first frame (no fade from the
+  file's own pose).
+- **Where the file is found.** `HumanModel.ts` bundles any file called `running`, `female` or `lena` (`.glb` preferred over `.gltf`) in any
+  folder under `src/assets/models/character/` (`import.meta.glob`, nothing else in that folder is bundled). Upload a new female model with
+  `model-uploads/character/<name>.zip`, or replace the file; keep one of those file names.
+- **Fallback.** If the file is missing or fails to load, a female actor is the male model: nothing breaks, tests skip the female tests.
+- **Kinds.** `kind: 'human_3d_f'` = Lena as she is (Mia); `'human_3d_f2'` = Lena in a plum blouse and navy trousers (Teacher Rose). Both are
+  built by `createMob` (`Mobs.ts`), so `StoryDirector.ts` is untouched. The odd pedestrians of the City are women too (`CityBuilder.ts`:
+  `createHumanModel({ model: 'female', look: { top } })`, a different top each).
+- **Memory.** Lena's Body texture is 2048 x 2048, the others 1024 or 512. Every woman shares one copy; the male and the female models are
+  freed separately when their last actor goes.
 
 ## Release note
 

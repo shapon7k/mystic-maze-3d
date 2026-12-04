@@ -29,10 +29,11 @@ export type Shot =
 export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carrot' | 'ender-pearl' | 'elytra';
 
 /**
- * Body types. 'human' = the blocky skin character; 'human_3d' = the realistic rigged glTF human (Docs/humans.gltf, HumanModel.ts),
+ * Body types. 'human' = the blocky skin character; 'human_3d' = the realistic rigged glTF human (HumanModel.ts), the male "Jack";
+ * 'human_3d_f' = the female "Lena" (Mia), 'human_3d_f2' = Lena in another outfit (Teacher Rose); Lena is male if her file is not in the repo,
  * used only by the City Courier hero; the others are blocky mobs.
  */
-export type MobKind = 'human' | 'human_3d' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
+export type MobKind = 'human' | 'human_3d' | 'human_3d_f' | 'human_3d_f2' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'city';
 
 export interface ActorDef {

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { MobKind } from './types';
-import { createHumanModel } from './HumanModel';
+import { createHumanModel, type HumanOptions } from './HumanModel';
 
 /** Tiny blocky animals and the creeper. Same driving API as PlayerCharacter, so the story treats them alike. */
 export interface Body {
@@ -45,16 +45,26 @@ const SPECS: Partial<Record<MobKind, Spec>> = {
   creeper: { body: [0.55, 1.1, 0.4], bodyY: 1.0, head: [0.6, 0.6, 0.6], headZ: 0, legH: 0.45, legW: 0.28, color: 0x4fae3c, headColor: 0x56b843, legColor: 0x3f9430, legX: 0.14, legZ: 0.16 },
 };
 
+/** Teacher Rose: Lena with a plum blouse and navy trousers (her hair and skin stay as they are). */
+const ROSE_LOOK = { top: 0xb04a6a, bottom: 0x2f3b52 };
+
+const HUMANS: Partial<Record<MobKind, HumanOptions>> = {
+  human_3d: {},
+  human_3d_f: { model: 'female' },
+  human_3d_f2: { model: 'female', look: ROSE_LOOK },
+};
+
 /**
- * Kinds the story builds through `createMob`: the blocky animals / creeper, and the realistic rigged human
- * 'human_3d' (HumanModel.ts, Docs/humans.gltf), which the City Courier hero uses.
+ * Kinds the story builds through `createMob`: the blocky animals / creeper, and the realistic rigged humans (HumanModel.ts): the male
+ * 'human_3d' (the City hero and the thugs), the female 'human_3d_f' (Mia) and 'human_3d_f2' (Teacher Rose).
  */
 export function isQuadMob(kind: MobKind | undefined): boolean {
-  return kind === 'human_3d' || (!!kind && !!SPECS[kind]);
+  return !!kind && (!!HUMANS[kind] || !!SPECS[kind]);
 }
 
 export function createMob(kind: MobKind): Body {
-  if (kind === 'human_3d') return createHumanModel();
+  const human = HUMANS[kind];
+  if (human) return createHumanModel(human);
   const spec = SPECS[kind]!;
   const root = new THREE.Group();
   const model = new THREE.Group();

@@ -689,8 +689,10 @@ export function buildCity(): Village {
     });
   };
 
-  // ---- pedestrians: 12 strollers on the sidewalks of the nearest avenues. Each one is a clone of the main character
-  // (the realistic human, HumanModel.ts); only those within 90 m of the player are shown and animated (light on a phone). ----
+  // ---- pedestrians: 12 strollers on the sidewalks of the nearest avenues. Each one is a clone of the realistic human (HumanModel.ts):
+  // the odd slots are women (the female body, each in a different top), the others men; only those within 90 m of the player are shown
+  // and animated (light on a phone). ----
+  const womenTops = [0xe05a5a, 0x4a90d9, 0xf0c040, 0x58b368, 0xb06ad0, 0xf08a3c];
   type Ped = { body: Body; axis: 'x' | 'z'; side: 1 | -1; slot: number };
   const peds: Ped[] = [];
   const pedDownUntil: number[] = [];
@@ -698,7 +700,8 @@ export function buildCity(): Village {
   for (const axis of ['x', 'z'] as const) {
     for (const side of [1, -1] as const) {
       for (let slot = 0; slot < 3; slot++) {
-        const body = createHumanModel();
+        const woman = slot % 2 === 1;
+        const body = woman ? createHumanModel({ model: 'female', look: { top: womenTops[peds.length % womenTops.length] } }) : createHumanModel();
         body.root.visible = false;
         group.add(body.root);
         peds.push({ body, axis, side, slot });

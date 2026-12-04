@@ -10,6 +10,7 @@ import { PlayerCharacter } from '../game/PlayerCharacter';
 import type { Body } from './Mobs';
 import humansUrl from '../assets/models/character/character_animated_pack/character_animated.glb?url';
 import { buildClip, WALK_CLIP, RUN_CLIP } from './walkRunClips';
+import { retargetClips } from './humanRetarget';
 
 /**
  * A realistic rigged human ("Jack", src/assets/models/character/character_animated_pack/character_animated.glb: 9 skinned meshes,
@@ -20,6 +21,11 @@ import { buildClip, WALK_CLIP, RUN_CLIP } from './walkRunClips';
  * Attack_Punch_Combo, Attack_Kick, Attack_Heavy_Swing, Hit_React, Death, Wave). The base clip (Idle / Walk / Run / Crouch_Idle) follows the
  * movement every frame and crossfades; one-shot clips (attack, wave, jump, hit) play over it and blend back. While the glTF is still
  * loading (or if it cannot load) a blocky PlayerCharacter stands in, so the actor is never missing.
+ *
+ * FEMALE: `model: 'female'` is "Lena" (a Prisma3D character with the same 31-bone rig), loaded from the repo's models folder
+ * (src/assets/models/character/<any folder>/running.gltf, female.glb ... see FEMALE_FILES). She has no clips of her own, so she plays
+ * the clips of Jack, retargeted (humanRetarget.ts). If her file is not in the repo (or fails to load) a female actor is simply the
+ * male model, so nothing breaks.
  */
 
 export type HumanClip =
@@ -37,7 +43,11 @@ export interface HumanLook {
   hair?: number;
 }
 
+/** Which body: the male "Jack" (default) or the female "Lena". */
+export type HumanModelKind = 'male' | 'female';
+
 export interface HumanOptions {
+  model?: HumanModelKind;
   look?: HumanLook;
   /** Show the blocky stand-in while the glTF loads (default true). Crowd NPCs pass false, so no blocky figure is ever seen. */
   standIn?: boolean;
@@ -69,18 +79,39 @@ const JUMP_RISE = 0.22; // metres above the ground that count as a jump (the ker
 const ATTACK_SCALE: Partial<Record<HumanClip, number>> = { Attack_Punch_Combo: 1.6, Attack_Kick: 1.5, Attack_Heavy_Swing: 1.5 };
 
 /** Which texture-tinted mesh follows which `HumanLook` colour. */
-const LOOK_PARTS: Record<string, keyof HumanLook> = { Shirt: 'top', Jacket: 'top', Trousers: 'bottom', Hair: 'hair' };
+const LOOK_PARTS: Record<string, keyof HumanLook> = {
+  Shirt: 'top', Jacket: 'top', Trousers: 'bottom', Hair: 'hair', // Jack
+  Tshirt: 'top', Pants: 'bottom', Belt: 'bottom', Eyebrow: 'hair', Eyelash: 'hair', // Lena (her Hair mesh is also 'Hair')
+};
 
 /** GLTFLoader renames the meshes "Shirt_1", "Eyes_1" ... (the file has the same names twice): drop that suffix. */
 const baseName = (n: string) => n.replace(/_\d+$/, '');
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-// ---------------------------------------------------------------- shared template (loaded once, cloned per actor)
+// ---------------------------------------------------------------- shared templates (one per body, loaded once, cloned per actor)
 
-let templatePromise: Promise<THREE.Object3D | null> | null = null;
-let template: THREE.Object3D | null = null;
-let templateClips: THREE.AnimationClip[] = [];
-let live = 0;
+/**
+ * Where the female model is. Found by file NAME anywhere under src/assets/models/character/ (so any upload folder works): the file must be
+ * called running.gltf / running.glb, female.gltf / female.glb or lena.gltf / lena.glb. Only these files are bundled; if none exists,
+ * `FEMALE_URL` is undefined and female actors are male. The glb is preferred when both exist.
+ */
+const FEMALE_FILES = import.meta.glob('../assets/models/character/**/{running,female,lena}.{glb,gltf}', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const FEMALE_URL: string | undefined = Object.entries(FEMALE_FILES).sort(([a], [b]) => Number(b.endsWith('.glb')) - Number(a.endsWith('.glb')) || a.localeCompare(b))[0]?.[1];
+
+/** A loaded body: the scene and its clips (the final list: for the female these are Jack's clips retargeted to her). */
+interface Loaded {
+  scene: THREE.Object3D;
+  clips: THREE.AnimationClip[];
+}
+interface Variant {
+  promise: Promise<Loaded | null> | null;
+  loaded: Loaded | null;
+  live: number;
+}
+const variants: Record<HumanModelKind, Variant> = {
+  male: { promise: null, loaded: null, live: 0 },
+  female: { promise: null, loaded: null, live: 0 },
+};
 
 /** Matte, alpha-tested materials (the file ships mirror-shiny, opaque ones) and no frustum culling (the bounds are those of the rest pose). */
 function prepare(scene: THREE.Object3D) {
@@ -99,44 +130,86 @@ function prepare(scene: THREE.Object3D) {
   });
 }
 
-function loadTemplate(): Promise<THREE.Object3D | null> {
-  if (!templatePromise) {
+/** Jack's clips as the actor uses them: the pack's clips without its old locomotion clips, plus the Walk and Run of walkRunClips.ts. */
+const finalClips = (packClips: THREE.AnimationClip[]) => [...packClips.filter((c) => !OLD_CLIPS.has(c.name)), buildClip(WALK_CLIP), buildClip(RUN_CLIP)];
+
+function loadMale(): Promise<Loaded | null> {
+  const v = variants.male;
+  if (!v.promise) {
     if (typeof window === 'undefined') {
-      templatePromise = Promise.resolve(null); // tests / no browser: the blocky stand-in stays
+      v.promise = Promise.resolve(null); // tests / no browser: the blocky stand-in stays
     } else {
-      templatePromise = new GLTFLoader()
+      v.promise = new GLTFLoader()
         .loadAsync(humansUrl)
         .then((g) => {
           prepare(g.scene);
-          template = g.scene;
-          templateClips = g.animations;
-          return g.scene;
+          v.loaded = { scene: g.scene, clips: finalClips(g.animations) };
+          return v.loaded;
         })
         .catch((e) => {
           console.warn('character_animated.glb could not be loaded; using the blocky character', e);
-          templatePromise = null; // try again next time
+          v.promise = null; // try again next time
           return null;
         });
     }
   }
-  return templatePromise;
+  return v.promise;
 }
 
-/** Test / preload hook: hands over an already parsed glTF scene (and its clips) instead of fetching the file. */
-export function provideHumanTemplate(scene: THREE.Object3D, clips: THREE.AnimationClip[] = []) {
+/** The female needs the male's scene and clips (her clips are his, retargeted), so both are loaded. */
+function loadFemale(): Promise<Loaded | null> {
+  const v = variants.female;
+  if (!v.promise) {
+    if (typeof window === 'undefined' || !FEMALE_URL) {
+      v.promise = Promise.resolve(null);
+    } else {
+      v.promise = Promise.all([loadMale(), new GLTFLoader().loadAsync(FEMALE_URL)])
+        .then(([m, g]) => {
+          if (!m) return null;
+          prepare(g.scene);
+          v.loaded = { scene: g.scene, clips: retargetClips(m.scene, g.scene, m.clips, ['Walk', 'Run']) };
+          return v.loaded;
+        })
+        .catch((e) => {
+          console.warn('The female model could not be loaded; using the male one', e);
+          v.promise = null;
+          return null;
+        });
+    }
+  }
+  return v.promise;
+}
+
+/** The body asked for; a female that is not available is the male one. */
+async function resolveBody(model: HumanModelKind): Promise<{ variant: Variant; loaded: Loaded } | null> {
+  if (model === 'female') {
+    const f = await loadFemale();
+    if (f) return { variant: variants.female, loaded: f };
+  }
+  const m = await loadMale();
+  return m ? { variant: variants.male, loaded: m } : null;
+}
+
+/** Test / preload hook: hands over an already parsed glTF scene (and its clips) instead of fetching the file. Give the male first, then the female. */
+export function provideHumanTemplate(scene: THREE.Object3D, clips: THREE.AnimationClip[] = [], model: HumanModelKind = 'male') {
   prepare(scene);
-  template = scene;
-  templateClips = clips;
-  templatePromise = Promise.resolve(scene);
+  const v = variants[model];
+  if (model === 'male') {
+    v.loaded = { scene, clips: finalClips(clips) };
+  } else {
+    const m = variants.male.loaded;
+    v.loaded = { scene, clips: m ? retargetClips(m.scene, scene, m.clips, ['Walk', 'Run']) : [] };
+  }
+  v.promise = Promise.resolve(v.loaded);
 }
 
-/** Frees the shared geometry / materials / textures once the last human is gone. */
-function releaseTemplate() {
-  if (live > 0 || !template) return;
+/** Frees the shared geometry / materials / textures of a body once the last actor that uses it is gone. */
+function releaseVariant(v: Variant) {
+  if (v.live > 0 || !v.loaded) return;
   const geos = new Set<THREE.BufferGeometry>();
   const mats = new Set<THREE.Material>();
   const texs = new Set<THREE.Texture>();
-  template.traverse((o) => {
+  v.loaded.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     geos.add(mesh.geometry);
@@ -149,9 +222,8 @@ function releaseTemplate() {
   geos.forEach((g) => g.dispose());
   mats.forEach((m) => m.dispose());
   texs.forEach((t) => t.dispose());
-  template = null;
-  templateClips = [];
-  templatePromise = null;
+  v.loaded = null;
+  v.promise = null;
 }
 
 // ---------------------------------------------------------------- the actor
@@ -163,6 +235,8 @@ class HumanModel implements HumanBody {
 
   private readonly stand = new PlayerCharacter();
   private readonly look: HumanLook;
+  private readonly model: HumanModelKind;
+  private variant: Variant | null = null;
   private holder: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
@@ -191,17 +265,18 @@ class HumanModel implements HumanBody {
 
   constructor(opts: HumanOptions = {}) {
     this.look = opts.look ?? {};
+    this.model = opts.model ?? 'male';
     this.sword = this.stand.sword;
     this.root.name = 'HumanModel';
     this.root.add(this.stand.root);
     if (opts.standIn === false) this.stand.root.visible = false;
-    void loadTemplate().then((t) => {
-      if (t && !this.disposed) this.attach(t);
+    void resolveBody(this.model).then((r) => {
+      if (r && !this.disposed) this.attach(r.variant, r.loaded);
     });
   }
 
-  private attach(tpl: THREE.Object3D) {
-    const holder = cloneSkinned(tpl);
+  private attach(variant: Variant, loaded: Loaded) {
+    const holder = cloneSkinned(loaded.scene);
     holder.position.y = 0.012; // the soles of the shoes sit a hair below y = 0
     const hip = holder.getObjectByName('hip') as THREE.Bone | undefined;
     if (!hip || !(hip as THREE.Bone).isBone) return; // not the expected rig: keep the stand-in
@@ -213,11 +288,13 @@ class HumanModel implements HumanBody {
     mixer.addEventListener('finished', ((e: { action: THREE.AnimationAction }) => {
       if (e.action === this.oneShot && this.oneShotKind !== 'death') this.endOneShot();
     }) as never);
-    const clips = [...templateClips.filter((c) => !OLD_CLIPS.has(c.name)), buildClip(WALK_CLIP), buildClip(RUN_CLIP)];
-    for (const c of clips) this.actions.set(c.name, mixer.clipAction(c));
+    for (const c of loaded.clips) this.actions.set(c.name, mixer.clipAction(c));
     this.mixer = mixer;
-    live++;
+    this.variant = variant;
+    variant.live++;
     this.ready = true;
+    // start Idle at full weight right away: a fade-in would blend from the file's own pose for 0.2 s (the female file is a stride, 10 m away)
+    this.pickBase(false, 0, false, true);
     this.mixer.update(0);
   }
 
@@ -336,8 +413,11 @@ class HumanModel implements HumanBody {
     if (this.holder) {
       this.root.remove(this.holder);
       this.holder = null;
-      live = Math.max(0, live - 1);
-      releaseTemplate();
+    }
+    if (this.variant) {
+      this.variant.live = Math.max(0, this.variant.live - 1);
+      releaseVariant(this.variant);
+      this.variant = null;
     }
     this.ownMats.forEach((m) => m.dispose());
     this.ownMats.length = 0;
@@ -347,7 +427,7 @@ class HumanModel implements HumanBody {
   // ---------------------------------------------------------------- animation control
 
   /** Chooses Idle / Walk / Run / Crouch_Idle from the movement and crossfades to it. */
-  private pickBase(walking: boolean, speed: number, sprinting: boolean) {
+  private pickBase(walking: boolean, speed: number, sprinting: boolean, instant = false) {
     let name: HumanClip;
     let scale = 1;
     if (this.defending) {
@@ -376,7 +456,9 @@ class HumanModel implements HumanBody {
     const next = this.actions.get(name);
     if (!next) return;
     if (this.base !== next) {
-      next.reset().setEffectiveWeight(1).fadeIn(FADE).play();
+      next.reset().setEffectiveWeight(1);
+      if (!instant) next.fadeIn(FADE);
+      next.play();
       if (this.base) this.base.fadeOut(FADE);
       this.base = next;
     }

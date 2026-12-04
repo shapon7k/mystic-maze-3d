@@ -22,8 +22,9 @@ import { GARAGE } from './garageLayout';
  * Only `city-free` is in EPISODES (menu); the others are in CITY_EXTRA_EPISODES and found by getEpisode().
  * The UI for choosing / closing is src/components/MissionPanel.tsx (wired in App.tsx).
  *
- * NO BLOCKY CHARACTERS in the City: every person (Mia, Teacher Rose, the street thugs) is a clone of the main character, the realistic
- * human (`kind: 'human_3d'`, HumanModel.ts); the pedestrians on the sidewalks are clones too (CityBuilder.ts).
+ * NO BLOCKY CHARACTERS in the City: every person is the realistic rigged human (HumanModel.ts): Jay and the street thugs are the male
+ * `kind: 'human_3d'`, Mia is the female `'human_3d_f'` and Teacher Rose the female `'human_3d_f2'` (same body, other clothes); the pedestrians on
+ * the sidewalks are a mix of both (CityBuilder.ts). The female body needs her model file in the repo (see Docs/human-model.md); without it she is male.
  *
  * SOUNDS: the missions use the City sounds (registry: src/game/Sounds.ts, files: src/assets/sounds/city/), see `CITY_SFX` below:
  * the car door and the engine when the hero takes the car (Mission 1), the street fight when the thugs attack (Mission 3) and the
@@ -73,8 +74,8 @@ const SETUP: Beat[] = [
 function cast(heroAt: Vec2): ActorDef[] {
   return [
     { id: 'hero', name: 'Jay', skin: 4, pos: heroAt, yaw: Math.PI, hero: true, kind: 'human_3d' },
-    { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d', pos: GARAGE.mia, yaw: Math.PI * 0.75 },
-    { id: 'teacher', name: 'Teacher Rose', skin: 2, kind: 'human_3d', pos: [13.55, 27.6], yaw: Math.PI },
+    { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d_f', pos: GARAGE.mia, yaw: Math.PI * 0.75 },
+    { id: 'teacher', name: 'Teacher Rose', skin: 2, kind: 'human_3d_f2', pos: [13.55, 27.6], yaw: Math.PI },
     { id: 'thug1', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [15, 2.5], yaw: Math.PI, hidden: true },
     { id: 'thug2', name: 'Street Thug', skin: 0, kind: 'human_3d', pos: [25, 2.5], yaw: Math.PI, hidden: true },
   ];

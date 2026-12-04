@@ -119,6 +119,6 @@ describe('City (open-world GTA-style map)', () => {
   });
 
   it('every person in the City is a clone of the main character: no blocky characters', () => {
-    for (const a of ep.actors) expect(a.kind, a.id).toBe('human_3d');
+    for (const a of ep.actors) expect(['human_3d', 'human_3d_f', 'human_3d_f2'], a.id).toContain(a.kind);
   });
 });
