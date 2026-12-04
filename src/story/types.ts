@@ -33,7 +33,7 @@ export type ItemIcon = 'apple' | 'diamond' | 'potion' | 'arrow' | 'key' | 'carro
  * 'human_3d_f' = the female "Lena" (Mia), 'human_3d_f2' = Lena in another outfit (Teacher Rose); Lena is male if her file is not in the repo,
  * used only by the City Courier hero; the others are blocky mobs.
  */
-export type MobKind = 'human' | 'human_3d' | 'human_3d_f' | 'human_3d_f2' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
+export type MobKind = 'human' | 'human_3d' | 'human_3d_f' | 'human_3d_f2' | 'human_3d_f3' | 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk' | 'creeper' | 'sheep' | 'cow' | 'pig';
 export type SceneKind = 'city';
 
 export interface ActorDef {

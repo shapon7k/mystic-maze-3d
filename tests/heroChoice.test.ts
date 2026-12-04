@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CityDirector } from '../src/story/CityDirector';
 import { cityRoamEpisode } from '../src/story/episodeCityFree';
-import { getHeroModel, saveHeroModel, HERO_MODELS } from '../src/story/heroChoice';
+import { getHeroModel, saveHeroModel, HERO_MODELS, nextHeroModel } from '../src/story/heroChoice';
 
 describe('Character switch (Jay / Lena)', () => {
   it('swaps the hero body in place and back, keeping position and facing', () => {
@@ -25,7 +25,10 @@ describe('Character switch (Jay / Lena)', () => {
       expect(hero.ch.root.position.distanceTo(pos)).toBeLessThan(1e-6);
       expect(hero.ch.root.rotation.y).toBeCloseTo(yaw, 6);
       for (let t = 0; t < 0.5; t += 0.05) dir.update(0.05); // keeps running with the new body
-      dir.setHeroModel('female'); // no-op
+      dir.setHeroModel('bikini'); // Lena in her beach outfit (her file does not load in tests: the stand-in is shown)
+      expect(dir.heroModel()).toBe('bikini');
+      expect(hero.name).toBe('Lena');
+      dir.setHeroModel('bikini'); // no-op
       dir.setHeroModel('male');
       expect(dir.heroModel()).toBe('male');
       expect(hero.name).toBe('Jay');
@@ -48,5 +51,13 @@ describe('Character switch (Jay / Lena)', () => {
     } finally {
       Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true });
     }
+  });
+});
+
+describe('CHARACTER button order', () => {
+  it('goes Jay, Lena, Lena (beach), and round again', () => {
+    expect(nextHeroModel('male')).toBe('female');
+    expect(nextHeroModel('female')).toBe('bikini');
+    expect(nextHeroModel('bikini')).toBe('male');
   });
 });

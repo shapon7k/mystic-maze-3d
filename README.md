@@ -10,7 +10,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 - **Cars:** walk up to a car, **Get in** (E / F). Gas / brake and left / right pads steer. Take any parked car (carjack) or call a BMW / Lambo style car; **Get out** to walk again.
 - **Helicopter:** fly it from the helipad (speed sets altitude).
 - **Houses:** UK houses you can walk into. The front door opens when you come close and closes behind you; stairs lead to a first floor with a bed.
-- **Character:** switch between Jay and Lena with the button under the clock.
+- **Character:** switch between Jay, Lena and Lena in her beach outfit with the button under the clock.
 - **GTA-style:** wanted stars and police, cash, a Courier Depot delivery job, day-night cycle and rain.
 - The **X** button asks for confirmation before leaving the game (it no longer ends the story by accident).
 

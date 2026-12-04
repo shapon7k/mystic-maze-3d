@@ -52,6 +52,7 @@ const HUMANS: Partial<Record<MobKind, HumanOptions>> = {
   human_3d: {},
   human_3d_f: { model: 'female' },
   human_3d_f2: { model: 'female', look: ROSE_LOOK },
+  human_3d_f3: { model: 'bikini' }, // Lena in her beach outfit (the hero's third look)
 };
 
 /**

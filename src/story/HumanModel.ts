@@ -43,8 +43,8 @@ export interface HumanLook {
   hair?: number;
 }
 
-/** Which body: the male "Jack" (default) or the female "Lena". */
-export type HumanModelKind = 'male' | 'female';
+/** Which body: the male "Jack" (default), the female "Lena", or Lena in her beach outfit (a bikini; same rig, her own model file). */
+export type HumanModelKind = 'male' | 'female' | 'bikini';
 
 export interface HumanOptions {
   model?: HumanModelKind;
@@ -96,6 +96,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * `FEMALE_URL` is undefined and female actors are male. The glb is preferred when both exist.
  */
 const FEMALE_FILES = import.meta.glob('../assets/models/character/**/{running,female,lena}.{glb,gltf}', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+/** Lena's beach outfit: file waiting_bikini.gltf/glb or bikini.gltf/glb anywhere under src/assets/models/character/. Missing: she is Lena in her normal clothes. */
+const BIKINI_FILES = import.meta.glob('../assets/models/character/**/{waiting_bikini,bikini}.{glb,gltf}', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const BIKINI_URL: string | undefined = Object.entries(BIKINI_FILES).sort(([a], [b]) => Number(b.endsWith('.glb')) - Number(a.endsWith('.glb')) || a.localeCompare(b))[0]?.[1];
 const FEMALE_URL: string | undefined = Object.entries(FEMALE_FILES).sort(([a], [b]) => Number(b.endsWith('.glb')) - Number(a.endsWith('.glb')) || a.localeCompare(b))[0]?.[1];
 
 /** A loaded body: the scene and its clips (the final list: for the female these are Jack's clips retargeted to her). */
@@ -111,6 +114,7 @@ interface Variant {
 const variants: Record<HumanModelKind, Variant> = {
   male: { promise: null, loaded: null, live: 0 },
   female: { promise: null, loaded: null, live: 0 },
+  bikini: { promise: null, loaded: null, live: 0 },
 };
 
 /** Matte, alpha-tested materials (the file ships mirror-shiny, opaque ones) and no frustum culling (the bounds are those of the rest pose). */
@@ -157,13 +161,14 @@ function loadMale(): Promise<Loaded | null> {
 }
 
 /** The female needs the male's scene and clips (her clips are his, retargeted), so both are loaded. */
-function loadFemale(): Promise<Loaded | null> {
-  const v = variants.female;
+function loadFemale(kind: 'female' | 'bikini' = 'female'): Promise<Loaded | null> {
+  const v = variants[kind];
+  const url = kind === 'bikini' ? BIKINI_URL : FEMALE_URL;
   if (!v.promise) {
-    if (typeof window === 'undefined' || !FEMALE_URL) {
+    if (typeof window === 'undefined' || !url) {
       v.promise = Promise.resolve(null);
     } else {
-      v.promise = Promise.all([loadMale(), new GLTFLoader().loadAsync(FEMALE_URL)])
+      v.promise = Promise.all([loadMale(), new GLTFLoader().loadAsync(url)])
         .then(([m, g]) => {
           if (!m) return null;
           prepare(g.scene);
@@ -182,8 +187,12 @@ function loadFemale(): Promise<Loaded | null> {
 
 /** The body asked for; a female that is not available is the male one. */
 async function resolveBody(model: HumanModelKind): Promise<{ variant: Variant; loaded: Loaded } | null> {
-  if (model === 'female') {
-    const f = await loadFemale();
+  if (model === 'bikini') {
+    const b = await loadFemale('bikini');
+    if (b) return { variant: variants.bikini, loaded: b };
+  }
+  if (model === 'female' || model === 'bikini') {
+    const f = await loadFemale('female');
     if (f) return { variant: variants.female, loaded: f };
   }
   const m = await loadMale();

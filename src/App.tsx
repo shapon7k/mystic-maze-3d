@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './game/GameEngine';
-import { getHeroModel, saveHeroModel } from './story/heroChoice';
+import { getHeroModel, nextHeroModel, saveHeroModel } from './story/heroChoice';
 import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
 import { MenuFlow } from './components/MenuFlow';
@@ -190,7 +190,7 @@ export default function App() {
           heroModel={getHeroModel()}
           onCharacter={() => {
             const d = story();
-            const next = d && d.heroModel() === 'male' ? 'female' : 'male';
+            const next = nextHeroModel(d ? d.heroModel() : 'male');
             d?.setHeroModel(next);
             saveHeroModel(next);
             return next;

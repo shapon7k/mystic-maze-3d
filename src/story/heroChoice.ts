@@ -6,14 +6,20 @@ import type { HumanModelKind } from './HumanModel';
 
 const KEY = 'mystic-maze.hero-model';
 
-export const HERO_MODELS: Record<HumanModelKind, { kind: 'human_3d' | 'human_3d_f'; name: string }> = {
-  male: { kind: 'human_3d', name: 'Jay' },
-  female: { kind: 'human_3d_f', name: 'Lena' },
+export const HERO_MODELS: Record<HumanModelKind, { kind: 'human_3d' | 'human_3d_f' | 'human_3d_f3'; name: string; label: string }> = {
+  male: { kind: 'human_3d', name: 'Jay', label: 'Jay' },
+  female: { kind: 'human_3d_f', name: 'Lena', label: 'Lena' },
+  bikini: { kind: 'human_3d_f3', name: 'Lena', label: 'Lena (beach)' },
 };
+
+/** The order of the CHARACTER button: Jay, Lena, Lena in her beach outfit, and round again. */
+export const HERO_ORDER: HumanModelKind[] = ['male', 'female', 'bikini'];
+export const nextHeroModel = (m: HumanModelKind): HumanModelKind => HERO_ORDER[(HERO_ORDER.indexOf(m) + 1) % HERO_ORDER.length];
 
 export function getHeroModel(): HumanModelKind {
   try {
-    return globalThis.localStorage?.getItem(KEY) === 'female' ? 'female' : 'male';
+    const v = globalThis.localStorage?.getItem(KEY);
+    return v === 'female' || v === 'bikini' ? v : 'male';
   } catch {
     return 'male';
   }

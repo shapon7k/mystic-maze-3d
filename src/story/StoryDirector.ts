@@ -2491,9 +2491,10 @@ export class StoryDirector {
   /** RUN button (City): the hero sprints while he walks. The base class has no running; CityDirector overrides both. */
   public setSprint(_on: boolean) {}
 
-  /** The hero's body now: 'male' (Jay) or 'female' (Lena). Swaps the model in place (position, facing, size and visibility are kept). */
+  /** The hero's body now: 'male' (Jay), 'female' (Lena) or 'bikini' (Lena in her beach outfit). Swaps the model in place (position, facing, size and visibility are kept). */
   public heroModel(): HumanModelKind {
-    return this.actors.get('hero')?.kind === HERO_MODELS.female.kind ? 'female' : 'male';
+    const k = this.actors.get('hero')?.kind;
+    return k === HERO_MODELS.bikini.kind ? 'bikini' : k === HERO_MODELS.female.kind ? 'female' : 'male';
   }
 
   public setHeroModel(model: HumanModelKind) {
