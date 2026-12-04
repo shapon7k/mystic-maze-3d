@@ -14,9 +14,11 @@ import { AabbCollider } from './VillageBuilder';
  * garden wall at z = 8.8..9.05 with a 1 m gap for the path (x 1.4..2.4), and nothing inside. This file
  *  - gives the house real colliders (walls with a doorway, garden wall with the gate, bay window, tree), not one solid block,
  *  - cuts the doorway into the front wall and swings the door open,
+ *  - removes the model's painted white door leaf (a second, closed door that stood behind the real one),
  *  - makes the walls visible from inside (double sided),
  *  - furnishes the ground floor (sofa, table, kitchen, shelf, plant ...), with colliders,
- *  - tells the city at which height the player walks inside (floor 0.30, step 0.40).
+ *  - tells the city at which height the player walks inside (floor 0.30, step 0.40),
+ *  - says where the camera sits while the player is inside (fixed corner points, like the Car Garage: `houseCams`, see CityDirector).
  * All numbers are in the house model's own space: x to the right, z toward the street (the front faces +z), y up, origin at the model.
  */
 export const HOUSE = {
@@ -90,6 +92,67 @@ export function houseFloors(hx: number, hz: number, yaw: number): (AabbCollider 
   return [{ ...toWorld(step, hx, hz, yaw), y: HOUSE.stepY }, { ...toWorld(floor, hx, hz, yaw), y: HOUSE.floorY }];
 }
 
+// ------------------------------------------------------------------------------------------------ camera inside the house
+/** A camera point. In a house `y` is the height ABOVE THE FLOOR (the director adds the floor height); in the garage it is absolute. */
+export type RoomCam = { x: number; y: number; z: number };
+
+/** Camera height above the floor: the ceiling is 2.7 m above it (y 3.0 - 0.3), so the camera hangs just under it. */
+export const HOUSE_CAM_HEIGHT = 2.3;
+
+/** True while (px, pz) is on the ground floor of the house whose model origin is (hx, hz), turned by `yaw`. */
+export function houseIndoors(px: number, pz: number, hx: number, hz: number, yaw: number): boolean {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const dx = px - hx;
+  const dz = pz - hz;
+  // inverse of the model-to-world turn used in toWorld
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  return lx > -3.3 && lx < 3.3 && lz > -3.8 && lz < 3.95;
+}
+
+/**
+ * FIXED CAMERA POINTS inside one house, high in the four corners (0.55 m from the side walls, 0.6 m from the front / back wall), like the
+ * Car Garage. While the hero is inside the camera does not orbit behind him (it would be squeezed into a wall or his coat); it hangs
+ * at the corner that is about 5.5 m away from him and looks at him (`pickRoomCam`).
+ */
+export function houseCams(hx: number, hz: number, yaw: number): RoomCam[] {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const corners: [number, number][] = [
+    [-2.8, -3.3],
+    [2.8, -3.3],
+    [-2.8, 3.3],
+    [2.8, 3.3],
+  ];
+  return corners.map(([lx, lz]) => ({ x: hx + lx * c + lz * s, y: HOUSE_CAM_HEIGHT, z: hz - lx * s + lz * c }));
+}
+
+/** Which camera point to use: the one about `want` m from the hero. `current` (-1 = none) is kept unless another one is clearly better (2 m). */
+export function pickRoomCam(cams: RoomCam[], heroX: number, heroZ: number, current: number, want = 5.5): number {
+  const score = (i: number) => Math.abs(Math.hypot(heroX - cams[i].x, heroZ - cams[i].z) - want);
+  let best = 0;
+  for (let i = 1; i < cams.length; i++) if (score(i) < score(best)) best = i;
+  if (current >= 0 && current < cams.length && score(current) <= score(best) + 2) return current;
+  return best;
+}
+
+/**
+ * The house (its model origin and yaw) whose ground floor contains (x, z), looked up in the city's scene (`village.group`: chunk groups that hold
+ * the house clones, which carry `userData.housePrepared` from the template). Null when the point is not inside a house.
+ */
+export function findHouseAt(root: THREE.Object3D | undefined, x: number, z: number): { x: number; z: number; yaw: number } | null {
+  if (!root) return null;
+  for (const chunk of root.children) {
+    for (const o of chunk.children) {
+      if (!o.userData.housePrepared) continue;
+      if (Math.abs(x - o.position.x) > 16 || Math.abs(z - o.position.z) > 16) continue;
+      if (houseIndoors(x, z, o.position.x, o.position.z, o.rotation.y)) return { x: o.position.x, z: o.position.z, yaw: o.rotation.y };
+    }
+  }
+  return null;
+}
+
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g;
   const c = new THREE.Color(color);
@@ -152,7 +215,7 @@ function furniture(): THREE.BufferGeometry {
 
 /**
  * Prepares the glTF house template ONCE (it is cloned for every house, the clones share its geometry and materials): cuts the doorway,
- * swings the door open, makes the walls visible from inside and adds the furniture. Returns what the caller must dispose.
+ * swings the door open, removes the painted white door leaf, makes the walls visible from inside and adds the furniture. Returns what the caller must dispose.
  * Works on the shape of the real file (material names brick / white / door / gold) and leaves the model alone, with a console
  * warning, if the front wall sheet is not found.
  */
@@ -235,6 +298,29 @@ export function prepareHouseTemplate(root: THREE.Object3D, opts: { animatedDoor?
     root.updateMatrixWorld(true);
     for (const m of leaf) pivot.attach(m);
     pivot.rotation.y = -Math.PI * 0.55;
+  }
+
+  // 3b. the model also has a PAINTED white door leaf in the doorway (a decal: panels and fanlight bars at z 3.98..4.09, inside the door width).
+  // It stayed closed behind the real door, so the house seemed to have two doors: remove it, the door in the opening is the only one.
+  // The side trims (x outside the leaf) and the header above the door stay.
+  const white = meshes.find((m) => named(m, /^white$/));
+  if (white && white.matrixWorld.equals(new THREE.Matrix4())) {
+    const g = white.geometry;
+    const pos = g.getAttribute('position');
+    const all = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+    const { x0, x1, top } = HOUSE.door;
+    const keep: number[] = [];
+    for (let t = 0; t < all.length; t += 3) {
+      const ids = [all[t], all[t + 1], all[t + 2]];
+      const inLeaf = ids.every((i) => {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        return x >= x0 - 0.02 && x <= x1 + 0.02 && y >= 0.3 && y <= top + 0.01 && z >= 3.9 && z <= 4.2;
+      });
+      if (!inLeaf) keep.push(...ids);
+    }
+    if (keep.length < all.length) g.setIndex(keep);
   }
 
   // 4. the furniture
