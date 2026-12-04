@@ -4,7 +4,7 @@ import { cityRoamEpisode } from '../src/story/episodeCityFree';
 
 describe('City: helicopter camera', () => {
   it('keeps its distance from the helicopter, even with a building right behind', () => {
-    const dir = new CityDirector(cityRoamEpisode([23, -20]), { aspect: 1.7 });
+    const dir = new CityDirector(cityRoamEpisode([143, -20]), { aspect: 1.7 });
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const d = dir as any;

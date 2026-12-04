@@ -16,10 +16,16 @@ describe('City (open-world GTA-style map)', () => {
     city.focus!(200, 200);
     for (let n = 0; n < 40; n++) city.focus!(200, 200); // two chunks per call
     const bx = city.map!.buildings;
-    expect(bx.length).toBeGreaterThan(5);
+    expect(bx.length).toBeGreaterThanOrEqual(4); // the tower and the airport's three
     // nothing of the start area is kept
     expect(bx.some((b) => b[0] < -100)).toBe(false);
     expect(city.bounds).toBe(CITY.bounds);
+  });
+
+  it('has no random buildings: around the centre only the School, one tower, one shop and one house', () => {
+    const city = buildCity();
+    for (let n = 0; n < 60; n++) city.focus!(0, 0);
+    expect(city.map!.buildings.filter((b) => b[1] < 200).length).toBe(4); // (the airport lies south of z = 200)
   });
 
   it('keeps every road free of colliders', () => {

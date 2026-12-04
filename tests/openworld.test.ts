@@ -74,7 +74,7 @@ describe('Open world systems', () => {
     expect(bills.length).toBeGreaterThan(10);
     run(0.1, { x: bills[0].x, z: bills[0].z }, null);
     expect(w.cash).toBe(bills[0].value);
-    run(0.1, { x: 0, z: 0 }, null);
+    run(0.1, { x: -160, z: 0 }, null); // the Courier Depot
     expect(toasts.some((t) => t.startsWith('Delivery'))).toBe(true);
     const goal = w.goals()[0];
     expect(goal).toBeTruthy();
