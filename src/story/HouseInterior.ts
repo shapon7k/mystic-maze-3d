@@ -128,6 +128,8 @@ export type RoomCam = { x: number; y: number; z: number };
 
 /** Camera height above the floor: the ceiling is 2.7 m above it (y 3.0 - 0.3), so the camera hangs just under it. */
 export const HOUSE_CAM_HEIGHT = 2.3;
+/** The first floor is this much higher than the ground floor: the camera points go up with a hero who is upstairs (hero.y > half of it). */
+export const HOUSE_UPPER_RISE = 2.76;
 
 /** True while (px, pz) is on the ground floor of the house whose model origin is (hx, hz), turned by `yaw`. */
 export function houseIndoors(px: number, pz: number, hx: number, hz: number, yaw: number): boolean {
@@ -149,10 +151,10 @@ export function houseIndoors(px: number, pz: number, hx: number, hz: number, yaw
 export function houseCams(hx: number, hz: number, yaw: number): RoomCam[] {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
+  // the front-left corner is inside the staircase (x -3.3..0.9, z 2.8..3.8): no camera there
   const corners: [number, number][] = [
     [-2.8, -3.3],
     [2.8, -3.3],
-    [-2.8, 3.3],
     [2.8, 3.3],
   ];
   return corners.map(([lx, lz]) => ({ x: hx + lx * c + lz * s, y: HOUSE_CAM_HEIGHT, z: hz - lx * s + lz * c }));

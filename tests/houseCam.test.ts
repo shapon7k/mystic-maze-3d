@@ -21,13 +21,13 @@ describe('house camera (like the Car Garage)', () => {
     }
   });
 
-  it('has four camera points high in the corners, inside the walls, all looking at the room', () => {
+  it('has three camera points high in the corners (not in the staircase corner), inside the walls, all looking at the room', () => {
     for (const yaw of YAWS) {
       const [hx, hz] = [10, 20];
       const cams = houseCams(hx, hz, yaw);
-      expect(cams.length).toBe(4);
+      expect(cams.length).toBe(3);
       const spread = new Set(cams.map((c) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`));
-      expect(spread.size).toBe(4);
+      expect(spread.size).toBe(3);
       for (const c of cams) {
         expect(c.y).toBe(HOUSE_CAM_HEIGHT);
         expect(c.y).toBeLessThan(2.7); // under the 2.7 m ceiling (measured from the floor)
@@ -49,14 +49,14 @@ describe('house camera (like the Car Garage)', () => {
     const hero: [number, number] = [0, 0];
     const first = pickRoomCam(cams, hero[0], hero[1], -1);
     const d = (i: number) => Math.hypot(hero[0] - cams[i].x, hero[1] - cams[i].z);
-    for (let i = 0; i < 4; i++) expect(Math.abs(d(first) - 5.5)).toBeLessThanOrEqual(Math.abs(d(i) - 5.5) + 1e-9);
+    for (let i = 0; i < cams.length; i++) expect(Math.abs(d(first) - 5.5)).toBeLessThanOrEqual(Math.abs(d(i) - 5.5) + 1e-9);
     // a small step does not change the point (no flicker) ...
     expect(pickRoomCam(cams, 0.3, 0.2, first)).toBe(first);
     // ... walking to the other side of the room does
     const moved = pickRoomCam(cams, 2.5, 3.2, first);
     expect(Math.hypot(2.5 - cams[moved].x, 3.2 - cams[moved].z)).toBeGreaterThan(0);
     expect(moved).toBeGreaterThanOrEqual(0);
-    expect(moved).toBeLessThan(4);
+    expect(moved).toBeLessThan(cams.length);
   });
 
   it('finds the house in the scene by the userData of its clone, and nothing outdoors', () => {

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { StoryDirector } from './StoryDirector';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
-import { findHouseAt, houseCams, pickRoomCam, RoomCam } from './HouseInterior';
+import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -171,7 +171,7 @@ export class CityDirector extends StoryDirector {
       this.garageIdx = room.rel ? pickRoomCam(room.cams, hero.x, hero.z, this.garageIdx, HOUSE_CAM_DISTANCE) : pickGarageCam(hero.x, hero.z, this.garageIdx);
     }
     const cam = this.roomCams[Math.max(0, Math.min(this.garageIdx, this.roomCams.length - 1))];
-    const camY = this.roomRel ? hero.ground + cam.y : cam.y; // house points are measured from the floor the hero stands on
+    const camY = this.roomRel ? hero.ground + (hero.y > HOUSE_UPPER_RISE / 2 ? HOUSE_UPPER_RISE : 0) + cam.y : cam.y; // house points are measured from the floor the hero stands on (ground floor or first floor)
     const k = 1 - Math.exp(-dt * GARAGE_GLIDE);
     this.tmpA.set(cam.x, camY, cam.z);
     this.garagePos.lerp(this.tmpA, k);
