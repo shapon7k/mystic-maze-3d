@@ -9,6 +9,7 @@ import { AirTraffic } from './AirTraffic';
 import { PlaneMission } from './PlaneMission';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
+import type { SavedGame } from '../game/saveGame';
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -45,6 +46,8 @@ const HOUSE_CAM_DISTANCE = 5.5;
  *     FIXED POINT in a corner (garageLayout.ts GARAGE_CAMS, HouseInterior.ts houseCams: high in a corner, under the ceiling) and looks at him,
  *     instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed through them. Walking is
  *     steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
+ *  5. GAME SAVE: `captureSave()` describes where the game stands (hero, camera heading, time of day, cash, stars, the player's own car) and
+ *     `queueSave()` puts a saved game back as soon as the free-roam world exists (src/game/saveGame.ts, App.tsx: Continue).
  *
  * (1) and (2) do nothing on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
@@ -63,6 +66,8 @@ export class CityDirector extends StoryDirector {
   private planeMission: PlaneMission | null = null;
   /** True while the RUN button is on. */
   private sprinting = false;
+  /** A saved game waiting for the free-roam world to exist (see `queueSave`). */
+  private pendingSave: SavedGame | null = null;
   /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
   private garageW = 0;
   private garageIdx = -1;
@@ -92,6 +97,62 @@ export class CityDirector extends StoryDirector {
     return this.sprinting;
   }
 
+  // ---------------------------------------------------------------- game save (Continue)
+
+  /**
+   * Where the game stands right now, or null when it should not be saved (a cut-scene plays, or this is not the city). Called every 2 s by App.tsx
+   * and when the app goes to the background. In a car or an aircraft the hero is saved where the vehicle is (on the ground there when he comes back);
+   * only the player's own car (the garage prop) is kept, other cars and the aircraft go back to their places.
+   */
+  public captureSave(): SavedGame | null {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (!this.controlling || d.episode?.scene !== 'city') return null;
+    const hero = d.actors?.get('hero') as { x: number; z: number } | undefined;
+    if (!hero) return null;
+    const rc = d.roamCar as { group?: THREE.Object3D } | null | undefined;
+    const x = rc?.group ? rc.group.position.x : hero.x;
+    const z = rc?.group ? rc.group.position.z : hero.z;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+    const own = d.village?.props?.garageCar as THREE.Object3D | undefined;
+    const taken = own && (rc?.group === own || ((d.parkedCars ?? []) as { group: THREE.Object3D }[]).some((c) => c.group === own));
+    return {
+      v: 1,
+      savedAt: Date.now(),
+      x,
+      z,
+      yaw: Number.isFinite(d.yaw) ? d.yaw : 0,
+      hour: typeof d.hour === 'number' && Number.isFinite(d.hour) ? d.hour : null,
+      cash: Number(d.world?.cash) || 0,
+      stars: Number(d.world?.stars) || 0,
+      car: taken && own ? { x: own.position.x, z: own.position.z, h: own.rotation.y } : null,
+    };
+  }
+
+  /** Remembers a saved game; it is put back by `update()` as soon as the free-roam world (cash, wanted stars) exists. */
+  public queueSave(save: SavedGame) {
+    this.pendingSave = save;
+  }
+
+  private applyPendingSave() {
+    const s = this.pendingSave;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (!s || !d.world || !this.controlling) return; // the free-roam world is created when the `roam` beat starts
+    this.pendingSave = null;
+    d.world.cash = s.cash;
+    d.world.stars = s.stars;
+    d.yaw = s.yaw;
+    const own = d.village?.props?.garageCar as THREE.Object3D | undefined;
+    if (s.car && own && Array.isArray(d.parkedCars) && !d.parkedCars.some((c: { group: THREE.Object3D }) => c.group === own)) {
+      // the player's own car stands where he left it (the same way a car he parks is kept)
+      own.position.set(s.car.x, own.position.y, s.car.z);
+      own.rotation.y = s.car.h;
+      own.visible = true;
+      d.parkedCars.push({ group: own, x: s.car.x, z: s.car.z, h: s.car.h, style: 'sedan' });
+    }
+  }
+
   public override update(delta: number) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
@@ -103,6 +164,7 @@ export class CityDirector extends StoryDirector {
     d.walkMul = boosted;
     super.update(delta);
     if (d.walkMul === boosted) d.walkMul = base; // (a beat that set its own walkMul during the frame, like `roam`, keeps it)
+    this.applyPendingSave();
     const aircraft = this.flyingAircraft();
     const heli = aircraft && d.roamCar.style === 'heli' ? aircraft : null;
     const dt = Math.min(delta, 0.05);
