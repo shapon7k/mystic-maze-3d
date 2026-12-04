@@ -12,6 +12,8 @@ import { Village } from './VillageBuilder';
 import { buildCity } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
+import { getHeroModel, HERO_MODELS } from './heroChoice';
+import type { HumanModelKind } from './HumanModel';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { OpenWorld, CAR_STATS, HELI_STATS, PLANE_STATS, WorldUi } from './OpenWorld';
 import { CarStyle } from './CarModels';
@@ -289,7 +291,8 @@ export class StoryDirector {
 
     for (const def of episode.actors) {
       let ch: Body;
-      const kind = def.kind ?? 'human';
+      // the City hero is the body the player chose (Jay or Lena); other human actors are as the episode says
+      const kind = def.hero && def.kind === 'human_3d' ? HERO_MODELS[getHeroModel()].kind : def.kind ?? 'human';
       if (isQuadMob(kind)) {
         ch = createMob(kind);
       } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager' || kind === 'bogged' || kind === 'husk') {
@@ -2487,6 +2490,35 @@ export class StoryDirector {
 
   /** RUN button (City): the hero sprints while he walks. The base class has no running; CityDirector overrides both. */
   public setSprint(_on: boolean) {}
+
+  /** The hero's body now: 'male' (Jay) or 'female' (Lena). Swaps the model in place (position, facing, size and visibility are kept). */
+  public heroModel(): HumanModelKind {
+    return this.actors.get('hero')?.kind === HERO_MODELS.female.kind ? 'female' : 'male';
+  }
+
+  public setHeroModel(model: HumanModelKind) {
+    const hero = this.actors.get('hero');
+    if (!hero || this.heroModel() === model) return;
+    const spec = HERO_MODELS[model];
+    const old = hero.ch;
+    const ch = createMob(spec.kind);
+    ch.root.rotation.order = 'YXZ';
+    ch.root.position.copy(old.root.position);
+    ch.root.rotation.copy(old.root.rotation);
+    ch.root.scale.copy(old.root.scale);
+    ch.root.visible = old.root.visible;
+    this.scene.add(ch.root);
+    ch.root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true;
+    });
+    this.scene.remove(old.root);
+    old.dispose();
+    const w = this.weaponOf.get(old);
+    if (w !== undefined) this.weaponOf.delete(old);
+    hero.ch = ch;
+    hero.kind = spec.kind;
+    hero.name = spec.name;
+  }
   protected sprintActive(): boolean {
     return false;
   }

@@ -96,3 +96,7 @@ While moving, `pickBase` plays the clip whose authored speed is closest to the r
 
 The joystick strength is the speed (`StoryDirector.moveHero`: 3.6 m/s x `walkMul` x stick, free roam `walkMul` = 1.25, so a full stick = 4.5 m/s). `HumanModel.pickBase` picks the clip closest to the real speed: a light push = **Stroll** (0.7 m/s), then **Walk** (1.5), **Jog** (2.4), full stick = **Run** (4.5), with the playback speed matched so the feet do not slide.
 The **RUN** button (bottom right, next to JUMP; keyboard R) toggles sprinting (`CityDirector.setSprint`): 1.6x speed (7.2 m/s) and the **Sprint** clip. The director passes `sprintActive()` to the body each frame (before this it always passed `false`, so the Sprint clip never played). RUN has no effect in a car or helicopter or during a fight.
+
+## Character switch (Jay / Lena)
+
+The player can play as the male **Jay** or the female **Lena**. The **🧍 Jay ⇄ / Lena ⇄** button sits under the clock (City, on foot); one tap swaps the hero's body in place (`StoryDirector.setHeroModel`, same position, facing and size). The choice is saved in the browser (`src/story/heroChoice.ts`, key `mystic-maze.hero-model`) and used when the next game starts. If Lena's file is missing the female body is the male one (see above). Test: `tests/heroChoice.test.ts`.

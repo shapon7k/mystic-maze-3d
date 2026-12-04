@@ -171,6 +171,10 @@ interface StoryHUDProps {
   onLand: () => void;
   onSkip: () => void;
   onExit: () => void;
+  /** CHARACTER button (City): swap the hero between Jay and Lena; returns the body now in use. */
+  onCharacter?: () => 'male' | 'female';
+  /** The body in use when the HUD appears. */
+  heroModel?: 'male' | 'female';
   onReplay: () => void;
   /** Title of the next story episode (end card shows a Next Story button when set). */
   nextTitle?: string;
@@ -305,7 +309,8 @@ const HeliPads: React.FC<{ alt: number; onMove: (x: number, y: number) => void; 
   );
 };
 
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSprint, onLift, onLand, onSkip, onExit, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSprint, onLift, onLand, onSkip, onExit, onCharacter, heroModel, onReplay, nextTitle, onNext }) => {
+  const [who, setWho] = useState<'male' | 'female'>(heroModel ?? 'male');
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const keys = useRef(new Set<string>());
@@ -442,6 +447,18 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
         <div className="absolute top-2 sm:top-3 px-3 py-1.5 rounded bg-slate-900/80 border border-amber-300/50 text-amber-200 font-mono text-xs sm:text-sm" style={{ left: ui.map ? `calc(${MAP_SIZE} + 1.5rem)` : undefined }}>
           🕗 {ui.clock}
         </div>
+      )}
+
+      {/* Character switch: Jay <-> Lena (City, on foot) */}
+      {onCharacter && ui.map && ui.controlling && !(ui.roam && ui.roam.inCar) && (
+        <button
+          type="button"
+          onClick={() => setWho(onCharacter())}
+          className="absolute top-12 sm:top-14 px-3 py-1.5 rounded bg-slate-900/80 border border-sky-300/50 text-sky-100 text-xs sm:text-sm font-bold pointer-events-auto active:scale-95"
+          style={{ left: `calc(${MAP_SIZE} + 1.5rem)` }}
+        >
+          {'\u{1F9CD}'} {who === 'female' ? 'Lena' : 'Jay'} {'\u21C4'}
+        </button>
       )}
 
       {/* Objective banner */}
