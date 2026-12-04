@@ -11,6 +11,14 @@
     },
     {
       "category": "character",
+      "name": "character_bikini",
+      "files": 4,
+      "models": [
+        "character/character_bikini/character/waiting_bikini.gltf"
+      ]
+    },
+    {
+      "category": "character",
       "name": "female_pack",
       "files": 1,
       "models": [
