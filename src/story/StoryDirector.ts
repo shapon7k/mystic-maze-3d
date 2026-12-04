@@ -13,7 +13,7 @@ import { buildCity } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { skyAtHour, clockLabel } from './Atmosphere';
-import { OpenWorld, CAR_STATS, HELI_STATS, WorldUi } from './OpenWorld';
+import { OpenWorld, CAR_STATS, HELI_STATS, PLANE_STATS, WorldUi } from './OpenWorld';
 import { CarStyle } from './CarModels';
 import { createVehicle } from './CityModels';
 import { CheatBlocks, CheatId, CHEAT_CLUSTER_HALF } from './CheatBlocks';
@@ -142,6 +142,15 @@ const HELI_CLIMB = 9;
 const HELI_LAND = 7;
 const HELI_CEILING = 60;
 const HELI_TAXI = 4;
+// the propeller plane: it must be faster than PLANE_TAKEOFF to climb and than PLANE_STALL to stay up (it sinks below that)
+const PLANE_TAKEOFF = 24;
+const PLANE_STALL = 20;
+const PLANE_CRUISE = 30;
+const PLANE_CLIMB = 8;
+const PLANE_DESCEND = 11;
+const PLANE_LAND = 6;
+const PLANE_SINK = 7;
+const PLANE_CEILING = 90;
 /** Sound effects that are a mob's voice, and the body kinds that can make each one. */
 const MOB_VOICES: Record<string, string[]> = {
   'zombie-sounds': ['zombie', 'husk', 'bogged'],
@@ -329,10 +338,10 @@ export class StoryDirector {
     this.liftIn = Math.max(-1, Math.min(1, v));
   }
 
-  /** Helicopter LAND button: the helicopter slows down and settles on the ground by itself (UP / DOWN cancel it). */
+  /** LAND button: the helicopter / plane slows down and settles on the ground by itself (UP / DOWN cancel it). */
   public landHelicopter() {
     const v = this.roamCar;
-    if (this.driving && v && v.style === 'heli') this.landCmd = true;
+    if (this.driving && v && (v.style === 'heli' || v.style === 'plane')) this.landCmd = true;
   }
 
   public addLook(dx: number, dy: number) {
@@ -369,13 +378,14 @@ export class StoryDirector {
     if (v > 0.03) this.cb.onSfx?.(name, v);
   }
 
-  private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' } | null = null;
+  private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' | 'plane' } | null = null;
   private heliUsed = false;
+  private planeUsed = false;
   /** Helicopter input: the UP / DOWN buttons (-1..1) and the LAND command. */
   private liftIn = 0;
   private landCmd = false;
   /** Cars the hero left standing (any of them can be entered again). */
-  private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' }[] = [];
+  private parkedCars: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' | 'plane' }[] = [];
   private world: OpenWorld | null = null;
   private dayClock = 0;
   private wantInteract = false;
@@ -1229,6 +1239,8 @@ export class StoryDirector {
       if (this.parkedCars.length === 0 && !this.roamCar && (!prop || prop.visible) && Math.hypot(hx - beat.car.at[0], hz - beat.car.at[1]) < 4.5) return { kind: 'start' as const, i: 0 };
       const hp = this.village.props.heli;
       if (hp && hp.visible && !this.heliUsed && Math.hypot(hx - hp.position.x, hz - hp.position.z) < 6) return { kind: 'heli' as const, i: 0 };
+      const pp = this.village.props.plane;
+      if (pp && pp.visible && !this.planeUsed && Math.hypot(hx - pp.position.x, hz - pp.position.z) < 7) return { kind: 'plane' as const, i: 0 };
       const ti = world.nearTraffic(hx, hz, 5.5);
       if (ti >= 0) return { kind: 'traffic' as const, i: ti };
       return null;
@@ -1286,6 +1298,11 @@ export class StoryDirector {
             this.heliUsed = true;
             this.roamCar = { group: hp as THREE.Group, x: hp.position.x, z: hp.position.z, h: 0, style: 'heli' };
             this.cb.onToast?.('Helicopter: joystick to fly, hold UP to climb, DOWN to descend, LAND to land');
+          } else if (near.kind === 'plane') {
+            const pp = this.village.props.plane;
+            this.planeUsed = true;
+            this.roamCar = { group: pp as THREE.Group, x: pp.position.x, z: pp.position.z, h: pp.userData.heading ?? 0, style: 'plane' };
+            this.cb.onToast?.('Plane: hold the joystick up to speed up, at 24+ m/s hold UP to take off, LAND to land');
           } else this.roamCar = null;
           inner = this.beginDrive(driveBeat, true);
           this.cb.onRoam?.({ inCar: true, canEnter: true });
@@ -1487,9 +1504,10 @@ export class StoryDirector {
       car = parts.group;
     }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
-    const style: CarStyle | 'heli' = reuse ? reuse.style : 'sedan';
-    const air = style === 'heli';
-    const stats = air ? HELI_STATS : CAR_STATS[style];
+    const style: CarStyle | 'heli' | 'plane' = reuse ? reuse.style : 'sedan';
+    const plane = style === 'plane';
+    const air = style === 'heli' || plane;
+    const stats = plane ? PLANE_STATS : air ? HELI_STATS : CAR_STATS[style];
     let alt = 0; // helicopter height above the ground
     if (air) car.rotation.order = 'YXZ';
     let h = reuse ? reuse.h : (beat.car.yaw ?? 0); // heading: forward = (-sin h, -cos h)
@@ -1567,7 +1585,7 @@ export class StoryDirector {
     this.heroVy = 0;
     this.yaw = h;
     this.pitch = 0.3;
-    this.camDist = air ? 15 : 8.5;
+    this.camDist = plane ? 19 : air ? 15 : 8.5;
     this.blend = 0;
     this.cb.onControl?.(true);
     this.cb.onObjective?.(objective());
@@ -1576,13 +1594,28 @@ export class StoryDirector {
     let bumpCd = 0;
     let uiT = 0;
     const MAX_FWD = stats.max * this.speedMul;
-    const MAX_REV = -6;
+    const MAX_REV = plane ? 0 : -6; // a plane cannot reverse
+    let stallToast = 0;
+    let climbRate = 0; // plane: the current climb (m/s), for the nose pitch
     const fake = { x: 0, z: 0 } as unknown as Actor;
     const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
     return (dt) => {
       const gas = this.moveY;
       const steer = this.moveX;
-      if (air) {
+      if (plane) {
+        // plane: the joystick is the throttle. On the ground the speed builds up (no reverse); in the air it cannot drop below the
+        // stall speed, so it keeps flying until LAND.
+        const flying = alt > 0.3;
+        const landing = this.landCmd && this.liftIn === 0;
+        let tgt: number;
+        if (landing) tgt = alt > 1 ? PLANE_STALL + 3 : 0;
+        else if (gas > 0.05) tgt = gas * MAX_FWD;
+        else if (flying) tgt = gas < -0.05 ? PLANE_STALL + 2 : PLANE_CRUISE;
+        else tgt = 0;
+        const rate = tgt > speed ? stats.acc : flying ? 6 : gas < -0.05 || landing ? 16 : 5;
+        speed += Math.max(-rate * dt, Math.min(rate * dt, tgt - speed));
+        speed = Math.max(0, Math.min(MAX_FWD, speed));
+      } else if (air) {
         // joystick up/down = fly forward / back (the speed eases toward the stick); the height is NOT tied to the speed any more
         const landing = this.landCmd && this.liftIn === 0;
         const top = alt < 1.5 ? HELI_TAXI : MAX_FWD; // on the ground the helicopter only taxis
@@ -1593,9 +1626,36 @@ export class StoryDirector {
       else if (gas < -0.05) speed += gas * (speed > 0 ? 24 : 9) * dt;
       else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 6 * dt);
       speed = Math.max(MAX_REV, Math.min(MAX_FWD, speed));
-      if (air) h -= steer * 1.5 * dt;
+      if (plane) h -= steer * (alt > 0.3 ? 0.9 : 1.3 * Math.min(1, speed / 6)) * dt;
+      else if (air) h -= steer * 1.5 * dt;
       else h -= steer * 1.9 * Math.min(1, Math.abs(speed) / 5) * Math.sign(speed) * dt;
-      if (air) {
+      if (plane) {
+        // UP / DOWN climb and descend (UP only works above take-off speed); with no button it holds its height, but below the stall
+        // speed it sinks; LAND glides it down (a button press cancels LAND)
+        if (this.liftIn !== 0) this.landCmd = false;
+        const flying = alt > 0.3;
+        let vy = 0;
+        if (this.landCmd) vy = -PLANE_LAND;
+        else if (this.liftIn > 0) {
+          if (speed >= PLANE_TAKEOFF) vy = PLANE_CLIMB;
+          else if (stallToast <= 0) {
+            this.cb.onToast?.(`Too slow to take off: ${PLANE_TAKEOFF} m/s needed`);
+            stallToast = 2.5;
+          }
+        } else if (this.liftIn < 0) vy = flying ? -PLANE_DESCEND : 0;
+        else if (flying && speed < PLANE_STALL) {
+          vy = -PLANE_SINK;
+          if (stallToast <= 0) {
+            this.cb.onToast?.('Stall! Speed up');
+            stallToast = 2.5;
+          }
+        }
+        stallToast -= dt;
+        if (flying && speed < PLANE_STALL && vy > 0) vy = 0; // a stalling plane cannot climb
+        climbRate += (vy - climbRate) * Math.min(1, dt * 4);
+        alt = Math.max(0, Math.min(PLANE_CEILING, alt + vy * dt));
+        if (this.landCmd && alt <= 0) this.landCmd = false;
+      } else if (air) {
         // UP / DOWN climb and descend, with no button it hovers; LAND settles it on the ground (a button press cancels LAND)
         if (this.liftIn !== 0) this.landCmd = false;
         const climb = this.landCmd ? -HELI_LAND : this.liftIn * HELI_CLIMB;
@@ -1612,8 +1672,8 @@ export class StoryDirector {
       const bz = cz;
       fake.x = cx;
       fake.z = cz;
-      const low = !air || alt < 8; // above the rooftops nothing blocks the helicopter
-      if (low) this.pushOut(fake, air ? 3 : 1.35);
+      const low = !air || alt < (plane ? 14 : 8); // above the rooftops nothing blocks the helicopter / plane
+      if (low) this.pushOut(fake, plane ? 2.2 : air ? 3 : 1.35);
       cx = fake.x;
       cz = fake.z;
       for (const m of low && !air ? this.village.movers?.() ?? [] : []) {
@@ -1639,7 +1699,13 @@ export class StoryDirector {
       }
       car.position.set(cx, alt, cz);
       car.rotation.y = h;
-      if (air) {
+      if (plane) {
+        // the nose follows the climb, the wings bank into the turn (only in the air), the propeller spins faster with the throttle
+        car.rotation.x = alt > 0.3 ? -climbRate * 0.03 : 0;
+        car.rotation.z = alt > 0.3 ? -steer * 0.5 : 0;
+        const prop = car.userData.prop as THREE.Object3D | undefined;
+        if (prop) prop.rotation.x += (14 + (Math.max(0, gas) * 0.6 + 0.4) * 40) * dt;
+      } else if (air) {
         car.rotation.x = -Math.max(0, speed / HELI_STATS.max) * 0.22;
         car.rotation.z = -steer * 0.18;
         const rotors = car.userData.rotors as (THREE.Object3D | null)[] | undefined;
@@ -1678,9 +1744,9 @@ export class StoryDirector {
         this.world.track(cx, cz);
         this.world.update(dt, { x: cx, z: cz }, Math.abs(speed), air && alt > 3);
       }
-      if (air && this.wantInteract && alt > 1.5) {
+      if (air && this.wantInteract && (alt > 1.5 || (plane && speed > 3))) {
         this.wantInteract = false;
-        this.cb.onToast?.('Land first: tap LAND');
+        this.cb.onToast?.(alt > 1.5 ? 'Land first: tap LAND' : 'Stop the plane first');
       }
       if (free ? this.wantInteract || this.world?.peekBusted() : goals.every((g) => g.done)) {
         this.wantInteract = false;

@@ -68,3 +68,21 @@ free roaming and goals in any order). Keep the Minecraft look and a family-frien
 - Add: every side activity reachable on foot; every main goal reachable without any vehicle; vehicle paths stay inside the border and off water/walls rules;
   threat level gain, decay and reset; patrol size per star; respawn keeps progress; rewards are given once; NPC and mob caps hold.
 - Run `bun install && bun run test` on a real machine before trusting results (sandbox has no `node_modules`).
+
+## Propeller plane
+
+`src/assets/city/plane/airplane.glb`: a blue propeller biplane designed in Prisma 3D (`New_Project_4`), optimised for the phone
+(about 18k triangles, 512 px textures, 2 MB; the original was 11 MB / 60k triangles), 9.5 m long, 12 m wingspan, nose toward +Z like
+the other glTF models, wheels on y = 0, a `Propeller` node that spins about the nose axis. Check the licence of the original model
+before publishing to Google Play.
+
+It stands beside the helipad (`PLANE` in CityBuilder.ts, nose toward +X so that it can taxi out onto the avenue at z = 0; the
+minimap shows a plane icon). Walk up to it and press the interact button, like the helicopter. It uses the same flying HUD
+(joystick + UP / DOWN / LAND) but flies like a plane (`StoryDirector.beginDrive`, `PLANE_*` constants):
+
+- The joystick is the throttle (up = faster, down = brake). On the ground it builds up speed (no reverse) and steers like a car.
+- UP climbs only above the take-off speed (24 m/s, "Too slow to take off" toast otherwise). In the air it never drops below the
+  stall speed (20 m/s), and below it the plane sinks ("Stall!").
+- With no button it holds its height; DOWN descends; LAND glides it down (6 m/s), it rolls out and stops. Getting out needs the plane
+  on the ground and stopped. Banking, nose pitch and the propeller follow the controls; the camera follows the height (CityDirector).
+- Below 14 m the plane is blocked by buildings (radius 2.2 m), above it flies over the rooftops. Ceiling 90 m.

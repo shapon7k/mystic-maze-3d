@@ -57,6 +57,60 @@ describe('City Missions', () => {
     expect(st.roam).toBeTruthy();
   });
 
+  it('the propeller plane: taxi, it only climbs above take-off speed, stalls when too slow, LAND glides it down, the engine stops before getting out', () => {
+    const { sd, d, st, log, hero, tick, untilObjective } = setup(getEpisode('city-free')!);
+    expect(untilObjective('Free roam')).toBe(true);
+    const plane = d.village.props.plane;
+    plane.visible = true; // (its glTF does not load in tests)
+    hero().x = plane.position.x + 3;
+    hero().z = plane.position.z + 6;
+    tick(0.3);
+    sd.interact();
+    tick(0.2);
+    expect(st.roam?.inCar).toBe(true);
+    expect(st.map?.air).toBe(true);
+    // too slow: UP does nothing
+    sd.setLift(1);
+    tick(1);
+    expect(plane.position.y).toBe(0);
+    expect(log.some((t) => t.includes('Too slow to take off'))).toBe(true);
+    sd.setLift(0);
+    // full throttle along the avenue (nose +X): it builds up speed on the ground, then UP lifts it off
+    const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+    // a small pilot: aim for the avenue (z = 0) and keep the nose along +X
+    const fly = (sec: number) => tick(sec, () => {
+      const want = -Math.PI / 2 + clamp(plane.position.z * 0.15, -0.5, 0.5);
+      sd.setMove(clamp((plane.rotation.y - want) * 2, -1, 1), 1);
+    });
+    fly(2.4);
+    expect(Math.abs(plane.position.z)).toBeLessThan(1.5);
+    expect(plane.position.x).toBeGreaterThan(12 + 25);
+    expect(plane.position.y).toBe(0);
+    sd.setLift(1);
+    fly(1.5);
+    expect(plane.position.y).toBeGreaterThan(8);
+    sd.setLift(0);
+    const level = plane.position.y;
+    fly(1);
+    expect(plane.position.y).toBeCloseTo(level, 1); // it holds its height while it is fast enough
+    // it cannot hover: the speed never drops below the stall speed in the air
+    sd.setMove(0, -1);
+    tick(4);
+    expect(plane.position.y).toBeCloseTo(level, 0);
+    sd.interact(); // too high to get out
+    tick(0.2);
+    expect(st.roam?.inCar).toBe(true);
+    // LAND: it glides down, rolls out and stops
+    sd.setMove(0, 0);
+    sd.landHelicopter();
+    tick(14);
+    expect(plane.position.y).toBeLessThan(0.05);
+    tick(6);
+    sd.interact();
+    tick(0.5);
+    expect(st.roam?.inCar).toBe(false);
+  });
+
   it('missions are separate episodes found by getEpisode, not listed in the menu', () => {
     for (const m of CITY_MISSIONS) {
       expect(getEpisode(m.id), m.id).toBeTruthy();
@@ -79,7 +133,7 @@ describe('City Missions', () => {
     const m = st.map!;
     expect(m).toBeTruthy();
     expect(m.inCar).toBe(false);
-    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad']);
+    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad', 'Plane']);
     const school = m.landmarks.find((l) => l.id === 'school')!;
     expect(school.x).toBeGreaterThan(SCHOOL.x0);
     expect(school.x).toBeLessThan(SCHOOL.x1);

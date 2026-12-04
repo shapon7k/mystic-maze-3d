@@ -28,6 +28,8 @@ import type { Body } from './Mobs';
  * Pedestrians are clones of the main character (the realistic human, HumanModel.ts), not blocky figures.
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
+/** The propeller plane: parked beside the helipad, nose toward +X (heading as used by the scene: forward = (-sin h, -cos h)). */
+export const PLANE = { at: [12, -6.5] as [number, number], heading: -Math.PI / 2 };
 export const HELI = { cell: [0, -1] as [number, number], pad: [20, -20] as [number, number] };
 
 export const CITY = { spacing: 40, roadHalf: 5, grid: 7, bounds: 288, viewCells: 3 } as const;
@@ -738,6 +740,21 @@ export function buildCity(): Village {
     heli.userData.rotors = [o.getObjectByName('MainRotor'), o.getObjectByName('TailRotor')];
     heli.visible = true;
   });
+  // the propeller plane next to the helipad, nose toward +X so that it can taxi out onto the avenue at z = 0 (glTF, hidden until loaded)
+  const plane = new THREE.Group();
+  plane.position.set(PLANE.at[0], 0.05, PLANE.at[1]);
+  plane.rotation.y = PLANE.heading;
+  plane.userData.heading = PLANE.heading;
+  plane.visible = false;
+  group.add(plane);
+  void loadCityModel('plane').then((m) => {
+    if (!m) return;
+    const o = m.clone();
+    o.rotation.y = Math.PI; // the model's nose is +Z, the car convention is -Z
+    plane.add(o);
+    plane.userData.prop = o.getObjectByName('Propeller');
+    plane.visible = true;
+  });
   void Promise.all([loadCityModel('house'), loadCityModel('door')]).then(([m, door]) => {
     doorTemplate = door;
     if (m) {
@@ -762,11 +779,12 @@ export function buildCity(): Village {
     group,
     colliders,
     bounds: B,
-    props: { garageCar: own.group, heli },
+    props: { garageCar: own.group, heli, plane },
     landmarks: [
       { id: 'school', label: 'School', x: (SCHOOL.x0 + SCHOOL.x1) / 2, z: (SCHOOL.z0 + SCHOOL.z1) / 2, icon: '\u{1F3EB}' },
       { id: 'garage', label: 'Car Garage', x: GARAGE.center[0], z: GARAGE.center[1], icon: '\u{1F697}' },
       { id: 'helipad', label: 'Helipad', x: HELI.pad[0], z: HELI.pad[1], icon: '\u{1F681}' },
+      { id: 'plane', label: 'Plane', x: PLANE.at[0], z: PLANE.at[1], icon: '\u2708' },
     ],
     heightAt(x: number, z: number) {
       // inside a walk-in house (and on its door step) the player stands on the house floor
