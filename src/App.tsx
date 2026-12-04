@@ -194,7 +194,7 @@ export default function App() {
       {gameState === 'STORY' && cityMode && (
         <MissionPanel
           objective={storyUi.objective}
-          freeRoam={storyUi.roam !== null}
+          freeRoam={storyUi.roam !== null && !storyUi.objective?.startsWith("Mission ")}
           controlling={storyUi.controlling && !storyUi.end}
           missions={CITY_MISSIONS}
           currentId={missionId}
