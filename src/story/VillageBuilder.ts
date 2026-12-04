@@ -13,9 +13,8 @@ import planksUrl from '../assets/blocks/planks.png';
 import coalOreUrl from '../assets/blocks/coal_ore.png';
 import cobbleUrl from '../assets/blocks/cobblestone2.png';
 import brickUrl from '../assets/blocks/cobblestone_bricks.png';
-import oakLeavesUrl from '../assets/minecraft/block/oak_leaves.png';
 
-/** Real Minecraft-style 16x16 tiles for some block kinds; the others stay procedural. */
+/** Real 16x16 tiles for some block kinds; the others (leaves, roof, wool) stay procedural. */
 const TILE_URLS: Partial<Record<string, string>> = {
   grass: grassTopUrl,
   dirt: dirtUrl,
@@ -24,12 +23,14 @@ const TILE_URLS: Partial<Record<string, string>> = {
   coal: coalOreUrl,
   cobble: cobbleUrl,
   stone: brickUrl,
-  leaves: oakLeavesUrl, // the real Minecraft oak leaves (grey: tinted green with tileTint)
 };
 
-/** Multiplier colour for a tile. Minecraft's leaf texture is grey and gets the biome's foliage green. */
-export function tileTint(kind: TexKind): number {
-  return kind === 'leaves' ? 0x8fd04c : 0xffffff;
+/**
+ * Multiplier colour for a tile. The procedural tiles are already coloured, so there is no tint any more
+ * (the grey Minecraft oak-leaf PNG that needed a green tint was removed from the repo with src/assets/minecraft).
+ */
+export function tileTint(_kind: TexKind): number {
+  return 0xffffff;
 }
 
 export interface AabbCollider {
@@ -170,11 +171,6 @@ export function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
       const img = new Image();
       img.onload = () => {
         g.clearRect(0, 0, 16, 16);
-        // leaves have see-through holes in the PNG; like Minecraft's fast graphics they get a dark backing instead
-        if (kind === 'leaves') {
-          g.fillStyle = '#2c2c2c';
-          g.fillRect(0, 0, 16, 16);
-        }
         g.drawImage(img, 0, 0, 16, 16);
         tex.needsUpdate = true;
       };
