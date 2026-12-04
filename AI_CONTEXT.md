@@ -69,6 +69,17 @@
 - ব্যবহারকারী বাংলায় কথা বলে; বাংলায় উত্তর দাও, ছোট ও সরাসরি।
 - ব্যবহারকারী চায় না আগের কাজ আবার প্রথম থেকে ব্যাখ্যা করতে হোক। এই ফাইল পড়ে সেখান থেকে এগোও।
 
+## Termux (ব্যবহারকারীর ফোন)
+- প্রজেক্ট ফোল্ডার: `~/storage/shared/apps/mystic-maze-3d`
+- Command দিলে এই ফোল্ডারে `cd` সহ **একটাই copy-paste command** দাও, যেন এক command এ কাজ হয়ে যায়। ফাইল বদলাতে বললে file location উল্লেখ করো।
+- কোনো branch কে `main` এ দিতে (ব্যবহারকারী চাইলে; `<branch>` বদলে নাও):
+
+```bash
+cd ~/storage/shared/apps/mystic-maze-3d && git fetch origin && git push origin origin/<branch>:main
+```
+
+- Push `rejected` হলে `--force` দেবে না; সর্বশেষ `main` থেকে branch আবার মিলিয়ে নাও।
+
 ## ভুল থেকে শেখা: কাজের নিয়ম (সত্যিকারের ভুল থেকে, ডিসেম্বর ২০২৬)
 1. **লেখার আগে সর্বশেষ `main` পড়ো।** একটা session পুরনো অবস্থা পড়ে `main` এর আগের commit থেকে branch খুলেছিল, আর `SchoolBuilder.ts`, `tests/school.test.ts`, `Docs/city-school-map.md` (যেগুলো `main` এ আগে থেকেই নতুন ও বড় ছিল) নিজের পুরনো ধাঁচের কোড দিয়ে overwrite করেছিল। নিয়ম: কাজ শুরুর আগে `list_commits` দেখো, যে ফাইল বদলাবে সেটা `ref: refs/heads/main` দিয়ে পড়ো, আগে থেকে থাকা ফাইলের ওপর না পড়ে লিখে নতুন করে লিখো না (পড়ে তারপর বদলাও), আর branch সবসময় সর্বশেষ `main` থেকে। Zip upload করা হলে সেটাই সর্বশেষ অবস্থা ধরো এবং repo এর সাথে মিলিয়ে নাও।
 2. **আচরণ (behaviour) বদলালে test একই commit এ বদলাও।** CI ভেঙেছিল কারণ helicopter এখন **UP / LAND button** দিয়ে ওঠে-নামে (উচ্চতা joystick এর সাথে বাঁধা নেই), কিন্তু `tests/missions.test.ts` পুরনো নিয়মে (joystick সামনে ঠেলে ওঠা) ছিল। CI log দিলে আগে কোড পড়ে বোঝো test পুরনো না কোডে regression, তারপর ঠিক করো।
