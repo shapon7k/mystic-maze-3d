@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { buildCity, CITY } from '../src/story/CityBuilder';
+import { AIRPORT } from '../src/story/AirportBuilder';
 import { EPISODES } from '../src/story/episodes';
+
+/** The airport covers the roads of its area (AirportBuilder.ts): its colliders are allowed there. */
+const inAirportArea = (c: { minX: number; maxX: number; minZ: number; maxZ: number }) => c.minX >= AIRPORT.rect[0] - 1 && c.maxX <= AIRPORT.rect[2] + 1 && c.minZ >= AIRPORT.rect[1] - 1 && c.maxZ <= AIRPORT.rect[3] + 1;
 
 describe('City (open-world GTA-style map)', () => {
   const ep = EPISODES.find((e) => e.id === 'city-free')!;
@@ -24,6 +28,7 @@ describe('City (open-world GTA-style map)', () => {
       for (let n = 0; n < 40; n++) city.focus!(fx, fz);
       for (const c of city.colliders) {
         if (c.minX < -CITY.bounds || c.maxX > CITY.bounds || c.minZ < -CITY.bounds || c.maxZ > CITY.bounds) continue; // perimeter wall
+        if (inAirportArea(c)) continue; // the airport lies over the roads of its area
         for (let k = -CITY.grid; k <= CITY.grid; k++) {
           const r = CITY.spacing * k;
           expect(c.maxX > r - CITY.roadHalf && c.minX < r + CITY.roadHalf).toBe(false);
