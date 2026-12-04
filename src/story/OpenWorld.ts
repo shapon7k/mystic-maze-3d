@@ -19,6 +19,7 @@ export const CAR_STATS: Record<CarStyle, { max: number; acc: number; label: stri
 
 /** The helicopter: flies by speed (see `beginDrive`): faster = higher, stop = land. */
 export const HELI_STATS = { max: 30, acc: 12, label: 'Helicopter' };
+export const PLANE_STATS = { max: 46, acc: 14, label: 'Propeller plane' };
 
 export interface WorldUi {
   cash: number;

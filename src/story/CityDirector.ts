@@ -224,7 +224,7 @@ export class CityDirector extends StoryDirector {
     const d = this as any;
     if (!d.driving) return null;
     const v = d.roamCar as { group?: THREE.Object3D; style?: string } | null | undefined;
-    if (!v || v.style !== 'heli' || !v.group) return null;
+    if (!v || (v.style !== 'heli' && v.style !== 'plane') || !v.group) return null;
     return v.group;
   }
 }
