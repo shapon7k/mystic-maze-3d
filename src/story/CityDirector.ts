@@ -12,6 +12,12 @@ import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from '
 const MAX_ROLL = 0.18;
 /** How fast the tilt eases in and out (per second). */
 const ROLL_RATE = 4;
+/** Helicopter camera: its distance from the helicopter (always kept), the smallest horizontal offset (m) and the blend-in time (s). */
+const HELI_CAM_DIST = 15;
+const HELI_CAM_MIN_REACH = 3;
+const HELI_CAM_BLEND_TIME = 0.8;
+/** Colliders thinner than this both ways (lamp posts, tree trunks) never move the helicopter camera. */
+const HELI_CAM_THIN = 1.5;
 /** How much faster the hero moves while the RUN button is on (on top of his normal walking / free-roam jogging speed). */
 export const SPRINT_MUL = 1.6;
 /** A car is solid for the walking hero: half length / half width of its body plus the hero's radius (m). */
@@ -26,10 +32,11 @@ const HOUSE_CAM_DISTANCE = 5.5;
 /**
  * The director the game plays episodes with. It is a StoryDirector plus:
  *
- *  1. HELICOPTER HEIGHT: the orbit camera follows the helicopter's height. (StoryDirector's orbit camera only knew the ground height, so when the
- *     helicopter climbed the camera stayed down at street level.)
- *  2. HELICOPTER ROLL (Dutch tilt): when the player steers left or right the camera tilts sideways, like the helicopter banking into the turn,
- *     and eases back level when the stick is released or the helicopter lands.
+ *  1. FLIGHT CAMERA: StoryDirector's orbit camera only knows the ground height. For the PLANE the camera is lifted by the plane's height. For
+ *     the HELICOPTER the camera sits behind and above it at a FIXED DISTANCE: the orbit camera ignores height, so a building or tree behind
+ *     pulled it in until it was inside the helicopter. When a building is behind, the camera moves up and looks down more steeply instead.
+ *  2. FLIGHT ROLL (Dutch tilt): when the player steers left or right the camera tilts sideways, like the aircraft banking into the turn,
+ *     and eases back level when the stick is released or it lands.
  *  3. SOLID CARS: the hero on foot can not walk into a car's body (traffic cars and the cars he parked): he is pushed out of it, so a car that
  *     reaches him from the side shoves him aside instead of driving through him. (Traffic also brakes for him, see CityBuilder.)
  *  4. INDOOR CAMERA: while the hero (or his car) is inside the Car Garage, or the hero is on the ground floor of a HOUSE, the camera sits at a
@@ -37,7 +44,7 @@ const HOUSE_CAM_DISTANCE = 5.5;
  *     instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed through them. Walking is
  *     steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
  *
- * (1) and (2) are 0 on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
+ * (1) and (2) do nothing on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
  *
  * RUN / SPRINT: `setSprint(true)` (the RUN button in StoryHUD, or the R key) makes the hero SPRINT_MUL times faster while he walks.
@@ -46,6 +53,9 @@ const HOUSE_CAM_DISTANCE = 5.5;
 export class CityDirector extends StoryDirector {
   /** Current camera roll in radians (positive = tilted to the left); eased toward the stick every frame. */
   private roll = 0;
+  /** Helicopter camera: 0 = normal camera, 1 = helicopter camera; its current horizontal offset behind the helicopter (-1 = not set). */
+  private heliW = 0;
+  private heliReach = -1;
   /** True while the RUN button is on. */
   private sprinting = false;
   /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
@@ -88,13 +98,15 @@ export class CityDirector extends StoryDirector {
     d.walkMul = boosted;
     super.update(delta);
     if (d.walkMul === boosted) d.walkMul = base; // (a beat that set its own walkMul during the frame, like `roam`, keeps it)
-    const heli = this.flyingHelicopter();
+    const aircraft = this.flyingAircraft();
+    const heli = aircraft && d.roamCar.style === 'heli' ? aircraft : null;
     const dt = Math.min(delta, 0.05);
 
     this.applyGarageCamera(dt);
+    this.applyHelicopterCamera(heli, dt);
 
-    // height: camera and look-at point go up with the helicopter
-    const lift = heli ? Math.max(0, heli.position.y) : 0;
+    // plane height: camera and look-at point go up with the plane
+    const lift = aircraft && !heli ? Math.max(0, aircraft.position.y) : 0;
     if (lift > 0.01) {
       const look: THREE.Vector3 | undefined = d.camLook;
       this.camera.position.y += lift;
@@ -102,10 +114,73 @@ export class CityDirector extends StoryDirector {
     }
 
     // roll: stick right = bank right = the horizon tilts the other way (rotateZ with a negative angle)
-    const stick = heli ? Math.max(-1, Math.min(1, Number(d.moveX) || 0)) : 0;
+    const stick = aircraft ? Math.max(-1, Math.min(1, Number(d.moveX) || 0)) : 0;
     const target = -stick * MAX_ROLL;
     this.roll += (target - this.roll) * Math.min(1, dt * ROLL_RATE);
     if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
+  }
+
+  // ---------------------------------------------------------------- helicopter camera
+
+  /** Places the camera behind and above the flying helicopter, always HELI_CAM_DIST away from it. */
+  private applyHelicopterCamera(heli: THREE.Object3D | null, dt: number) {
+    if (!heli) {
+      this.heliW = 0;
+      this.heliReach = -1;
+      return;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const { x, y, z } = heli.position;
+    const sx = Math.sin(d.yaw);
+    const sz = Math.cos(d.yaw);
+    const free = this.freeReach(x, z, sx, sz, Math.cos(d.pitch) * HELI_CAM_DIST);
+    if (this.heliReach < 0) this.heliReach = free;
+    else this.heliReach += (free - this.heliReach) * (1 - Math.exp(-dt * (free < this.heliReach ? 12 : 3)));
+    const reach = this.heliReach;
+    const lookY = y + 1.5;
+    this.tmpA.set(x + sx * reach, lookY + Math.sqrt(HELI_CAM_DIST * HELI_CAM_DIST - reach * reach), z + sz * reach);
+    this.heliW = Math.min(1, this.heliW + dt / HELI_CAM_BLEND_TIME);
+    const w = this.heliW * this.heliW * (3 - 2 * this.heliW); // smoothstep
+    this.camera.position.y += Math.max(0, y) * (1 - w);
+    this.camera.position.lerp(this.tmpA, w);
+    const look: THREE.Vector3 | undefined = d.camLook;
+    this.tmpB.set(x, lookY, z);
+    if (look && w < 1) this.tmpB.lerp(this.tmpA.set(look.x, look.y + Math.max(0, y), look.z), 1 - w);
+    this.camera.lookAt(this.tmpB);
+  }
+
+  /** How far (horizontally, up to `want`) the camera can sit from (x, z) in direction (sx, sz) before it meets a building. */
+  private freeReach(x: number, z: number, sx: number, sz: number, want: number): number {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const dx = sx * want;
+    const dz = sz * want;
+    let hit = 1;
+    for (const c of d.village?.colliders ?? []) {
+      if (c.top !== undefined || (c.maxX - c.minX < HELI_CAM_THIN && c.maxZ - c.minZ < HELI_CAM_THIN)) continue;
+      const x0 = c.minX - 0.5;
+      const x1 = c.maxX + 0.5;
+      const z0 = c.minZ - 0.5;
+      const z1 = c.maxZ + 0.5;
+      if (x > x0 && x < x1 && z > z0 && z < z1) continue; // the helicopter is above this one
+      let t0 = 0;
+      let t1 = hit;
+      if (Math.abs(dx) < 1e-9) {
+        if (x <= x0 || x >= x1) continue;
+      } else {
+        t0 = Math.max(t0, Math.min((x0 - x) / dx, (x1 - x) / dx));
+        t1 = Math.min(t1, Math.max((x0 - x) / dx, (x1 - x) / dx));
+      }
+      if (Math.abs(dz) < 1e-9) {
+        if (z <= z0 || z >= z1) continue;
+      } else {
+        t0 = Math.max(t0, Math.min((z0 - z) / dz, (z1 - z) / dz));
+        t1 = Math.min(t1, Math.max((z0 - z) / dz, (z1 - z) / dz));
+      }
+      if (t0 <= t1 && t0 < hit) hit = t0;
+    }
+    return Math.max(HELI_CAM_MIN_REACH, want * hit);
   }
 
   // ---------------------------------------------------------------- indoor camera (garage and houses)
@@ -218,8 +293,8 @@ export class CityDirector extends StoryDirector {
     }
   }
 
-  /** The helicopter the player is flying right now, or null (on foot, or in a car). */
-  private flyingHelicopter(): THREE.Object3D | null {
+  /** The aircraft (helicopter or plane) the player is flying right now, or null (on foot, or in a car). */
+  private flyingAircraft(): THREE.Object3D | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
     if (!d.driving) return null;
