@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { StoryDirector } from './StoryDirector';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
+import { findHouseAt, houseCams, pickRoomCam, RoomCam } from './HouseInterior';
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -16,9 +17,11 @@ export const SPRINT_MUL = 1.6;
 /** A car is solid for the walking hero: half length / half width of its body plus the hero's radius (m). */
 const CAR_HALF_LEN = 2.1 + 0.45;
 const CAR_HALF_WID = 0.95 + 0.45;
-/** Garage camera: seconds to blend between the normal camera and the fixed point, and how quickly it glides from one point to another (per second). */
+/** Indoor camera (garage and houses): seconds to blend between the normal camera and the fixed point, and how quickly it glides from one point to another (per second). */
 const GARAGE_BLEND_TIME = 0.45;
 const GARAGE_GLIDE = 3;
+/** A house camera hangs about this far (m) from the hero (the garage uses 8 m, see pickGarageCam). */
+const HOUSE_CAM_DISTANCE = 5.5;
 
 /**
  * The director the game plays episodes with. It is a StoryDirector plus:
@@ -29,9 +32,10 @@ const GARAGE_GLIDE = 3;
  *     and eases back level when the stick is released or the helicopter lands.
  *  3. SOLID CARS: the hero on foot can not walk into a car's body (traffic cars and the cars he parked): he is pushed out of it, so a car that
  *     reaches him from the side shoves him aside instead of driving through him. (Traffic also brakes for him, see CityBuilder.)
- *  4. GARAGE CAMERA: while the hero (or his car) is inside the Car Garage the camera sits at a FIXED POINT in a corner (garageLayout.ts,
- *     GARAGE_CAMS) and looks at him, instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed
- *     through them. Walking is steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
+ *  4. INDOOR CAMERA: while the hero (or his car) is inside the Car Garage, or the hero is on the ground floor of a HOUSE, the camera sits at a
+ *     FIXED POINT in a corner (garageLayout.ts GARAGE_CAMS, HouseInterior.ts houseCams: high in a corner, under the ceiling) and looks at him,
+ *     instead of orbiting behind him: the orbit camera was squeezed against the walls (inside his coat) or passed through them. Walking is
+ *     steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
  *
  * (1) and (2) are 0 on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
@@ -44,12 +48,16 @@ export class CityDirector extends StoryDirector {
   private roll = 0;
   /** True while the RUN button is on. */
   private sprinting = false;
-  /** Garage camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
+  /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
   private garageW = 0;
   private garageIdx = -1;
   private garageStarted = false;
   private readonly garagePos = new THREE.Vector3();
   private readonly garageLook = new THREE.Vector3();
+  /** The room the indoor camera belongs to (the garage or one house), its camera points, and whether their y is relative to the floor. */
+  private roomKey = '';
+  private roomCams: RoomCam[] = GARAGE_CAMS;
+  private roomRel = false;
   private readonly tmpA = new THREE.Vector3();
   private readonly tmpB = new THREE.Vector3();
 
@@ -100,38 +108,47 @@ export class CityDirector extends StoryDirector {
     if (Math.abs(this.roll) > 0.001) this.camera.rotateZ(this.roll);
   }
 
-  // ---------------------------------------------------------------- garage camera
+  // ---------------------------------------------------------------- indoor camera (garage and houses)
 
-  /** True while the player steers the hero (on foot or in a car) inside the garage walls. */
-  private heroInGarage(): boolean {
+  /**
+   * The room the player steers the hero in right now: the Car Garage (hero or his car inside the walls) or the ground floor of a house
+   * (hero on foot), with its fixed camera points. Null outdoors.
+   */
+  private indoorRoom(): { key: string; cams: RoomCam[]; rel: boolean } | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
-    if (!this.controlling) return false;
+    if (!this.controlling) return null;
     const hero = d.actors?.get('hero') as { x: number; z: number } | undefined;
-    return !!hero && insideGarage(hero.x, hero.z);
+    if (!hero) return null;
+    if (insideGarage(hero.x, hero.z)) return { key: 'garage', cams: GARAGE_CAMS, rel: false };
+    if (d.driving) return null;
+    const h = findHouseAt(d.village?.group, hero.x, hero.z);
+    return h ? { key: `house ${Math.round(h.x)},${Math.round(h.z)}`, cams: houseCams(h.x, h.z, h.yaw), rel: true } : null;
   }
 
-  /** On foot inside the garage the stick is steered relative to the fixed camera (set before the hero moves this frame). */
+  /** On foot indoors the stick is steered relative to the fixed camera (set before the hero moves this frame). */
   private steerByGarageCamera() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
-    if (!this.garageStarted || d.driving || !this.heroInGarage()) return;
+    if (!this.garageStarted || d.driving || !this.indoorRoom()) return;
     const hero = d.actors.get('hero') as { x: number; z: number };
     const dx = hero.x - this.garagePos.x;
     const dz = hero.z - this.garagePos.z;
     if (Math.abs(dx) + Math.abs(dz) > 1e-3) d.yaw = Math.atan2(-dx, -dz); // forward = (-sin yaw, -cos yaw) = away from the camera
   }
 
-  /** After the normal camera was built: blend it toward the fixed garage point while the hero is inside. */
+  /** After the normal camera was built: blend it toward the fixed indoor point while the hero is inside. */
   private applyGarageCamera(dt: number) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
-    const inside = this.heroInGarage();
+    const room = this.indoorRoom();
+    const inside = room !== null;
     const step = dt / GARAGE_BLEND_TIME;
     this.garageW = inside ? Math.min(1, this.garageW + step) : Math.max(0, this.garageW - step);
     if (!inside && this.garageW <= 0) {
       this.garageStarted = false;
       this.garageIdx = -1;
+      this.roomKey = '';
       return;
     }
     const hero = d.actors?.get('hero') as { x: number; z: number; y: number; ground: number } | undefined;
@@ -143,10 +160,20 @@ export class CityDirector extends StoryDirector {
       if (look) this.garageLook.copy(look);
       this.garageStarted = true;
     }
-    if (inside) this.garageIdx = pickGarageCam(hero.x, hero.z, this.garageIdx);
-    const cam = GARAGE_CAMS[Math.max(0, this.garageIdx)];
+    if (room) {
+      if (room.key !== this.roomKey) {
+        // a different room (or the first frame indoors): choose its camera point afresh
+        this.roomKey = room.key;
+        this.garageIdx = -1;
+      }
+      this.roomCams = room.cams;
+      this.roomRel = room.rel;
+      this.garageIdx = room.rel ? pickRoomCam(room.cams, hero.x, hero.z, this.garageIdx, HOUSE_CAM_DISTANCE) : pickGarageCam(hero.x, hero.z, this.garageIdx);
+    }
+    const cam = this.roomCams[Math.max(0, Math.min(this.garageIdx, this.roomCams.length - 1))];
+    const camY = this.roomRel ? hero.ground + cam.y : cam.y; // house points are measured from the floor the hero stands on
     const k = 1 - Math.exp(-dt * GARAGE_GLIDE);
-    this.tmpA.set(cam.x, cam.y, cam.z);
+    this.tmpA.set(cam.x, camY, cam.z);
     this.garagePos.lerp(this.tmpA, k);
     this.tmpB.set(hero.x, hero.ground + hero.y + 1.1, hero.z);
     this.garageLook.lerp(this.tmpB, Math.min(1, k * 2));
