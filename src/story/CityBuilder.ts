@@ -11,6 +11,7 @@ import { modelClips, loadCityModel, createVehicle, hasCarModel, preloadCarModels
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
 import { createHumanModel } from './HumanModel';
 import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage, hiddenShellSides, shellSideOf, type ShellSide } from './garageLayout';
+import { kitBlockPlan, kitChunkGeometry, kitColliders, KIT_KEYS, KIT_HALF, loadKitModels, type KitPlacement } from './KitCity';
 import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
 import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
 import type { Body } from './Mobs';
@@ -244,7 +245,7 @@ export function buildCity(): Village {
   // ---- chunks (one road cell each) ----
   type HouseSpot = { x: number; z: number; yaw: number };
   type Floor = AabbCollider & { y: number };
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; roofs: { spot: HouseSpot; meshes: THREE.Object3D[] }[]; housed: boolean; doors: HouseDoor[]; floors: Floor[]; garage: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; roofs: { spot: HouseSpot; meshes: THREE.Object3D[] }[]; housed: boolean; doors: HouseDoor[]; floors: Floor[]; garage: boolean; kit: KitPlacement[]; kitBuilt?: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
   /** One animated front door: opens when the hero walks up, closes behind him (assets/city/door, clips Open / Close). */
   type HouseDoor = { mixer: THREE.AnimationMixer; open: THREE.AnimationAction; close: THREE.AnimationAction; isOpen: boolean; cx: number; cz: number; block: AabbCollider };
   const hooks: { sfx?: (name: string, volume?: number) => void } = {};
@@ -333,6 +334,16 @@ export function buildCity(): Village {
     }
     addDoors(c);
   };
+  /** The kit buildings of a free block (KitCity.ts) as one merged mesh; built once the models have loaded. */
+  const addKit = (c: Chunk) => {
+    if (c.kitBuilt || !c.kit.length) return;
+    const g = kitChunkGeometry(c.kit, CURB);
+    if (!g) return;
+    c.kitBuilt = true;
+    c.geos.push(g);
+    c.group.add(new THREE.Mesh(g, staticMat));
+  };
+  void loadKitModels(KIT_KEYS).then(() => chunks.forEach(addKit));
   let garageTemplate: THREE.Object3D | null = null;
   const addGarage = (c: Chunk) => {
     if (!garageTemplate || !c.garage || c.garageModel) return;
@@ -371,6 +382,7 @@ export function buildCity(): Village {
     const floors: Floor[] = [];
     let schoolGlow: THREE.BufferGeometry[] = [];
     let schoolSigns: SchoolSign[] = [];
+    let kit: KitPlacement[] = [];
     const garageBlock = i === GARAGE.cell[0] && j === GARAGE.cell[1];
     const x0 = S * i;
     const z0 = S * j;
@@ -470,6 +482,14 @@ export function buildCity(): Village {
         tower(ix0, iz0, ix1, iz1, false);
       } else if (isSite(CITY_SITES.shop)) {
         tower(ix0, iz0, ix1, iz1, true);
+      } else if (!heliBlock && !(bz1 > PLANE.at[1] - 9 && bz0 < PLANE.at[1] + 9)) {
+        // every other block (not the row of the Airport runway: the plane takes off along it and stays clear of buildings): Low Poly City Kit buildings (KitCity.ts), their colliders and minimap rectangles
+        kit = kitBlockPlan(i, j, cxm, czm, downtown);
+        cols.push(...kitColliders(kit));
+        for (const p of kit) {
+          const h = p.big ? KIT_HALF.big : KIT_HALF.small;
+          rects.push([p.x - h, p.z - h, p.x + h, p.z + h]);
+        }
       }
       // street lamps on the sidewalk corners
       // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
@@ -479,7 +499,7 @@ export function buildCity(): Village {
         cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
       }
     }
-    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, roofs: [], housed: false, doors: [], floors, garage: garageBlock };
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, roofs: [], housed: false, doors: [], floors, garage: garageBlock, kit };
     if (walls.length) {
       const m = mergeGeometries(walls, false)!;
       walls.forEach((g) => g.dispose());
@@ -550,6 +570,7 @@ export function buildCity(): Village {
       group.add(c.group);
       addHouses(c);
       addGarage(c);
+      addKit(c);
       changed = true;
     }
     if (changed || ci !== lastCi || cj !== lastCj) {

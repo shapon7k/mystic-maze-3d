@@ -22,10 +22,15 @@ describe('City (open-world GTA-style map)', () => {
     expect(city.bounds).toBe(CITY.bounds);
   });
 
-  it('has no random buildings: around the centre only the School, one tower, one shop and one house', () => {
+  it('has no random buildings: the School, one tower, one shop and one house, and the Low Poly City Kit buildings on the other blocks', () => {
     const city = buildCity();
     for (let n = 0; n < 60; n++) city.focus!(0, 0);
-    expect(city.map!.buildings.filter((b) => b[1] < 200).length).toBe(4); // (the airport lies south of z = 200)
+    const b = city.map!.buildings.filter((q) => q[1] < 200); // (the airport lies south of z = 200)
+    expect(b.length).toBeGreaterThan(4);
+    // the same city every time
+    const again = buildCity();
+    for (let n = 0; n < 60; n++) again.focus!(0, 0);
+    expect(again.map!.buildings.filter((q) => q[1] < 200)).toEqual(b);
   });
 
   it('keeps every road free of colliders', () => {
