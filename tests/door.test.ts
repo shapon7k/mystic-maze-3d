@@ -46,3 +46,22 @@ describe('animated door', () => {
     }
   });
 });
+
+import { houseUpperColliders, STAIRS, HOUSE } from '../src/story/HouseInterior';
+describe('first floor', () => {
+  it('stairs are low enough to walk up (no jump) and end at the floor height', () => {
+    const steps = houseUpperColliders(0, 0, 0, 0).filter((c) => c.from === undefined && c.top !== undefined && c.maxZ - c.minZ < 1.1 && c.maxX - c.minX < 0.3);
+    expect(steps.length).toBe(STAIRS.n);
+    let prev: number = HOUSE.floorY;
+    for (const s of steps) {
+      expect(s.top! - prev).toBeLessThan(0.15);
+      prev = s.top!;
+    }
+    expect(prev).toBeCloseTo(STAIRS.topY, 3);
+  });
+  it('the floor and furniture only exist for a hero above the ground floor', () => {
+    const up = houseUpperColliders(0, 0, 0, 0).filter((c) => c.from !== undefined);
+    expect(up.length).toBeGreaterThan(2);
+    for (const c of up) expect(c.from!).toBeGreaterThan(2);
+  });
+});

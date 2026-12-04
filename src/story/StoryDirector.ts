@@ -2499,6 +2499,7 @@ export class StoryDirector {
   private pushOut(a: Actor, radius: number, feet = -Infinity) {
     for (const c of this.village.colliders) {
       if (c.top !== undefined && feet >= c.top - 0.15) continue; // the hero is high enough to pass over / stand on it
+      if (c.from !== undefined && feet < c.from) continue; // an upstairs floor: not in the way of someone below it
       const nx = Math.max(c.minX, Math.min(a.x, c.maxX));
       const nz = Math.max(c.minZ, Math.min(a.z, c.maxZ));
       const ddx = a.x - nx;

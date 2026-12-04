@@ -43,6 +43,8 @@ export interface AabbCollider {
    * Without it the collider is a wall to the ceiling: nothing can jump over it.
    */
   top?: number;
+  /** Only for things above the ground floor (an upstairs floor): the collider does not exist for a hero whose feet are below this height. */
+  from?: number;
 }
 
 export interface TrafficCar {

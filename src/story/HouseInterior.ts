@@ -55,6 +55,14 @@ const FURNITURE: Rect[] = [
   [2.65, 3.35, -3.65, -2.95],
 ];
 
+/** The staircase (front wall, rising toward -x, 20 low steps of 0.138 m: the hero climbs them without jumping) and the opening it leaves in the first floor. */
+export const STAIRS = { x0: -3.3, x1: 0.9, z0: 2.8, z1: 3.8, n: 20, topY: 3.06, hole: [-3.4, 1.0, 2.7, 3.85] as Rect };
+/** Upstairs furniture: bed and wardrobe. */
+const UPPER_FURNITURE: { r: Rect; h: number }[] = [
+  { r: [-3.2, -1.0, -3.6, -1.6], h: 0.55 },
+  { r: [1.6, 3.3, -3.7, -3.1], h: 2.0 },
+];
+
 function toWorld(r: Rect, hx: number, hz: number, yaw: number): AabbCollider {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
@@ -79,6 +87,28 @@ export function houseDoorCollider(hx: number, hz: number, yaw: number): AabbColl
 export function houseDoorCentre(hx: number, hz: number, yaw: number): [number, number] {
   const c = toWorld([HOUSE.door.x0, HOUSE.door.x1, 4.05, 4.05], hx, hz, yaw);
   return [(c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2];
+}
+
+/**
+ * The first floor of a house: the steps (each a low `top` collider the hero walks up), the floor itself (a `top` collider around the stair opening,
+ * which only exists for a hero standing above it, `from`), the bed and the wardrobe. `base` = the height of the house origin in the world.
+ */
+export function houseUpperColliders(hx: number, hz: number, yaw: number, base = 0): AabbCollider[] {
+  const out: AabbCollider[] = [];
+  const { x0, x1, z0, z1, n, topY } = STAIRS;
+  const run = (x1 - x0) / n;
+  const y0 = HOUSE.floorY;
+  for (let i = 0; i < n; i++) {
+    const top = base + y0 + ((topY - y0) * (i + 1)) / n;
+    out.push({ ...toWorld([x1 - run * (i + 1), x1 - run * i, z0, z1], hx, hz, yaw), top });
+  }
+  const floorTop = base + topY;
+  const [h0, h1, hz0, hz1] = STAIRS.hole;
+  const floor: Rect[] = [[-3.4, 3.4, -3.9, hz0], [h1, 3.4, hz0, hz1]];
+  for (const r of floor) out.push({ ...toWorld(r, hx, hz, yaw), top: floorTop, from: floorTop - 0.5 });
+  for (const f of UPPER_FURNITURE) out.push({ ...toWorld(f.r, hx, hz, yaw), top: floorTop + f.h, from: floorTop - 0.3 });
+  void h0;
+  return out;
 }
 
 export function houseColliders(hx: number, hz: number, yaw: number): AabbCollider[] {
@@ -177,7 +207,7 @@ function furniture(): THREE.BufferGeometry {
     g.translate(x, y0 + y, z);
     parts.push(colored(g, color));
   };
-  box(2.4, 0.02, 1.8, -1.2, 0.012, 1.3, 0x9c4a3c); // rug
+  box(2.4, 0.04, 1.8, -1.2, 0.02, 1.3, 0x9c4a3c); // rug (its underside is the floor: no coplanar faces)
   // sofa along the left wall, facing the room
   box(0.9, 0.45, 2.2, -2.7, 0.225, 1.4, 0x4a6fa5);
   box(0.25, 0.9, 2.2, -3.05, 0.45, 1.4, 0x3d5c8a);
@@ -208,6 +238,27 @@ function furniture(): THREE.BufferGeometry {
   // pictures on the back wall
   box(1.0, 0.7, 0.04, 1.8, 1.9, -3.94, 0xd9a441);
   box(0.8, 0.6, 0.04, -2.3, 1.8, -3.94, 0x3a7ad3);
+  // the staircase (solid wooden blocks, matching the colliders of houseUpperColliders) and the first floor furniture
+  {
+    const { x0, x1, z0, z1, n, topY } = STAIRS;
+    const run = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const h = ((topY - y0) * (i + 1)) / n;
+      const g = new THREE.BoxGeometry(run, h, z1 - z0);
+      g.translate(x1 - run * (i + 0.5), y0 + h / 2, (z0 + z1) / 2);
+      parts.push(colored(g, i % 2 ? 0xa9783f : 0x93642f));
+    }
+    const up = (w: number, h: number, d: number, x: number, y: number, z: number, color: number) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.translate(x, topY + y, z);
+      parts.push(colored(g, color));
+    };
+    up(2.2, 0.4, 2.0, -2.1, 0.2, -2.6, 0x6b4423); // bed frame
+    up(2.1, 0.18, 1.9, -2.1, 0.49, -2.6, 0xe8e4da); // mattress
+    up(0.7, 0.14, 0.45, -2.9, 0.65, -2.6, 0xffffff); // pillow
+    up(1.7, 2.0, 0.6, 2.45, 1.0, -3.4, 0x7a5a32); // wardrobe
+    up(2.4, 0.03, 1.6, 1.5, 0.02, 0.0, 0x3a7a8a); // rug
+  }
   const merged = mergeGeometries(parts, false)!;
   parts.forEach((g) => g.dispose());
   return merged;
@@ -219,6 +270,29 @@ function furniture(): THREE.BufferGeometry {
  * Works on the shape of the real file (material names brick / white / door / gold) and leaves the model alone, with a console
  * warning, if the front wall sheet is not found.
  */
+/**
+ * Removes the flat (horizontal) triangles of a mesh that lie at one of the heights `ys` inside the house footprint (|x| <= 3.55, |z| <= 4.15);
+ * `minSpan` = how wide such a triangle must be (so small sills and window ledges stay). Returns the number removed.
+ */
+function dropFlat(mesh: THREE.Mesh, ys: number[], minSpan = 0): number {
+  const g = mesh.geometry;
+  const pos = g.getAttribute('position');
+  const all = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const keep: number[] = [];
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let removed = 0;
+  for (let t = 0; t < all.length; t += 3) {
+    for (let i = 0; i < 3; i++) v[i].fromBufferAttribute(pos, all[t + i]);
+    const y = v[0].y;
+    const flat = ys.some((h) => Math.abs(y - h) < 0.015) && v.every((p) => Math.abs(p.y - y) < 0.005 && Math.abs(p.x) <= 3.55 && Math.abs(p.z) <= 4.15);
+    const span = Math.max(...v.map((p) => p.x)) - Math.min(...v.map((p) => p.x));
+    if (flat && span >= minSpan) removed++;
+    else keep.push(all[t], all[t + 1], all[t + 2]);
+  }
+  if (removed) g.setIndex(keep);
+  return removed;
+}
+
 export function prepareHouseTemplate(root: THREE.Object3D, opts: { animatedDoor?: boolean } = {}): { geometries: THREE.BufferGeometry[]; materials: THREE.Material[] } {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -284,6 +358,40 @@ export function prepareHouseTemplate(root: THREE.Object3D, opts: { animatedDoor?
     }
   } else {
     console.warn('house: brick mesh not found (or transformed), the doorway was not cut');
+  }
+
+  // 2b. coplanar sheets: the model has a brick sheet exactly on the stone floor (y 0.30) and the flat ceiling at 5.70. With the walls double sided
+  // they flickered against the floor, so the floor sheet goes; the 5.70 ceiling sheets go too, so the first floor is open to the camera from above.
+  if (brick && brick.matrixWorld.equals(new THREE.Matrix4())) dropFlat(brick, [HOUSE.floorY, 5.7]);
+
+  // 2c. the opening for the staircase in the first floor (stone slab 2.96 / 3.06)
+  const stone = meshes.find((m) => named(m, /^stone$/));
+  if (stone && stone.matrixWorld.equals(new THREE.Matrix4())) {
+    const cut = dropFlat(stone, [2.96, 3.06], 5);
+    if (cut) {
+      const [hx0, hx1, hz0, hz1] = STAIRS.hole;
+      const sx0 = -3.5, sx1 = 3.5, sz0 = -4.0, sz1 = 4.0;
+      const rects: Rect[] = [[sx0, sx1, sz0, hz0], [sx0, sx1, hz1, sz1], [sx0, hx0, hz0, hz1], [hx1, sx1, hz0, hz1]].filter((r) => r[1] - r[0] > 0.01 && r[3] - r[2] > 0.01) as Rect[];
+      const p: number[] = [];
+      const n: number[] = [];
+      const idx: number[] = [];
+      let k = 0;
+      for (const [y, ny] of [[3.06, 1], [2.96, -1]] as [number, number][]) {
+        for (const [qx0, qx1, qz0, qz1] of rects) {
+          p.push(qx0, y, qz0, qx1, y, qz0, qx1, y, qz1, qx0, y, qz1);
+          for (let i = 0; i < 4; i++) n.push(0, ny, 0);
+          if (ny > 0) idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+          else idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+          k += 4;
+        }
+      }
+      const sheet = new THREE.BufferGeometry();
+      sheet.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      sheet.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      sheet.setIndex(idx);
+      geometries.push(sheet);
+      (stone.parent ?? root).add(new THREE.Mesh(sheet, stone.material));
+    }
   }
 
   // 3. the door (and its knob) swing open, outward, around the left hinge
