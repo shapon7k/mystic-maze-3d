@@ -43,7 +43,7 @@ type Bill = { mesh: THREE.Mesh; x: number; z: number; value: number; back: numbe
 const S = CITY.spacing;
 const H = CITY.roadHalf;
 const G = CITY.grid;
-const DEPOT: [number, number] = [0, 0];
+const DEPOT: [number, number] = [-160, 0]; // west of the centre
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 export class OpenWorld {

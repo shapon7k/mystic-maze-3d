@@ -30,9 +30,17 @@ import type { Body } from './Mobs';
  * The AIRPORT (AirportBuilder.ts) lies on the south edge of the map: it replaces 8 blocks, covers the avenues under it and has permanent colliders.
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
-/** The propeller plane: parked beside the helipad, nose toward +X (heading as used by the scene: forward = (-sin h, -cos h)). */
-export const PLANE = { at: [12, -6.5] as [number, number], heading: -Math.PI / 2 };
-export const HELI = { cell: [0, -1] as [number, number], pad: [20, -20] as [number, number] };
+/** The propeller plane: parked on the Airport runway, nose toward +X (heading as used by the scene: forward = (-sin h, -cos h)). */
+export const PLANE = { at: [-8, 263] as [number, number], heading: -Math.PI / 2 }; // on the Airport runway
+export const HELI = { cell: [3, -1] as [number, number], pad: [140, -20] as [number, number] };
+/** No random buildings: the City has exactly ONE of each building type, each on its own block (cell). Every other block is empty pavement. */
+export const CITY_SITES = {
+  tower: [2, 2] as [number, number],
+  shop: [-3, 2] as [number, number],
+  house: [-3, -3] as [number, number],
+  park: [2, -3] as [number, number],
+  plaza: [-1, -3] as [number, number],
+};
 
 export const CITY = { spacing: 40, roadHalf: 5, grid: 7, bounds: 288, viewCells: 3 } as const;
 
@@ -395,10 +403,9 @@ export function buildCity(): Village {
       const cxm = (ix0 + ix1) / 2;
       const czm = (iz0 + iz1) / 2;
       const downtown = Math.exp(-Math.hypot(cxm, czm) / 170);
-      const kind = r();
-      const spawnBlock = i === -1 && j === 0;
+      r(); // (keeps the block's random sequence as before, e.g. for the School)
+      const isSite = (s: [number, number]) => i === s[0] && j === s[1];
       const heliBlock = i === HELI.cell[0] && j === HELI.cell[1];
-      const suburb = !spawnBlock && !heliBlock && !garageBlock && !(i === SCHOOL.cell[0] && j === SCHOOL.cell[1]) && downtown < 0.45 && hash(i, j, 77) < 0.6;
       const tower = (ax0: number, az0: number, ax1: number, az1: number, shop: boolean) => {
         const h = shop ? 5 + r() * 5 : 9 + r() * 12 + downtown * r() * 38;
         walls.push(wallGeo(ax0, az0, ax1, az1, h, wallColors[Math.floor(r() * wallColors.length)]));
@@ -430,7 +437,7 @@ export function buildCity(): Village {
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x8d9096));
         stat.push(flatGeo(cxm - 7, czm - 7, cxm + 7, czm + 7, CURB + 0.05, 0x3f4349));
         stat.push(flatGeo(cxm - 4.2, czm - 4.5, cxm - 3.2, czm + 4.5, CURB + 0.07, 0xf2f2f2), flatGeo(cxm + 3.2, czm - 4.5, cxm + 4.2, czm + 4.5, CURB + 0.07, 0xf2f2f2), flatGeo(cxm - 3.2, czm - 0.5, cxm + 3.2, czm + 0.5, CURB + 0.07, 0xf2f2f2));
-      } else if (suburb) {
+      } else if (isSite(CITY_SITES.house)) {
         // a UK style house with a lawn and a garden wall (glTF, see CityModels.ts). It is WALK-IN (HouseInterior.ts): walls with a
         // doorway, a gate in the garden wall, furniture inside and the floor height for the player.
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x55a040));
@@ -445,7 +452,7 @@ export function buildCity(): Village {
         cols.push(...houseColliders(hx, hz, yaw), ...houseUpperColliders(hx, hz, yaw, CURB));
         floors.push(...houseFloors(hx, hz, yaw));
         rects.push([cxm - ex, czm - ez, cxm + ex, czm + ez]);
-      } else if (!spawnBlock && kind < 0.12) {
+      } else if (isSite(CITY_SITES.park)) {
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0x4f9a3a)); // park
         for (let t = 0; t < 7; t++) {
           const x = ix0 + 2 + r() * (ix1 - ix0 - 4);
@@ -455,28 +462,14 @@ export function buildCity(): Village {
         }
         stat.push(cbox(3, 0.5, 3, cxm, 0.3, czm, 0xa0a4a8), cbox(1.2, 1.2, 1.2, cxm, 1, czm, 0x4aa8ff));
         cols.push({ minX: cxm - 1.5, maxX: cxm + 1.5, minZ: czm - 1.5, maxZ: czm + 1.5 });
-      } else if (!spawnBlock && kind < 0.2) {
+      } else if (isSite(CITY_SITES.plaza)) {
         stat.push(flatGeo(ix0, iz0, ix1, iz1, CURB + 0.03, 0xcfc6b0)); // plaza
         stat.push(cbox(1.2, 6, 1.2, cxm, 3, czm, 0xd8d8d8));
         cols.push({ minX: cxm - 0.6, maxX: cxm + 0.6, minZ: czm - 0.6, maxZ: czm + 0.6 });
-      } else if (kind < 0.5) {
+      } else if (isSite(CITY_SITES.tower)) {
         tower(ix0, iz0, ix1, iz1, false);
-      } else if (kind < 0.68) {
-        const cut = ix0 + (ix1 - ix0) * (0.4 + r() * 0.2);
-        tower(ix0, iz0, cut - 1, iz1, false);
-        tower(cut + 1, iz0, ix1, iz1, r() < 0.5);
-      } else if (kind < 0.84) {
-        const cut = iz0 + (iz1 - iz0) * (0.4 + r() * 0.2);
-        tower(ix0, iz0, ix1, cut - 1, r() < 0.4);
-        tower(ix0, cut + 1, ix1, iz1, false);
-      } else {
-        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-          const qx0 = a ? cxm + 1 : ix0;
-          const qx1 = a ? ix1 : cxm - 1;
-          const qz0 = b ? czm + 1 : iz0;
-          const qz1 = b ? iz1 : czm - 1;
-          tower(qx0, qz0, qx1, qz1, r() < 0.6);
-        }
+      } else if (isSite(CITY_SITES.shop)) {
+        tower(ix0, iz0, ix1, iz1, true);
       }
       // street lamps on the sidewalk corners
       // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
@@ -771,9 +764,9 @@ export function buildCity(): Village {
     heli.userData.rotors = [o.getObjectByName('MainRotor'), o.getObjectByName('TailRotor')];
     heli.visible = true;
   });
-  // the propeller plane next to the helipad, nose toward +X so that it can taxi out onto the avenue at z = 0 (glTF, hidden until loaded)
+  // the propeller plane on the Airport runway, nose toward +X (glTF, hidden until loaded)
   const plane = new THREE.Group();
-  plane.position.set(PLANE.at[0], 0.05, PLANE.at[1]);
+  plane.position.set(PLANE.at[0], AIRPORT.y + 0.05, PLANE.at[1]);
   plane.rotation.y = PLANE.heading;
   plane.userData.heading = PLANE.heading;
   plane.visible = false;
@@ -839,11 +832,11 @@ export function buildCity(): Village {
     },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
-    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] })),
+    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) })),
     jackCar(i: number) {
       takenUntil[i] = nowT + 40;
     },
-    peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] })),
+    peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] && !inAirport(p.x, p.z, 2) })),
     hitPed(i: number) {
       pedDownUntil[i] = nowT + 25;
     },

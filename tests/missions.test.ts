@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { StoryDirector, MapUi } from '../src/story/StoryDirector';
 import { EPISODES, getEpisode } from '../src/story/episodes';
 import { CITY_EXTRA_EPISODES, CITY_MISSIONS, cityRoamEpisode } from '../src/story/episodeCityFree';
-import { buildCity } from '../src/story/CityBuilder';
+import { buildCity, PLANE } from '../src/story/CityBuilder';
 import { SCHOOL } from '../src/story/SchoolBuilder';
 import { GARAGE } from '../src/story/garageLayout';
 import type { CombatUi } from '../src/story/Combat';
@@ -75,16 +75,16 @@ describe('City Missions', () => {
     expect(plane.position.y).toBe(0);
     expect(log.some((t) => t.includes('Too slow to take off'))).toBe(true);
     sd.setLift(0);
-    // full throttle along the avenue (nose +X): it builds up speed on the ground, then UP lifts it off
+    // full throttle along the runway (nose +X): it builds up speed on the ground, then UP lifts it off
     const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-    // a small pilot: aim for the avenue (z = 0) and keep the nose along +X
+    // a small pilot: stay on the runway line and keep the nose along +X
     const fly = (sec: number) => tick(sec, () => {
-      const want = -Math.PI / 2 + clamp(plane.position.z * 0.15, -0.5, 0.5);
+      const want = -Math.PI / 2 + clamp((plane.position.z - PLANE.at[1]) * 0.15, -0.5, 0.5);
       sd.setMove(clamp((plane.rotation.y - want) * 2, -1, 1), 1);
     });
     fly(2.4);
-    expect(Math.abs(plane.position.z)).toBeLessThan(1.5);
-    expect(plane.position.x).toBeGreaterThan(12 + 25);
+    expect(Math.abs(plane.position.z - PLANE.at[1])).toBeLessThan(1.5);
+    expect(plane.position.x).toBeGreaterThan(PLANE.at[0] + 25);
     expect(plane.position.y).toBe(0);
     sd.setLift(1);
     fly(1.5);
