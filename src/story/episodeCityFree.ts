@@ -40,6 +40,7 @@ export const CITY_MISSIONS: { id: string; title: string; sub: string }[] = [
   { id: 'city-m1', title: 'Mission 1', sub: 'Drive to the School' },
   { id: 'city-m2', title: 'Mission 2', sub: 'School Tour' },
   { id: 'city-m3', title: 'Mission 3', sub: 'Street Trouble' },
+  { id: 'city-m4', title: 'Mission 4', sub: 'First Flight' },
 ];
 /** Episode id of "free roam only". */
 export const CITY_ROAM_ID = 'city-roam';
@@ -192,6 +193,25 @@ const episodeMission3 = cityEpisode(
   ]
 );
 
+/** Mission 4: walk to the plane on the Airport runway and fly through the rings, then land (the flight itself: PlaneMission.ts, run by CityDirector). */
+const episodeMission4 = cityEpisode(
+  'city-m4',
+  23,
+  'CITY · MISSION 4',
+  'Mission 4: First Flight',
+  'Take the plane at the Airport, fly through the rings over the city and land again. Then free roam.',
+  [10, 270],
+  [
+    ...SETUP,
+    { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
+    { type: 'title', text: 'Mission 4', sub: 'First Flight', seconds: 2.4 },
+    { type: 'control', objective: 'Mission 4: walk to the plane', target: [-8, 267], radius: 2.5 },
+    { type: 'toast', text: 'Speed up, hold UP at 24+ m/s, fly through the yellow rings' },
+    { type: 'roam', objective: 'Mission 4: get in the plane', car: GARAGE_CAR },
+    { type: 'end', text: 'See you!', sub: '' },
+  ]
+);
+
 /** Free roam only (used by "Close mission"): no cut-scene, the hero starts at `at` (default: by the Car Garage). */
 export function cityRoamEpisode(at: Vec2 = GARAGE_START): Episode {
   return cityEpisode(
@@ -206,4 +226,4 @@ export function cityRoamEpisode(at: Vec2 = GARAGE_START): Episode {
 }
 
 /** Episodes that are not in the main menu (found by getEpisode): the three missions and the default free-roam episode. */
-export const CITY_EXTRA_EPISODES: Episode[] = [episodeMission1, episodeMission2, episodeMission3, cityRoamEpisode()];
+export const CITY_EXTRA_EPISODES: Episode[] = [episodeMission1, episodeMission2, episodeMission3, episodeMission4, cityRoamEpisode()];
