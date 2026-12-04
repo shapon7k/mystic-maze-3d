@@ -45,7 +45,7 @@ describe('City: the Airport (south edge of the map)', () => {
   it('is the glTF model (260 x 180 m) at scale 0.4, inside the map, between the avenue z = 200 and the south wall', () => {
     const [cx, cz] = AIRPORT.center;
     expect(AIRPORT.rect).toEqual([cx - 130 * AIRPORT.scale, cz - 90 * AIRPORT.scale, cx + 130 * AIRPORT.scale, cz + 90 * AIRPORT.scale]);
-    expect(AIRPORT.rect[1]).toBeGreaterThan(200 + CITY.roadHalf);
+    expect(AIRPORT.rect[1]).toBeGreaterThanOrEqual(200 + CITY.roadHalf); // it may touch the road edge, not overlap the road
     expect(AIRPORT.rect[3]).toBeLessThan(CITY.bounds);
     expect(Math.abs(AIRPORT.rect[0])).toBeLessThan(CITY.bounds);
     expect(inAirport(0, 262)).toBe(true);
