@@ -36,6 +36,22 @@ Each of the 12 pedestrians has a `PedMind`, a small deterministic state machine:
 
 `tools/apply_npc_patch.py` makes the few small edits in `HumanModel.ts` and `CityBuilder.ts` (idempotent; it changes nothing if a text it looks for is not found exactly once).
 
+## Lobby: the ANIM tab
+
+The Lobby (`components/Lobby.tsx`) has a fourth tab, **ANIM**, that shows the animations on the character standing on the podium (Jay, Lena or Lena in her
+beach outfit, whoever is chosen). The list is `src/story/lobbyAnimations.ts`:
+
+- **MOVEMENT**: Idle, Walk, Run, Crouch. These are LOOPS: the character walks or runs IN PLACE on the podium at the speed the clip was authored for (so the feet
+  match, as in the game) until the button is tapped again, STAND is tapped, or another animation is chosen.
+- **ACTIONS**: Wave, Jump, Sit, Punch combo, Kick, Heavy swing, Hit, Fall down. Played once, then the character stands again (after Fall down she / he gets up).
+- **NPC (PEDESTRIANS)**: the eight clips above (Happy walk, Panic run, Look-back run, Waiting, Defensive are loops through `setMood`; NPC wave, Jump up, Side
+  kicks are played once). They are greyed out ("Not in the game yet") until `npc_animations.glb` is in the repo AND `tools/apply_npc_patch.py` has been run: the Lobby
+  asks `LobbyStage.supportsNpc()` (does the body have `setMood`) and `loadNpcClips()` (is the pack loaded), so nothing breaks before that.
+
+`LobbyStage.showAnimation(anim)` / `stopAnimation()` drive it. It talks to the body through a small interface (`ShowBody`), so the Lobby code compiles and runs both
+before and after the patch. Leaving the ANIM tab or choosing another character puts the character back to standing. Test: `tests/lobbyAnimations.test.ts`.
+
 ## Tests
 
-`tests/npcMind.test.ts` (the state machine), `tests/npcAnimations.test.ts` (moods with stand-in clips; with the real packed clips when the file exists).
+`tests/npcMind.test.ts` (the state machine), `tests/npcAnimations.test.ts` (moods with stand-in clips; with the real packed clips when the file exists),
+`tests/lobbyAnimations.test.ts` (the Lobby animation list).
