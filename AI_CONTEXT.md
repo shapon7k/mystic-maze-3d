@@ -80,6 +80,18 @@ cd ~/storage/shared/apps/mystic-maze-3d && git fetch origin && git push origin o
 
 - Push `rejected` হলে `--force` দেবে না; সর্বশেষ `main` থেকে branch আবার মিলিয়ে নাও।
 
+### Push এ সমস্যা হলে (ব্যবহারকারীর নির্দেশ)
+- Termux local folder: `cd ~/storage/shared/apps/mystic-maze-3d`। Push বা file modified নিয়ে কোনো সমস্যা হলে (push fail, rejected, ফাইল বদলাতে না পারা, হাতে push লাগবে) আমাকে দুটো জিনিস দাও:
+  1. **বদলানো ফাইলগুলোর zip** (পুরো ফাইল, repo এর একই path এ)।
+  2. **পুরো Termux command**, যা এক বারে কাজ করে: `cd` সহ zip এর জায়গা থেকে unzip করে ফাইল ওভাররাইট, `git add`, `git commit`, `git push`। Branch এর নাম আর commit message লিখে দাও।
+- Command এর নমুনা (zip ফোনের `Download` এ থাকলে; ফাইলের নাম আর branch বদলে নাও):
+
+```bash
+cd ~/storage/shared/apps/mystic-maze-3d && git fetch origin && git checkout -B <branch> origin/main && unzip -o ~/storage/shared/Download/<name>.zip -d . && git add -A && git commit -m "<message>" && git push -u origin <branch>
+```
+
+- Zip এর সাথে patch ফরম্যাটও রাখো: যে ফাইলে যে লাইনে কী বদলেছে (file location, line number, old code, new code) একটা `.md` ফাইলে।
+
 ## ভুল থেকে শেখা: কাজের নিয়ম (সত্যিকারের ভুল থেকে, ডিসেম্বর ২০২৬)
 1. **লেখার আগে সর্বশেষ `main` পড়ো।** একটা session পুরনো অবস্থা পড়ে `main` এর আগের commit থেকে branch খুলেছিল, আর `SchoolBuilder.ts`, `tests/school.test.ts`, `Docs/city-school-map.md` (যেগুলো `main` এ আগে থেকেই নতুন ও বড় ছিল) নিজের পুরনো ধাঁচের কোড দিয়ে overwrite করেছিল। নিয়ম: কাজ শুরুর আগে `list_commits` দেখো, যে ফাইল বদলাবে সেটা `ref: refs/heads/main` দিয়ে পড়ো, আগে থেকে থাকা ফাইলের ওপর না পড়ে লিখে নতুন করে লিখো না (পড়ে তারপর বদলাও), আর branch সবসময় সর্বশেষ `main` থেকে। Zip upload করা হলে সেটাই সর্বশেষ অবস্থা ধরো এবং repo এর সাথে মিলিয়ে নাও।
 2. **আচরণ (behaviour) বদলালে test একই commit এ বদলাও।** CI ভেঙেছিল কারণ helicopter এখন **UP / LAND button** দিয়ে ওঠে-নামে (উচ্চতা joystick এর সাথে বাঁধা নেই), কিন্তু `tests/missions.test.ts` পুরনো নিয়মে (joystick সামনে ঠেলে ওঠা) ছিল। CI log দিলে আগে কোড পড়ে বোঝো test পুরনো না কোডে regression, তারপর ঠিক করো।
