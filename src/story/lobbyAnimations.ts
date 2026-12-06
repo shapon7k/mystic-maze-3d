@@ -7,10 +7,10 @@
  * The animations the Lobby can show on the character (the ANIM tab of components/Lobby.tsx, played by LobbyStage.playAnimation).
  * Pure data, so it is easy to test. Three groups:
  *
- *   BASIC  the clips of the character pack (Idle, Walk, Run, Jump, Crouch, Sit, Wave)
- *   FIGHT  punch combo, kick, heavy swing, hit reaction, death
- *   NPC    the 8 NPC animations (npcAnimations.ts / npcMind.ts: happy walk, panic run, run looking back, waiting, defensive crouch, wave,
- *          jump up, side kicks). They exist once tools/apply_npc_patch.py has been run and npc_animations.glb is in the repo;
+ *   BASIC  Idle, Walk, Run, Jump, Crouch, Sit and Wave (the Wave is the NPC wave clip; the character pack's own Wave is the fallback)
+ *   FIGHT  punch combo, kick, side kicks (the NPC action clip), heavy swing, hit reaction, death
+ *   NPC    the other 6 NPC animations (npcAnimations.ts / npcMind.ts: happy walk, panic run, run looking back, waiting, defensive crouch,
+ *          jump up). They exist once tools/apply_npc_patch.py has been run and npc_animations.glb is in the repo;
  *          until then those buttons say that the animation is not loaded (nothing breaks).
  *
  * kind:  'once'   plays one clip over and over (a short pause between the repeats)
@@ -30,6 +30,8 @@ export interface LobbyAnim {
   kind: LobbyAnimKind;
   /** 'once': the clip that is played (a HumanClip name or an NPC_ clip name). */
   clip?: string;
+  /** 'once': the clip to play instead while `clip` is not loaded (e.g. before the NPC animation file exists). */
+  fallback?: string;
   /** 'move': ground speed in m/s. */
   speed?: number;
   /** The NPC mood that is set while it plays (needs the NPC animation patch). */
@@ -48,10 +50,11 @@ export const LOBBY_ANIMS: LobbyAnim[] = [
   { id: 'jump', label: 'Jump', group: 'BASIC', kind: 'once', clip: 'Jump' },
   { id: 'crouch', label: 'Crouch', group: 'BASIC', kind: 'stand', crouch: true },
   { id: 'sit', label: 'Sit', group: 'BASIC', kind: 'once', clip: 'Sit', every: 5 },
-  { id: 'wave', label: 'Wave', group: 'BASIC', kind: 'once', clip: 'Wave' },
+  { id: 'wave', label: 'Wave', group: 'BASIC', kind: 'once', clip: 'NPC_Wave', fallback: 'Wave' },
   // ---- FIGHT
   { id: 'punch', label: 'Punch combo', group: 'FIGHT', kind: 'once', clip: 'Attack_Punch_Combo' },
   { id: 'kick', label: 'Kick', group: 'FIGHT', kind: 'once', clip: 'Attack_Kick' },
+  { id: 'side-kicks', label: 'Side kicks', group: 'FIGHT', kind: 'once', clip: 'NPC_SideKicks', fallback: 'Attack_Kick', every: 9.5 },
   { id: 'swing', label: 'Heavy swing', group: 'FIGHT', kind: 'once', clip: 'Attack_Heavy_Swing' },
   { id: 'hit', label: 'Hit reaction', group: 'FIGHT', kind: 'once', clip: 'Hit_React' },
   { id: 'death', label: 'Death', group: 'FIGHT', kind: 'once', clip: 'Death', every: 3.5 },
@@ -61,9 +64,7 @@ export const LOBBY_ANIMS: LobbyAnim[] = [
   { id: 'npc-flee', label: 'Run, looking back', group: 'NPC', kind: 'move', speed: 4.6, mood: 'flee' },
   { id: 'npc-wait', label: 'Waiting', group: 'NPC', kind: 'stand', mood: 'wait' },
   { id: 'npc-defend', label: 'Defensive', group: 'NPC', kind: 'stand', mood: 'defend' },
-  { id: 'npc-wave', label: 'NPC wave', group: 'NPC', kind: 'once', clip: 'NPC_Wave' },
   { id: 'npc-jump', label: 'Jump up', group: 'NPC', kind: 'once', clip: 'NPC_JumpUp', every: 8 },
-  { id: 'npc-kicks', label: 'Side kicks', group: 'NPC', kind: 'once', clip: 'NPC_SideKicks', every: 9.5 },
 ];
 
 export const LOBBY_ANIM_GROUPS: LobbyAnimGroup[] = ['BASIC', 'FIGHT', 'NPC'];

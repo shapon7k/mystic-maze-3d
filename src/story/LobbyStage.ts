@@ -138,6 +138,15 @@ export class LobbyStage {
     if (anim.kind === 'once') {
       if (!anim.clip) return false;
       hero.play(anim.clip as HumanClip);
+      if (hero.clip !== anim.clip && anim.fallback) {
+        hero.play(anim.fallback as HumanClip); // the NPC clip is not loaded: show the character pack's own clip instead
+        if (hero.clip === anim.fallback) {
+          this.anim = { ...anim, clip: anim.fallback, fallback: undefined };
+          this.animAt = this.time;
+          this.animPause = 0;
+          return true;
+        }
+      }
       if (hero.clip !== anim.clip) return false; // the clip is not loaded (an NPC clip before the file exists, or the body is still loading)
     } else if (anim.mood) {
       hero.setMood?.(anim.mood);
