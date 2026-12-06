@@ -26,12 +26,20 @@ describe('Lobby animations', () => {
     for (const id of ['idle', 'walk', 'run', 'jump', 'wave', 'punch', 'kick', 'swing', 'hit', 'death']) expect(ids, id).toContain(id);
   });
 
-  it('shows all 8 NPC animations', () => {
+  it('the NPC wave is the basic Wave and the side kicks are a FIGHT action, with the character pack\'s clips as fallback', () => {
+    const wave = LOBBY_ANIMS.find((a) => a.id === 'wave')!;
+    expect([wave.group, wave.clip, wave.fallback]).toEqual(['BASIC', 'NPC_Wave', 'Wave']);
+    const kicks = LOBBY_ANIMS.find((a) => a.id === 'side-kicks')!;
+    expect([kicks.group, kicks.clip, kicks.fallback]).toEqual(['FIGHT', 'NPC_SideKicks', 'Attack_Kick']);
+    expect(LOBBY_ANIMS.some((a) => a.group === 'NPC' && (a.clip === 'NPC_Wave' || a.clip === 'NPC_SideKicks'))).toBe(false);
+  });
+
+  it('the NPC group keeps the other 6 NPC animations', () => {
     const npc = LOBBY_ANIMS.filter((a) => a.group === 'NPC');
-    expect(npc.length).toBe(8);
-    // the five that move / stand are chosen by the NPC mood, the three one-shots by their NPC_ clip
+    expect(npc.length).toBe(6);
+    // the five that move / stand are chosen by the NPC mood, the one-shot by its NPC_ clip
     expect(npc.filter((a) => a.mood).map((a) => a.mood).sort()).toEqual(['defend', 'flee', 'happy', 'panic', 'wait']);
-    expect(npc.filter((a) => a.kind === 'once').map((a) => a.clip).sort()).toEqual(['NPC_JumpUp', 'NPC_SideKicks', 'NPC_Wave']);
+    expect(npc.filter((a) => a.kind === 'once').map((a) => a.clip)).toEqual(['NPC_JumpUp']);
   });
 
   it('only the NPC animations need an NPC mood', () => {
@@ -39,6 +47,6 @@ describe('Lobby animations', () => {
   });
 
   it('a slow clip that is much longer than the default pause repeats on its own timer', () => {
-    for (const id of ['death', 'sit', 'npc-jump', 'npc-kicks']) expect(LOBBY_ANIMS.find((a) => a.id === id)?.every, id).toBeGreaterThan(0);
+    for (const id of ['death', 'sit', 'npc-jump', 'side-kicks']) expect(LOBBY_ANIMS.find((a) => a.id === id)?.every, id).toBeGreaterThan(0);
   });
 });
