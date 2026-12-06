@@ -4,7 +4,8 @@ name: Build Signed Android APK
 # Docs-only pushes are skipped, and so are pushes that only touch model-uploads/ (3D model zip uploads: the "Unzip models" workflow handles those).
 # Builds queue one after another (cancel-in-progress off): a push and a manual run that start together
 # used to cancel each other ("Canceling since a higher priority waiting request for build-apk exists"), which showed up as a failed build.
-# The APK is published ONLY as a GitHub Release (prerelease "apk-<run number>"). GitHub Actions artifacts are NOT used.
+# The APK is published ONLY as a GitHub Release ("apk-<run number>"), as a normal PUBLISHED release marked "Latest" (not a pre-release),
+# titled with the app version: "Mystic Maze 3D v<versionName> (build <run number>)". GitHub Actions artifacts are NOT used.
 #
 # Signing uses 4 repository secrets (Settings -> Secrets and variables -> Actions):
 #   ANDROID_KEYSTORE_BASE64    the .jks file as base64 (one line)
@@ -118,12 +119,30 @@ jobs:
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk mystic-maze-3d.apk
-          gh release create "apk-${{ github.run_number }}" mystic-maze-3d.apk \
-            --title "Mystic Maze 3D APK #${{ github.run_number }}" \
-            --notes "Signed release build from commit ${{ github.sha }}" \
-            --prerelease
+          # the app version is the versionName of android/app/build.gradle; the build number is the workflow run number (= versionCode)
+          VERSION_NAME=$(grep -m1 'versionName' android/app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/')
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          COMMIT_SUBJECT=$(git log -1 --pretty=%s)
+          APK_SHA256=$(sha256sum mystic-maze-3d.apk | cut -d' ' -f1)
+          BUILT_AT=$(date -u +'%Y-%m-%d %H:%M UTC')
+          {
+            echo "## Mystic Maze 3D v${VERSION_NAME} (build ${RUN_NUMBER})"
+            echo
+            echo "Signed release APK, published by GitHub Actions."
+            echo
+            echo "- **Version:** ${VERSION_NAME} (versionCode ${RUN_NUMBER})"
+            echo "- **Commit:** ${SHORT_SHA} - ${COMMIT_SUBJECT}"
+            echo "- **Built:** ${BUILT_AT}"
+            echo "- **SHA-256:** \`${APK_SHA256}\`"
+          } > release-notes.md
+          gh release create "apk-${RUN_NUMBER}" mystic-maze-3d.apk \
+            --title "Mystic Maze 3D v${VERSION_NAME} (build ${RUN_NUMBER})" \
+            --notes-file release-notes.md \
+            --latest
 
       - name: Remove the keystore
         if: always()
