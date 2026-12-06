@@ -1,0 +1,47 @@
+name: Pack NPC animations
+
+# Upload the 8 NPC animation .gltf files (hapy_walkimg_for_npc, panic_run_for_npc, look_back_run_for_NPC, waiting, defensive_position_for_NPC,
+# waving, jump_up, action_side_kicks) to model-uploads/npc-animations/ and this workflow packs them into ONE small animation-only file,
+# src/assets/models/character/npc_animations/npc_animations.glb (about 1 MB), with tools/pack_npc_animations.py, deletes the big sources
+# (they stay in git history) and commits. Details: model-uploads/npc-animations/README.md
+on:
+  push:
+    branches: [main, feature/npc-animations]
+    paths:
+      - 'model-uploads/npc-animations/*.gltf'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pack-npc-animations
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install numpy
+        run: pip install numpy
+      - name: Pack the clips
+        run: |
+          set -euo pipefail
+          ls -la model-uploads/npc-animations
+          mkdir -p src/assets/models/character/npc_animations
+          python3 tools/pack_npc_animations.py model-uploads/npc-animations src/assets/models/character/npc_animations/npc_animations.glb
+      - name: Commit the packed file and remove the sources
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q --ignore-unmatch model-uploads/npc-animations/*.gltf
+          git add src/assets/models/character/npc_animations/npc_animations.glb
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "chore: pack the NPC animations into npc_animations.glb"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
