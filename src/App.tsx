@@ -8,6 +8,7 @@ import { GameEngine } from './game/GameEngine';
 import { getHeroModel, nextHeroModel, saveHeroModel } from './story/heroChoice';
 import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
+import { clearSave, loadSave, resumeEpisode, SavedGame, writeSave } from './game/saveGame';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { MissionPanel } from './components/MissionPanel';
@@ -15,7 +16,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { GfxBugPanel } from './components/GfxBugPanel';
 import { Lobby } from './components/Lobby';
 import type { LobbyStage } from './story/LobbyStage';
-import { EPISODES, getEpisode } from './story/episodes';
+import { getEpisode } from './story/episodes';
 import { CITY_MISSIONS, CITY_ROAM_ID, cityRoamEpisode } from './story/episodeCityFree';
 import type { Episode } from './story/types';
 
@@ -30,12 +31,18 @@ const DEFAULT_SETTINGS: GameSettings = {
 
 const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: false, title: null, toast: null, clock: null, end: null, combat: null, map: null, roam: null, world: null };
 
+/** What the game's director offers for saving (CityDirector.ts); optional so a plain director is simply not saved. */
+type SaveApi = { captureSave?: () => SavedGame | null; queueSave?: (s: SavedGame) => void };
+
+/** How often the running game is saved (ms). It is also saved when the page is hidden or closed and when the player leaves to the menu. */
+const AUTOSAVE_MS = 2000;
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const audioManagerRef = useRef<AudioManager | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const lastEpisodeRef = useRef<string>('day1');
+  const lastEpisodeRef = useRef<string>('city-free');
 
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [engine, setEngine] = useState<GameEngine | null>(null);
@@ -46,6 +53,8 @@ export default function App() {
   const [cityMode, setCityMode] = useState(false);
   /** Episode id of the mission the player picked (null in free roam). */
   const [missionId, setMissionId] = useState<string | null>(null);
+  /** A saved game exists: the menu offers Continue. */
+  const [hasSave, setHasSave] = useState<boolean>(() => loadSave() !== null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => {
     try {
@@ -83,10 +92,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the screen awake during a story
+  // Keep the screen awake while playing
   useEffect(() => {
     let sentinel: { release: () => Promise<void> } | null = null;
-    if (gameState === 'STORY' && 'wakeLock' in navigator) {
+    if (gameState === 'GAME' && 'wakeLock' in navigator) {
       (navigator as unknown as { wakeLock: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock
         .request('screen')
         .then((s) => {
@@ -98,6 +107,31 @@ export default function App() {
       sentinel?.release().catch(() => {});
     };
   }, [gameState]);
+
+  /** Writes the running game to the save (nothing happens during a cut-scene or when the director has nothing to save). */
+  const saveNow = useCallback(() => {
+    const dir = engineRef.current?.storyDirector as unknown as SaveApi | null | undefined;
+    const s = dir?.captureSave?.();
+    if (s) writeSave(s);
+  }, []);
+
+  // GAME MODE: the game keeps itself. Every 2 s, and whenever the page is hidden (home button, app switch, phone call) or closed.
+  useEffect(() => {
+    if (gameState !== 'GAME') return;
+    const id = window.setInterval(saveNow, AUTOSAVE_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', saveNow);
+    window.addEventListener('beforeunload', saveNow);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', saveNow);
+      window.removeEventListener('beforeunload', saveNow);
+    };
+  }, [gameState, saveNow]);
 
   const handleUpdateSettings = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -141,8 +175,26 @@ export default function App() {
       onRoam: (roam) => setStoryUi((u) => ({ ...u, roam })),
       onWorld: (world) => setStoryUi((u) => ({ ...u, world })),
     });
-    setGameState('STORY');
+    setGameState('GAME');
   }, []);
+
+  /** "Play" / "New Game": a new game from the start (the saved game, if any, is deleted). */
+  const handleNewGame = useCallback(() => {
+    clearSave();
+    setHasSave(false);
+    handleStartStory('city-free');
+  }, [handleStartStory]);
+
+  /** "Continue": free roam standing where the player stopped, with his time of day, cash, stars and car (CityDirector.queueSave puts them back). */
+  const handleContinue = useCallback(() => {
+    const saved = loadSave();
+    if (!saved) {
+      handleStartStory('city-free');
+      return;
+    }
+    handleStartStory(CITY_ROAM_ID, resumeEpisode(saved));
+    (engineRef.current?.storyDirector as unknown as SaveApi | null | undefined)?.queueSave?.(saved);
+  }, [handleStartStory]);
 
   /** The Lobby: the profile screen (character, outfit, car). */
   const handleOpenLobby = useCallback(() => {
@@ -160,14 +212,22 @@ export default function App() {
     setGameState('TITLE');
   }, []);
 
+  /** The Lobby's Play button works like the menu: it continues the saved game (with the character, outfit and car just chosen) or starts a new one. */
+  const handleLobbyPlay = useCallback(() => {
+    if (loadSave()) handleContinue();
+    else handleNewGame();
+  }, [handleContinue, handleNewGame]);
+
   const handleExitStory = useCallback(() => {
     audioManagerRef.current?.playUIClick();
+    saveNow(); // leaving to the menu keeps the game too: Continue brings the player back to this spot
     engineRef.current?.endStory();
     setStoryUi(EMPTY_UI);
     setCityMode(false);
     setMissionId(null);
+    setHasSave(loadSave() !== null);
     setGameState('TITLE');
-  }, []);
+  }, [saveNow]);
 
   const handleReplay = useCallback(() => handleStartStory(lastEpisodeRef.current), [handleStartStory]);
 
@@ -181,20 +241,25 @@ export default function App() {
   }, [handleStartStory]);
 
   const story = () => engineRef.current?.storyDirector;
-  const currentIndex = EPISODES.findIndex((e) => e.id === lastEpisodeRef.current);
-  const nextEpisode = currentIndex >= 0 ? EPISODES.slice(currentIndex + 1).find((e) => !e.standalone) : undefined;
 
   return (
     <div className="relative w-full h-full h-[100dvh] overflow-hidden bg-slate-950 font-sans select-none touch-none">
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full h-[100dvh] z-0" />
 
       {gameState === 'TITLE' && (
-        <MenuFlow onStartStory={handleStartStory} onOpenSettings={() => setIsSettingsOpen(true)} onOpenLobby={handleOpenLobby} />
+        <MenuFlow
+          hasSave={hasSave}
+          onPlay={handleNewGame}
+          onContinue={handleContinue}
+          onNewGame={handleNewGame}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenLobby={handleOpenLobby}
+        />
       )}
 
-      {gameState === 'LOBBY' && lobbyStage && <Lobby stage={lobbyStage} onBack={handleCloseLobby} onPlay={() => handleStartStory('city-free')} />}
+      {gameState === 'LOBBY' && lobbyStage && <Lobby stage={lobbyStage} onBack={handleCloseLobby} onPlay={handleLobbyPlay} />}
 
-      {gameState === 'STORY' && (
+      {gameState === 'GAME' && (
         <StoryHUD
           ui={cityMode ? { ...storyUi, objective: null } : storyUi}
           onMove={(x, y) => story()?.setMove(x, y)}
@@ -219,12 +284,10 @@ export default function App() {
             return next;
           }}
           onReplay={handleReplay}
-          nextTitle={nextEpisode?.title}
-          onNext={nextEpisode ? () => handleStartStory(nextEpisode.id) : undefined}
         />
       )}
 
-      {gameState === 'STORY' && cityMode && (
+      {gameState === 'GAME' && cityMode && (
         <MissionPanel
           objective={storyUi.objective}
           freeRoam={storyUi.roam !== null && !storyUi.objective?.startsWith("Mission ")}
@@ -236,7 +299,7 @@ export default function App() {
         />
       )}
 
-      {settings.gfxDebug && engine && <GfxBugPanel logger={engine.gfx} inStory={gameState === 'STORY'} />}
+      {settings.gfxDebug && engine && <GfxBugPanel logger={engine.gfx} inStory={gameState === 'GAME'} />}
 
       {isSettingsOpen && (
         <SettingsModal settings={settings} onUpdateSettings={handleUpdateSettings} onClose={() => setIsSettingsOpen(false)} />

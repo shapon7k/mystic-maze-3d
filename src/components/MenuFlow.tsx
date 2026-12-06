@@ -3,26 +3,29 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Car, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, User, X } from 'lucide-react';
-import { EPISODES } from '../story/episodes';
-import type { Episode } from '../story/types';
+import React, { useEffect, useState } from 'react';
+import { Car, Info, Play, RotateCcw, ShieldAlert, Settings as SettingsIcon, User, X } from 'lucide-react';
 
-type MenuScreen = 'splash' | 'menu' | 'story';
+type MenuScreen = 'splash' | 'menu';
 
 /** The game's name, shown on the splash screen, the main menu and in About. */
 const GAME_NAME = 'GTA 6 in Blocks world';
 
 interface MenuFlowProps {
-  onStartStory: (episodeId: string) => void;
+  /** True when a saved game exists: the menu then offers Continue (where the player stopped) and New Game. */
+  hasSave: boolean;
+  /** Play a new game (no saved game yet). */
+  onPlay: () => void;
+  /** Continue the saved game where the player stopped. */
+  onContinue: () => void;
+  /** Delete the saved game and start again. */
+  onNewGame: () => void;
   onOpenSettings: () => void;
   onOpenLobby: () => void;
 }
 
 // The splash screen is shown once per app launch, not every time the player returns to the menu
 let splashAlreadyShown = false;
-// Story groups the player has expanded stay open when returning to the Story menu
-const expandedGroups = new Set<string>();
 
 const Emblem: React.FC<{ small?: boolean }> = ({ small }) => (
   <svg viewBox="0 0 100 100" className={`mm-emblem${small ? ' mm-emblem-sm' : ''}`}>
@@ -63,13 +66,34 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
   );
 };
 
-/** Screen 2: main menu */
+/** "New Game" asks twice (it deletes the saved game): the first tap arms the button for 3 seconds, the second one starts over. */
+const NewGameButton: React.FC<{ onConfirm: () => void }> = ({ onConfirm }) => {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+
+  return (
+    <button type="button" className="mm-btn" onClick={() => (armed ? onConfirm() : setArmed(true))}>
+      <RotateCcw />
+      <span>{armed ? 'Tap again to delete the save' : 'New Game'}</span>
+    </button>
+  );
+};
+
+/** Screen 2: main menu. Game mode: Play (first time) or Continue / New Game (a saved game exists), Lobby, Settings, About. */
 const MainMenuScreen: React.FC<{
-  onCity: () => void;
+  hasSave: boolean;
+  onPlay: () => void;
+  onContinue: () => void;
+  onNewGame: () => void;
   onLobby: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onCity, onLobby, onSettings, onAbout }) => (
+}> = ({ hasSave, onPlay, onContinue, onNewGame, onLobby, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -79,15 +103,25 @@ const MainMenuScreen: React.FC<{
       </p>
       <div className="mm-badge">
         <ShieldAlert style={{ width: '1.9cqw', height: '1.9cqw' }} />
-        <span>Open world · Cars · Plays offline</span>
+        <span>Open world · Cars · Saves itself · Plays offline</span>
       </div>
     </div>
 
     <div style={{ flex: 0.85, display: 'flex', flexDirection: 'column', gap: '1.3cqw' }}>
-      <button type="button" className="mm-btn mm-primary" onClick={onCity}>
-        <Car />
-        <span>Play City</span>
-      </button>
+      {hasSave ? (
+        <>
+          <button type="button" className="mm-btn mm-primary" onClick={onContinue}>
+            <Play fill="currentColor" />
+            <span>Continue</span>
+          </button>
+          <NewGameButton onConfirm={onNewGame} />
+        </>
+      ) : (
+        <button type="button" className="mm-btn mm-primary" onClick={onPlay}>
+          <Car />
+          <span>Play</span>
+        </button>
+      )}
       <button type="button" className="mm-btn" onClick={onLobby}>
         <User />
         <span>Lobby</span>
@@ -103,89 +137,10 @@ const MainMenuScreen: React.FC<{
     </div>
 
     <div className="mm-footer" style={{ position: 'absolute', left: '5.5cqw', bottom: '2.2cqw' }}>
-      v1.0 · Plays fully offline
+      v1.0 · Your game is saved automatically
     </div>
   </div>
 );
-
-/** Story: pick an episode. Episodes are grouped by story; every group is collapsed until tapped. */
-const StorySelectScreen: React.FC<{ onBack: () => void; onStart: (id: string) => void }> = ({ onBack, onStart }) => {
-  const [open, setOpen] = useState<Set<string>>(() => new Set(expandedGroups));
-  const groups = useMemo(() => {
-    const map = new Map<string, Episode[]>();
-    for (const ep of EPISODES) {
-      if (ep.standalone) continue;
-      const g = ep.group ?? ep.title;
-      if (!map.has(g)) map.set(g, []);
-      map.get(g)!.push(ep);
-    }
-    return [...map.entries()];
-  }, []);
-  const toggle = (g: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(g)) next.delete(g);
-      else next.add(g);
-      expandedGroups.clear();
-      next.forEach((x) => expandedGroups.add(x));
-      return next;
-    });
-
-  return (
-    <div className="mm-screen" style={{ flexDirection: 'column', justifyContent: 'flex-start', gap: '2cqw' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '2cqw' }}>
-        <button type="button" className="mm-btn mm-ghost" onClick={onBack}>
-          <ArrowLeft />
-          <span>Back</span>
-        </button>
-        <h2 className="mm-title" style={{ fontSize: '3.6cqw', margin: 0 }}>Story</h2>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4cqw', overflowY: 'auto' }}>
-        {groups.map(([name, eps]) => {
-          const isOpen = open.has(name);
-          return (
-            <div key={name} style={{ display: 'flex', flexDirection: 'column', gap: '1.2cqw' }}>
-              <button
-                type="button"
-                className="mm-card"
-                aria-expanded={isOpen}
-                onClick={() => toggle(name)}
-                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: '2cqw', textAlign: 'left', padding: '1.8cqw 2.6cqw', cursor: 'pointer', width: '100%' }}
-              >
-                <div>
-                  <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{name}</div>
-                  <div style={{ fontSize: '1.6cqw', letterSpacing: '0.12em', color: '#67e8f9', fontWeight: 700 }}>
-                    {eps.length} {eps.length === 1 ? 'EPISODE' : 'EPISODES'}
-                  </div>
-                </div>
-                {isOpen ? <ChevronDown style={{ width: '3cqw', height: '3cqw', flexShrink: 0 }} /> : <ChevronRight style={{ width: '3cqw', height: '3cqw', flexShrink: 0 }} />}
-              </button>
-              {isOpen &&
-                eps.map((ep) => (
-                  <div
-                    key={ep.id}
-                    className="mm-card"
-                    style={{ flexDirection: 'row', justifyContent: 'space-between', gap: '2cqw', textAlign: 'left', padding: '2cqw 2.6cqw', cursor: 'default', marginLeft: '3cqw' }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '1.6cqw', letterSpacing: '0.2em', color: '#67e8f9', fontWeight: 700 }}>{ep.label ?? `EPISODE ${ep.number}`}</div>
-                      <div style={{ fontSize: '2.8cqw', fontWeight: 800, color: '#f1f5f9' }}>{ep.title}</div>
-                      <div style={{ fontSize: '1.7cqw', marginTop: '0.5cqw' }}>{ep.summary}</div>
-                    </div>
-                    <button type="button" className="mm-btn mm-primary" style={{ width: 'auto', flexShrink: 0 }} onClick={() => onStart(ep.id)}>
-                      <Play fill="currentColor" />
-                      <span>Start</span>
-                    </button>
-                  </div>
-                ))}
-            </div>
-          );
-        })}
-        <div className="mm-footer" style={{ textAlign: 'center' }}>More episodes coming soon</div>
-      </div>
-    </div>
-  );
-};
 
 const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div className="mm-overlay" onClick={onClose}>
@@ -197,20 +152,20 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         </button>
       </div>
       <p>
-        Story episodes play like an animated film. The camera cuts and glides on its own, and at key moments you
-        take control of the hero.
+        An open-world city. Walk, jump, fight and drive anywhere; take the helicopter or the plane; or tap Missions at the top of the
+        screen to choose a mission any time.
       </p>
       <ul>
-        <li>Tap the screen to advance dialogue. Skip jumps to the next part you control.</li>
         <li>Left thumb: joystick to move. Drag the right side of the screen to look around.</li>
-        <li>Desktop: WASD to move, mouse drag to look, Space to advance dialogue.</li>
-        <li>Choose your hero's skin and weapon in Settings. The game works fully offline.</li>
+        <li>Desktop: WASD to move, mouse drag to look, Space to jump, R to run.</li>
+        <li>The game saves itself. Close the app any time: Continue puts you back where you stopped (your place, car, cash, wanted stars and the time of day). A mission starts again when you choose it.</li>
+        <li>Lobby: choose your character, dress it and pick your car. New Game deletes the saved game and starts again. The game works fully offline.</li>
       </ul>
     </div>
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings, onOpenLobby }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue, onNewGame, onOpenSettings, onOpenLobby }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -227,13 +182,15 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings
         )}
         {screen === 'menu' && (
           <MainMenuScreen
-            onCity={() => onStartStory('city-free')}
+            hasSave={hasSave}
+            onPlay={onPlay}
+            onContinue={onContinue}
+            onNewGame={onNewGame}
             onLobby={onOpenLobby}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
           />
         )}
-        {screen === 'story' && <StorySelectScreen onBack={() => setScreen('menu')} onStart={onStartStory} />}
         {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
       </div>
     </div>

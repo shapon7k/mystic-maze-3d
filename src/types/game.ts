@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type GameState = 'TITLE' | 'STORY' | 'LOBBY';
+/** The app's screens: the main menu, the Lobby (character / outfit / car) and the game (GAME MODE: the open city). */
+export type GameState = 'TITLE' | 'GAME' | 'LOBBY';
 
 export interface GameSettings {
   lookSensitivity: number;  // 0.5 to 2.5

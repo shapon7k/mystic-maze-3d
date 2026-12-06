@@ -13,7 +13,8 @@ import { AudioManager } from './AudioManager';
 import { GfxBugLogger } from '../debug/GfxBugLogger';
 
 /**
- * Thin renderer shell: owns the WebGL renderer and the render loop, and plays story episodes.
+ * Thin renderer shell: owns the WebGL renderer and the render loop, and plays the game (an episode of the city, run by the director;
+ * the class names Story* are historical). The game state is TITLE (menu), LOBBY (the profile podium) or GAME (the open city).
  * (The labyrinth game lives on the `feature/maze` branch.)
  */
 export class GameEngine {
@@ -84,7 +85,7 @@ export class GameEngine {
     this.startLoop();
   }
 
-  /** Plays a story episode in its own scene. */
+  /** Plays an episode of the city (the game) in its own scene. */
   public startStory(episode: Episode, callbacks: StoryCallbacks) {
     this.endStory();
     this.endLobby();
@@ -95,7 +96,7 @@ export class GameEngine {
       callbacks,
     });
     this.story.lookSensitivity = this.lookSensitivity;
-    this.gameState = 'STORY';
+    this.gameState = 'GAME';
     this.clock.getDelta();
     this.gfx.bind(this.story, this.renderer.domElement);
   }
@@ -203,7 +204,7 @@ export class GameEngine {
     const tick = () => {
       if (this.isDisposed) return;
       const delta = Math.min(this.clock.getDelta(), 0.05);
-      if (this.gameState === 'STORY' && this.story) {
+      if (this.gameState === 'GAME' && this.story) {
         this.story.update(delta);
         this.story.render(this.renderer);
         this.gfx.afterRender(performance.now());
