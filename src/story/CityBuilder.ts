@@ -9,12 +9,12 @@ import { rng, AabbCollider, Village } from './VillageBuilder';
 import { createCar as createStyledCar, CarStyle } from './CarModels';
 import { modelClips, loadCityModel, createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { buildSchool, makeSchoolLabel, SCHOOL, SchoolLabelKey, SchoolSign } from './SchoolBuilder';
-import { createHumanModel } from './HumanModel';
+import { createHumanModel, type HumanBody } from './HumanModel';
 import { GARAGE, GARAGE_SHELL, garageColliders, insideGarage, hiddenShellSides, shellSideOf, type ShellSide } from './garageLayout';
 import { kitBlockPlan, kitChunkGeometry, kitColliders, KIT_KEYS, KIT_HALF, loadKitModels, type KitPlacement } from './KitCity';
 import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
 import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
-import type { Body } from './Mobs';
+import { PedMind, SCARE_RADIUS } from './npcMind';
 import { getCarChoice } from './profile';
 
 /**
@@ -715,7 +715,7 @@ export function buildCity(): Village {
   // the odd slots are women (the female body, each in a different top), the others men; only those within 90 m of the player are shown
   // and animated (light on a phone). ----
   const womenTops = [0xe05a5a, 0x4a90d9, 0xf0c040, 0x58b368, 0xb06ad0, 0xf08a3c];
-  type Ped = { body: Body; axis: 'x' | 'z'; side: 1 | -1; slot: number };
+  type Ped = { body: HumanBody; axis: 'x' | 'z'; side: 1 | -1; slot: number };
   const peds: Ped[] = [];
   const pedDownUntil: number[] = [];
   const pedPos: { x: number; z: number }[] = [];
@@ -732,6 +732,11 @@ export function buildCity(): Village {
       }
     }
   }
+  /** The mind of each pedestrian (npcMind.ts): strolling, greeting the hero, waiting, panicking and running away. */
+  const minds = peds.map((_, i) => new PedMind(i + 1));
+  /** Seconds each pedestrian has stood still (its stroll clock stops meanwhile), and metres it has run away from the hero along its sidewalk. */
+  const pedLost: number[] = peds.map(() => 0);
+  const pedRun: number[] = peds.map(() => 0);
   let lastPedT = 0;
   const movePeds = (t: number) => {
     const PW = 200;
@@ -743,7 +748,7 @@ export function buildCity(): Village {
       const k = Math.max(-G, Math.min(G, Math.round(across / S) + p.slot - 1));
       const speed = 1.1 + hash(k, p.slot, p.side) * 0.6;
       const dir = hash(k, p.slot + 5, p.side) < 0.5 ? 1 : -1;
-      const base = hash(k, p.slot + 9, p.side) * PW + t * speed * dir;
+      const base = hash(k, p.slot + 9, p.side) * PW + (t - pedLost[pi]) * speed * dir + pedRun[pi];
       const q = base - PW * Math.round((base - along) / PW);
       const fixed = S * k + p.side * (H + 1.6);
       const x = p.axis === 'x' ? q : fixed;
@@ -754,9 +759,35 @@ export function buildCity(): Village {
       const near = Math.hypot(x - fx, z - fz) < 90 && !inAirport(x, z, 2);
       p.body.root.visible = alive && near;
       if (alive && near) {
-        p.body.update(dt, x, z, 0, speed, true, false, p.axis === 'x' ? dir : 0, p.axis === 'z' ? dir : 0, false);
+        const plan = minds[pi].update(t, Math.hypot(x - fx, z - fz), speed);
+        let mx = p.axis === 'x' ? dir : 0; // the way it faces
+        let mz = p.axis === 'z' ? dir : 0;
+        if (plan.speed === 0) {
+          pedLost[pi] += dt; // standing still (greeting, waiting): the stroll clock stops
+          if (plan.faceHero) {
+            const hd = Math.hypot(fx - x, fz - z) || 1;
+            mx = (fx - x) / hd;
+            mz = (fz - z) / hd;
+          }
+        } else if (plan.away) {
+          // running away from the hero along the sidewalk: this speed replaces the stroll speed
+          const away = q >= along ? 1 : -1;
+          pedRun[pi] += (away * plan.speed - dir * speed) * dt;
+          mx = p.axis === 'x' ? away : 0;
+          mz = p.axis === 'z' ? away : 0;
+        }
+        p.body.setMood(plan.mood);
+        if (plan.wave) p.body.play('NPC_Wave');
+        p.body.update(dt, x, z, 0, plan.speed, true, false, mx, mz, false);
         p.body.root.position.y = CURB; // the sidewalk is a kerb high
       }
+    });
+  };
+  /** A scare (the hero hit a person, a car was carjacked) at (x, z) frightens every pedestrian close by. */
+  const scareNear = (x: number, z: number) => {
+    peds.forEach((_, j) => {
+      if (lastPedT < pedDownUntil[j]) return; // already down
+      if (Math.hypot(pedPos[j].x - x, pedPos[j].z - z) < SCARE_RADIUS) minds[j].scare(lastPedT);
     });
   };
 
@@ -863,10 +894,12 @@ export function buildCity(): Village {
     traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) })),
     jackCar(i: number) {
       takenUntil[i] = nowT + 40;
+      scareNear(trafficPos[i].x, trafficPos[i].z);
     },
     peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] && !inAirport(p.x, p.z, 2) })),
     hitPed(i: number) {
       pedDownUntil[i] = nowT + 25;
+      scareNear(pedPos[i].x, pedPos[i].z);
     },
     focus(x: number, z: number) {
       fx = x;

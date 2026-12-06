@@ -1,0 +1,49 @@
+name: Apply NPC patch
+
+# One-off helper for the branch feature/npc-animations: runs tools/apply_npc_patch.py (small exact text edits that hook the NPC animations and the
+# pedestrian mind into src/story/HumanModel.ts and src/story/CityBuilder.ts), then the type check and ALL tests, and only if everything is green commits
+# the two patched files to the branch. If anything fails nothing is committed: read the red step in the Actions log.
+on:
+  push:
+    branches: [feature/npc-animations]
+    paths:
+      - 'tools/apply_npc_patch.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-npc-patch
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply the patch
+        run: python3 tools/apply_npc_patch.py
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type check
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Commit the patched files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/story/HumanModel.ts src/story/CityBuilder.ts
+          if git diff --cached --quiet; then
+            echo "Nothing to commit (already patched)."
+            exit 0
+          fi
+          git commit -m "feat(npc): hook the NPC animations and the pedestrian mind into HumanModel and CityBuilder (tools/apply_npc_patch.py)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

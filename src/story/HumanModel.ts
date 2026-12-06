@@ -11,6 +11,8 @@ import type { Body } from './Mobs';
 import humansUrl from '../assets/models/character/character_animated_pack/character_animated.glb?url';
 import { buildClip, WALK_CLIP, RUN_CLIP } from './walkRunClips';
 import { retargetClips } from './humanRetarget';
+import { loadNpcClips, NPC_SPEED, type NpcClipName } from './npcAnimations';
+import type { NpcMood } from './npcMind';
 
 /**
  * A realistic rigged human ("Jack", src/assets/models/character/character_animated_pack/character_animated.glb: 9 skinned meshes,
@@ -32,7 +34,9 @@ export type HumanClip =
   | 'Idle' | 'Walk' | 'Run' | 'Jump' | 'Crouch_Idle' | 'Sit' | 'Attack_Punch_Combo' | 'Attack_Kick' | 'Attack_Heavy_Swing'
   | 'Hit_React' | 'Death' | 'Wave'
   // locomotion clips designed in Prisma 3D and retargeted onto Jack (in place, one gait cycle each); optional in the file
-  | 'Stroll' | 'Walk_Natural' | 'Jog' | 'Run_InPlace' | 'Sprint';
+  | 'Stroll' | 'Walk_Natural' | 'Jog' | 'Run_InPlace' | 'Sprint'
+  // the NPC animations (npcAnimations.ts); available once npc_animations.glb has been added to the repo
+  | NpcClipName;
 
 /** Colours multiplied into the clothes / hair textures, so one model can play many different people. Skin and eyes never change. */
 export interface HumanLook {
@@ -57,8 +61,13 @@ export interface HumanOptions {
 export interface HumanBody extends Body {
   /** Name of the clip playing now (a one-shot if one is active, else the base clip); '' until the glTF has loaded. */
   readonly clip: string;
-  /** Plays a clip once over the base animation (Death stays on its last frame until `revive`). */
-  play(name: HumanClip): void;
+  /** Plays a clip once over the base animation (Death stays on its last frame until `revive`). `seconds` cuts a long clip short. */
+  play(name: HumanClip, seconds?: number): void;
+  /**
+   * How this person moves and stands (see npcMind.ts): 'happy' strolls cheerfully, 'panic' and 'flee' run in fear, 'wait' stands waiting,
+   * 'defend' crouches. 'calm' (the default) is the normal Idle / Walk / Run. A mood whose clip is not loaded plays the normal clip.
+   */
+  setMood(mood: NpcMood): void;
   /** Gets up after Death. */
   revive(): void;
   /** Dresses this person in another look (colours of the top, bottom and hair; a part left out goes back to its own colour). */
@@ -114,6 +123,8 @@ interface Variant {
   live: number;
   /** Set by `preloadHumanModels`: a pinned body stays in memory even when no actor uses it, so it never has to be loaded again. */
   pinned?: boolean;
+  /** The NPC clips as this body plays them (retargeted for the female); made once. */
+  npc?: THREE.AnimationClip[];
 }
 const variants: Record<HumanModelKind, Variant> = {
   male: { promise: null, loaded: null, live: 0 },
@@ -187,6 +198,13 @@ function loadFemale(kind: 'female' | 'bikini' = 'female'): Promise<Loaded | null
     }
   }
   return v.promise;
+}
+
+/** The NPC clips for a body: the male plays them as they are, the female (and her beach outfit) gets them retargeted onto her skeleton, once. */
+function npcClipsFor(v: Variant, loaded: Loaded, npc: THREE.AnimationClip[]): THREE.AnimationClip[] {
+  const male = variants.male.loaded;
+  if (v === variants.male || !male || !npc.length) return npc;
+  return (v.npc ??= retargetClips(male.scene, loaded.scene, npc));
 }
 
 /** The body asked for; a female that is not available is the male one. */
@@ -266,6 +284,7 @@ function releaseVariant(v: Variant) {
   texs.forEach((t) => t.dispose());
   v.loaded = null;
   v.promise = null;
+  v.npc = undefined;
 }
 
 // ---------------------------------------------------------------- the actor
@@ -297,6 +316,9 @@ class HumanModel implements HumanBody {
   private oneShotKind: 'emote' | 'attack' | 'air' | 'hit' | 'death' | null = null;
   private dead = false;
   private defending = false;
+  private mood: NpcMood = 'calm';
+  /** Seconds left of a one-shot clip that was started with a time limit (null = it plays to the end). */
+  private oneShotLeft: number | null = null;
   private hasWeapon = false;
   private emoteIndex = -1;
   private punchNext = true;
@@ -314,12 +336,12 @@ class HumanModel implements HumanBody {
     this.root.name = 'HumanModel';
     this.root.add(this.stand.root);
     if (opts.standIn === false) this.stand.root.visible = false;
-    void resolveBody(this.model).then((r) => {
-      if (r && !this.disposed) this.attach(r.variant, r.loaded);
+    void Promise.all([resolveBody(this.model), loadNpcClips()]).then(([r, npc]) => {
+      if (r && !this.disposed) this.attach(r.variant, r.loaded, npc);
     });
   }
 
-  private attach(variant: Variant, loaded: Loaded) {
+  private attach(variant: Variant, loaded: Loaded, npc: THREE.AnimationClip[] = []) {
     const holder = cloneSkinned(loaded.scene);
     holder.position.y = 0.012; // the soles of the shoes sit a hair below y = 0
     const hip = holder.getObjectByName('hip') as THREE.Bone | undefined;
@@ -332,7 +354,7 @@ class HumanModel implements HumanBody {
     mixer.addEventListener('finished', ((e: { action: THREE.AnimationAction }) => {
       if (e.action === this.oneShot && this.oneShotKind !== 'death') this.endOneShot();
     }) as never);
-    for (const c of loaded.clips) this.actions.set(c.name, mixer.clipAction(c));
+    for (const c of [...loaded.clips, ...npcClipsFor(variant, loaded, npc)]) this.actions.set(c.name, mixer.clipAction(c));
     this.mixer = mixer;
     this.variant = variant;
     variant.live++;
@@ -411,13 +433,18 @@ class HumanModel implements HumanBody {
     this.playOnce(EMOTES[this.emoteIndex], 'emote');
   }
 
-  public play(name: HumanClip) {
+  public setMood(mood: NpcMood) {
+    this.mood = mood;
+  }
+
+  public play(name: HumanClip, seconds?: number) {
     if (!this.ready) return;
     if (name === 'Death') {
       this.dead = true;
       this.playOnce('Death', 'death');
     } else {
       this.playOnce(name, name === 'Hit_React' ? 'hit' : 'emote');
+      if (this.oneShot && seconds !== undefined) this.oneShotLeft = seconds;
     }
   }
 
@@ -451,6 +478,10 @@ class HumanModel implements HumanBody {
 
     if (!this.dead) {
       this.trackAir(lift, delta);
+      if (this.oneShotLeft !== null) {
+        this.oneShotLeft -= delta;
+        if (this.oneShotLeft <= 0) this.endOneShot();
+      }
       if (this.oneShotKind === 'emote' && walking) this.endOneShot(); // walking away cancels a wave
       if (!this.oneShot) this.pickBase(walking, speed, isSprinting);
     }
@@ -487,7 +518,11 @@ class HumanModel implements HumanBody {
   private pickBase(walking: boolean, speed: number, sprinting: boolean, instant = false) {
     let name: HumanClip;
     let scale = 1;
-    if (this.defending) {
+    const npc = this.defending ? null : this.npcBase(walking, speed);
+    if (npc) {
+      name = npc.name;
+      scale = npc.scale;
+    } else if (this.defending) {
       name = 'Crouch_Idle';
     } else if (!walking) {
       name = 'Idle';
@@ -522,6 +557,23 @@ class HumanModel implements HumanBody {
     next.setEffectiveTimeScale(scale);
   }
 
+  /** The NPC clip for the current mood, or null when the mood plays the normal Idle / Walk / Run (or that clip is not loaded). */
+  private npcBase(walking: boolean, speed: number): { name: HumanClip; scale: number } | null {
+    const m = this.mood;
+    let pick: { name: NpcClipName; scale: number } | null = null;
+    if (!walking) {
+      if (m === 'wait') pick = { name: 'NPC_Waiting', scale: 1 };
+      else if (m === 'panic' || m === 'defend') pick = { name: 'NPC_Defensive', scale: 1 };
+    } else if (m === 'happy') {
+      pick = { name: 'NPC_HappyWalk', scale: clamp(speed / NPC_SPEED.NPC_HappyWalk, 0.6, 2.2) };
+    } else if (m === 'panic') {
+      pick = { name: 'NPC_PanicRun', scale: clamp(speed / NPC_SPEED.NPC_PanicRun, 0.7, 1.6) };
+    } else if (m === 'flee') {
+      pick = { name: 'NPC_LookBackRun', scale: clamp(speed / NPC_SPEED.NPC_LookBackRun, 0.7, 1.5) };
+    }
+    return pick && this.actions.has(pick.name) ? pick : null;
+  }
+
   private playOnce(name: HumanClip, kind: 'emote' | 'attack' | 'air' | 'hit' | 'death') {
     const a = this.actions.get(name);
     if (!a) return;
@@ -538,12 +590,14 @@ class HumanModel implements HumanBody {
     }
     this.oneShot = a;
     this.oneShotKind = kind;
+    this.oneShotLeft = null;
   }
 
   private endOneShot() {
     if (this.oneShot) this.oneShot.fadeOut(FADE);
     this.oneShot = null;
     this.oneShotKind = null; // the base clip is chosen again on the next update
+    this.oneShotLeft = null;
   }
 
   /** Starts the Jump clip when the director lifts the actor off the ground (a jump), but not for a kerb step. */
