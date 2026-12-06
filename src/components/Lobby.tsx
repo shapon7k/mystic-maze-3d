@@ -87,7 +87,7 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
     setTab(t);
     stage.setView(t === 'car' ? 'car' : 'character');
   };
-  const pickModel = (m: HumanModel) => {
+  const pickModel = (m: HumanModelKind) => {
     saveHeroModel(m);
     const l = getHeroLook(m);
     setModel(m);
