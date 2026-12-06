@@ -4,25 +4,9 @@
  */
 
 import * as THREE from 'three';
-import skin1Url from '../assets/skins/neo.png';
-import skin2Url from '../assets/skins/luna.png';
-import skin3Url from '../assets/skins/herobrine.png';
-import skin4Url from '../assets/skins/rex.png';
-import skin5Url from '../assets/skins/finn.png';
-import skin6Url from '../assets/skins/steve.png';
 import frostSwordUrl from '../assets/weapons/frost_sword.png';
 import katanaUrl from '../assets/weapons/katana.png';
 import bowUrl from '../assets/weapons/bow.png';
-import skin7Url from '../assets/skins/wandering_trader.png';
-import skin8Url from '../assets/skins/zane.png';
-import zombieUrl from '../assets/mobs/zombie.png';
-import skeletonUrl from '../assets/mobs/skeleton.png';
-import iceSkeletonUrl from '../assets/mobs/ice_skeleton.png';
-import vindicatorUrl from '../assets/mobs/vindicator.png';
-import evokerUrl from '../assets/mobs/evoker.png';
-import pillagerUrl from '../assets/mobs/pillager.png';
-import boggedUrl from '../assets/mobs/bogged.png';
-import huskUrl from '../assets/mobs/husk.png';
 import masterSwordUrl from '../assets/weapons/master_sword.png';
 import darkBladeUrl from '../assets/weapons/dark_blade.png';
 import iceBowUrl from '../assets/weapons/ice_bow.png';
@@ -36,10 +20,19 @@ import enderPearlUrl from '../assets/items/ender_pearl.png';
 import elytraUrl from '../assets/items/elytra.png';
 import arrow2Url from '../assets/items/arrow2.png';
 
-/** The bundled Minecraft-layout (64x64) character skins. Bundled in the app: works offline. */
-export const SKIN_URLS: string[] = [skin1Url, skin2Url, skin3Url, skin4Url, skin5Url, skin6Url, skin7Url, skin8Url];
-export const SKIN_COUNT = SKIN_URLS.length;
+/**
+ * The Minecraft-layout (64x64) character skins and the mob skins used to live in src/assets/skins and src/assets/mobs. Those folders were
+ * deleted from the repo (the City uses the rigged humans of HumanModel.ts now), so there are no skin PNGs to bundle any more:
+ * `getSkinTexture` / `getMobTexture` return null and every caller falls back to its flat-colour palette model. The names and the count
+ * stay, so skin indices saved earlier and the pickers keep working. To bring real skins back, put the PNGs in src/assets/skins again
+ * and import them here.
+ */
 export const SKIN_NAMES = ['Neo', 'Luna', 'Herobrine', 'Rex', 'Finn', 'Steve', 'Wandering Trader', 'Zane'];
+export const SKIN_COUNT = SKIN_NAMES.length;
+
+/** A 1x1 transparent PNG: stands in for a skin picture, so an <img> that shows one never breaks. */
+const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+export const SKIN_URLS: string[] = SKIN_NAMES.map(() => BLANK_PNG);
 
 /** Item icons shown in story toasts (and reusable in later episodes). */
 export const ITEM_ICONS: Record<string, string> = { apple: appleUrl, diamond: diamondUrl, potion: potionUrl, arrow: arrowUrl, key: keyUrl, carrot: carrotUrl, 'ender-pearl': enderPearlUrl, elytra: elytraUrl };
@@ -118,42 +111,14 @@ export function getWeaponTexture(index: number): THREE.Texture | null {
   }
 }
 
-const cache = new Map<number, THREE.Texture>();
-
-/** Shared, pixel-crisp texture for a skin index (cached; characters never dispose it). */
-export function getSkinTexture(index: number): THREE.Texture | null {
-  const i = ((Math.floor(index) % SKIN_COUNT) + SKIN_COUNT) % SKIN_COUNT;
-  const hit = cache.get(i);
-  if (hit) return hit;
-  try {
-    const tex = new THREE.TextureLoader().load(SKIN_URLS[i]);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    cache.set(i, tex);
-    return tex;
-  } catch {
-    return null; // callers fall back to the flat-colour palette model
-  }
+/** Shared texture for a skin index: there are no skin PNGs in the repo now (see the top of this file), so this is null and callers use the flat-colour palette model. */
+export function getSkinTexture(_index: number): THREE.Texture | null {
+  return null;
 }
 
 /** Enemy / mob skins used by story monsters. They are not selectable by the player. */
 export type MobSkin = 'zombie' | 'skeleton' | 'ice_skeleton' | 'vindicator' | 'evoker' | 'pillager' | 'bogged' | 'husk';
-const MOB_URLS: Record<MobSkin, string> = { zombie: zombieUrl, skeleton: skeletonUrl, ice_skeleton: iceSkeletonUrl, vindicator: vindicatorUrl, evoker: evokerUrl, pillager: pillagerUrl, bogged: boggedUrl, husk: huskUrl };
-const mobCache = new Map<MobSkin, THREE.Texture>();
-export function getMobTexture(name: MobSkin): THREE.Texture | null {
-  const hit = mobCache.get(name);
-  if (hit) return hit;
-  try {
-    const tex = new THREE.TextureLoader().load(MOB_URLS[name]);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    mobCache.set(name, tex);
-    return tex;
-  } catch {
-    return null;
-  }
+/** No mob PNGs in the repo now (see the top of this file): null, callers fall back to their flat colours. */
+export function getMobTexture(_name: MobSkin): THREE.Texture | null {
+  return null;
 }
