@@ -112,6 +112,8 @@ interface Variant {
   promise: Promise<Loaded | null> | null;
   loaded: Loaded | null;
   live: number;
+  /** Set by `preloadHumanModels`: a pinned body stays in memory even when no actor uses it, so it never has to be loaded again. */
+  pinned?: boolean;
 }
 const variants: Record<HumanModelKind, Variant> = {
   male: { promise: null, loaded: null, live: 0 },
@@ -215,6 +217,26 @@ export function provideHumanTemplate(scene: THREE.Object3D, clips: THREE.Animati
 }
 
 /**
+ * Loads and parses the bodies ahead of time (Jack and Lena by default), so the Lobby and the game find them ready and nobody waits for a
+ * character. main.tsx calls it a moment after the first paint, while the menu is showing. The bodies it loads are pinned: they stay in memory
+ * (a few seconds after the last actor is gone they are normally freed), so going Menu -> Lobby -> game -> Menu -> Lobby never loads them again.
+ * Safe to call more than once (a body that is loaded or loading is not loaded twice) and it never rejects: a body that cannot be loaded is skipped.
+ * Lena's beach outfit is a third big file and is only loaded when it is first chosen (pass 'bikini' to preload that too).
+ */
+export function preloadHumanModels(kinds: HumanModelKind[] = ['male', 'female']): Promise<void> {
+  return Promise.all(
+    kinds.map((k) =>
+      resolveBody(k).then(
+        (r) => {
+          if (r) r.variant.pinned = true;
+        },
+        () => undefined
+      )
+    )
+  ).then(() => undefined);
+}
+
+/**
  * Frees a body a few seconds after its last actor is gone: going from the Lobby into the game (or restarting a mission) reuses the loaded
  * model instead of loading and parsing the file again.
  */
@@ -223,9 +245,9 @@ function scheduleRelease(v: Variant) {
   (t as unknown as { unref?: () => void }).unref?.();
 }
 
-/** Frees the shared geometry / materials / textures of a body once the last actor that uses it is gone. */
+/** Frees the shared geometry / materials / textures of a body once the last actor that uses it is gone (a pinned, preloaded body is kept). */
 function releaseVariant(v: Variant) {
-  if (v.live > 0 || !v.loaded) return;
+  if (v.live > 0 || !v.loaded || v.pinned) return;
   const geos = new Set<THREE.BufferGeometry>();
   const mats = new Set<THREE.Material>();
   const texs = new Set<THREE.Texture>();
