@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { createHumanModel, type HumanBody, type HumanLook, type HumanModelKind } from './HumanModel';
+import { createHumanModel, type HumanBody, type HumanClip, type HumanLook, type HumanModelKind } from './HumanModel';
 import { createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import type { CarParts, CarStyle } from './CarModels';
 import type { LobbyAnim } from './lobbyAnimations';
@@ -13,31 +13,25 @@ import type { LobbyAnim } from './lobbyAnimations';
  * The 3D part of the Lobby: a lit podium on which the chosen character stands (Idle animation, waves when picked) or the chosen car turns,
  * like the profile screen of a battle-royale game. The Lobby UI (components/Lobby.tsx) changes it live; the player drags to turn it and,
  * left alone, the character slowly turns back to face the camera while the car keeps turning like in a showroom.
- * The ANIM tab shows the character's animations on the podium (`showAnimation`).
  * It lives in its own scene, rendered by GameEngine while the game state is LOBBY.
+ *
+ * ANIMATIONS: `playAnimation(anim)` shows one of the animations of lobbyAnimations.ts on the character (the ANIM tab of the Lobby) and keeps
+ * it going (a one-shot clip is repeated, a walk or run plays in place) until `stopAnimation()`.
  */
 
 export type LobbyView = 'character' | 'car';
-
-/**
- * The person on the podium as the animation viewer drives it. `setMood` only exists once HumanModel has been patched with the NPC animations
- * (tools/apply_npc_patch.py), `play`'s second argument likewise: asking for them this way compiles (and works) before and after the patch.
- */
-interface ShowBody {
-  setMood?: (mood: string) => void;
-  play: (name: string, seconds?: number) => void;
-  setDefending: (on: boolean) => void;
-  revive: () => void;
-}
-
-/** Seconds a person lies on the podium after the "Fall down" animation, before he / she gets up. */
-const FALL_TIME = 3;
 
 /** Camera and podium position for each view (the model stands left of the middle: the options panel is on the right). */
 const VIEWS: Record<LobbyView, { cam: THREE.Vector3; look: THREE.Vector3; x: number }> = {
   character: { cam: new THREE.Vector3(0, 1.4, 5.6), look: new THREE.Vector3(0, 0.95, 0), x: -1.15 },
   car: { cam: new THREE.Vector3(0, 2.4, 12.5), look: new THREE.Vector3(0, 0.7, 0), x: -2.5 },
 };
+
+/** A pause (seconds) between two repeats of a one-shot animation that has finished. */
+const REPEAT_PAUSE = 0.6;
+
+/** The NPC mood hook of the human body (npcMind.ts); it only exists once the NPC animation patch has been applied. */
+type MoodBody = HumanBody & { setMood?: (mood: string) => void };
 
 export class LobbyStage {
   public readonly scene = new THREE.Scene();
@@ -55,10 +49,12 @@ export class LobbyStage {
   private spin = 0;
   private idle = 10; // seconds since the player last dragged
   private waveIn = -1;
-  private moveSpeed = 0; // ground speed (m/s) of the looping animation being shown (0 = standing); the person walks IN PLACE
-  private reviveIn = -1; // seconds until a person who "fell down" gets up again
   private time = 0;
   private disposed = false;
+  /** The animation that is being shown (null = the character just stands there), when it last started and how long its clip has been over. */
+  private anim: LobbyAnim | null = null;
+  private animAt = 0;
+  private animPause = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(32, aspect, 0.1, 80);
@@ -111,14 +107,13 @@ export class LobbyStage {
       this.hero.setLook(look);
       return;
     }
+    this.anim = null; // a new body starts without an animation
     if (this.hero) {
       this.pivot.remove(this.hero.root);
       this.hero.dispose();
     }
     this.hero = createHumanModel({ model, look, standIn: false }); // no blocky figure is ever seen on the podium
     this.heroModel = model;
-    this.moveSpeed = 0; // a new body starts standing
-    this.reviveIn = -1;
     this.pivot.add(this.hero.root);
     this.hero.root.visible = this.view === 'character';
     if (wave) this.waveIn = 0.6;
@@ -128,49 +123,79 @@ export class LobbyStage {
     this.hero?.setLook(look);
   }
 
-  // ---------------------------------------------------------------- the animation viewer (Lobby ANIM tab)
-
-  private showBody(): ShowBody | null {
-    return this.hero as unknown as ShowBody | null;
-  }
-
-  /** True when the person on the podium can play the NPC moods (HumanModel was patched with tools/apply_npc_patch.py). */
-  public supportsNpc(): boolean {
-    return typeof this.showBody()?.setMood === 'function';
-  }
+  // ---------------------------------------------------------------- animations
 
   /**
-   * Shows one animation on the podium: a loop (walk, run, a pedestrian's panic run ...) is played IN PLACE until `stopAnimation` or another
-   * animation is chosen, anything else is played once and the person stands again. False when it cannot be shown (no person yet, or an NPC
-   * animation without the NPC patch).
+   * Shows `anim` on the character and keeps it going until `stopAnimation()` or another animation. Returns false when it cannot be shown
+   * (the character has not finished loading, or the animation is not in the game yet, like the NPC ones before npc_animations.glb is added).
    */
-  public showAnimation(a: LobbyAnim): boolean {
-    const h = this.showBody();
-    if (!h) return false;
-    if (a.npc && typeof h.setMood !== 'function') return false;
+  public playAnimation(anim: LobbyAnim): boolean {
+    const hero = this.hero as MoodBody | null;
+    if (!hero) return false;
     this.stopAnimation();
-    this.waveIn = -1; // the welcome wave must not cut it off
-    if (a.loop) {
-      h.setMood?.(a.loop.mood ?? 'calm');
-      h.setDefending(!!a.loop.crouch);
-      this.moveSpeed = a.loop.speed;
-    } else {
-      h.play(a.clip, a.seconds);
-      if (a.clip === 'Death') this.reviveIn = FALL_TIME;
+    if (anim.mood && typeof hero.setMood !== 'function') return false; // the NPC mood code has not been added yet
+    this.waveIn = -1; // no welcome wave on top of it
+    if (anim.kind === 'once') {
+      if (!anim.clip) return false;
+      hero.play(anim.clip as HumanClip);
+      if (hero.clip !== anim.clip) return false; // the clip is not loaded (an NPC clip before the file exists, or the body is still loading)
+    } else if (anim.mood) {
+      hero.setMood?.(anim.mood);
     }
+    if (anim.kind === 'stand' && anim.crouch) hero.setDefending(true);
+    this.anim = anim;
+    this.animAt = this.time;
+    this.animPause = 0;
     return true;
   }
 
-  /** Back to standing: no loop, normal mood, no crouch, and up again if the person had fallen. */
+  /** Back to just standing there. */
   public stopAnimation() {
-    const h = this.showBody();
-    this.moveSpeed = 0;
-    this.reviveIn = -1;
-    if (!h) return;
-    h.setMood?.('calm');
-    h.setDefending(false);
-    h.revive();
+    const hero = this.hero as MoodBody | null;
+    this.anim = null;
+    if (!hero) return;
+    hero.setDefending(false);
+    hero.setMood?.('calm');
+    hero.revive(); // (after Death)
   }
+
+  /** The animation that is playing now, or null. */
+  public get animation(): LobbyAnim | null {
+    return this.anim;
+  }
+
+  /** The people-in-place movement and the repeating of a one-shot clip, once per frame. */
+  private animate(hero: HumanBody, delta: number) {
+    const a = this.anim;
+    let speed = 0;
+    let moving = false;
+    let dz = 0;
+    if (a?.kind === 'move') {
+      speed = a.speed ?? 1.4;
+      moving = true;
+      dz = 1; // toward the camera: the character faces the way it already faces, so it turns on the spot
+    }
+    hero.update(delta, 0, 0, 0, speed, moving, false, 0, dz, false);
+    if (a?.kind !== 'once' || !a.clip) return;
+    const since = this.time - this.animAt;
+    let again = false;
+    if (a.every !== undefined) {
+      again = since >= a.every;
+    } else if (hero.clip !== a.clip) {
+      this.animPause += delta; // the clip is over: wait a moment, then play it again
+      again = this.animPause >= REPEAT_PAUSE;
+    } else {
+      this.animPause = 0;
+    }
+    if (again) {
+      hero.revive();
+      hero.play(a.clip as HumanClip);
+      this.animAt = this.time;
+      this.animPause = 0;
+    }
+  }
+
+  // ---------------------------------------------------------------- the car
 
   /** The car on the podium (the glTF model when it has loaded, else the blocky one; it is swapped in once it arrives). */
   public setCar(style: CarStyle, color: number) {
@@ -241,13 +266,7 @@ export class LobbyStage {
     this.pivot.position.x += (v.x - this.pivot.position.x) * k;
     this.stageGroup.position.x = this.pivot.position.x;
     if (this.hero) {
-      // a looping animation walks / runs IN PLACE (the model stays at the middle of the podium, facing the camera)
-      const moving = this.moveSpeed > 0;
-      this.hero.update(delta, 0, 0, 0, this.moveSpeed, moving, false, 0, moving ? 1 : 0, false);
-      if (this.reviveIn >= 0 && (this.reviveIn -= delta) < 0) {
-        this.hero.revive(); // up again after "Fall down"
-        this.reviveIn = -1;
-      }
+      this.animate(this.hero, delta);
       if (this.waveIn >= 0 && (this.waveIn -= delta) < 0) {
         this.hero.triggerEmote(0); // a wave when she / he has been chosen
         this.waveIn = -1;

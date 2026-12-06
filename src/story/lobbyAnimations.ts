@@ -3,65 +3,67 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NPC_SPEED } from './npcAnimations';
-import { RUN_CLIP, WALK_CLIP } from './walkRunClips';
-
 /**
- * The animations the Lobby's ANIM tab shows on the character on the podium (components/Lobby.tsx, `LobbyStage.showAnimation`).
+ * The animations the Lobby can show on the character (the ANIM tab of components/Lobby.tsx, played by LobbyStage.playAnimation).
+ * Pure data, so it is easy to test. Three groups:
  *
- *  - a LOOP (`loop`) is shown for as long as it is selected: the person walks / runs / stands IN PLACE on the podium with that ground speed
- *    (so the feet match, like in the game) and that `mood` (npcMind.ts: how a pedestrian moves);
- *  - everything else is played ONCE over Idle and then the person stands again (`seconds` cuts a long clip short).
+ *   BASIC  the clips of the character pack (Idle, Walk, Run, Jump, Crouch, Sit, Wave)
+ *   FIGHT  punch combo, kick, heavy swing, hit reaction, death
+ *   NPC    the 8 NPC animations (npcAnimations.ts / npcMind.ts: happy walk, panic run, run looking back, waiting, defensive crouch, wave,
+ *          jump up, side kicks). They exist once tools/apply_npc_patch.py has been run and npc_animations.glb is in the repo;
+ *          until then those buttons say that the animation is not loaded (nothing breaks).
  *
- * `npc: true` entries need the NPC animation pack (npcAnimations.ts) and the HumanModel patch (tools/apply_npc_patch.py): until both are in the
- * game the Lobby shows them greyed out. `clip` is the name of the animation clip that is shown.
+ * kind:  'once'   plays one clip over and over (a short pause between the repeats)
+ *        'move'   the body walks / runs IN PLACE at `speed` m/s (the clip is chosen from the speed and the NPC `mood`)
+ *        'stand'  stands still (a NPC `mood` such as waiting or defensive, or a crouch)
  */
 
+export type LobbyAnimKind = 'once' | 'move' | 'stand';
+export type LobbyAnimGroup = 'BASIC' | 'FIGHT' | 'NPC';
+/** The NPC moods of npcMind.ts ('calm' = the normal Idle / Walk / Run). */
 export type LobbyMood = 'calm' | 'happy' | 'panic' | 'flee' | 'wait' | 'defend';
-export type LobbyAnimGroup = 'basic' | 'action' | 'npc';
 
 export interface LobbyAnim {
   id: string;
   label: string;
   group: LobbyAnimGroup;
-  /** The clip that is shown (a clip of the Jack pack, walkRunClips.ts, or the NPC pack). */
-  clip: string;
-  /** Shown as a loop, in place (see above). Without it the clip is played once. */
-  loop?: { speed: number; mood?: LobbyMood; crouch?: boolean };
-  /** Cuts a one-shot clip short after this many seconds. */
-  seconds?: number;
-  /** Needs the NPC animation pack and the HumanModel patch. */
-  npc?: boolean;
+  kind: LobbyAnimKind;
+  /** 'once': the clip that is played (a HumanClip name or an NPC_ clip name). */
+  clip?: string;
+  /** 'move': ground speed in m/s. */
+  speed?: number;
+  /** The NPC mood that is set while it plays (needs the NPC animation patch). */
+  mood?: LobbyMood;
+  /** 'stand': crouch (the defensive Crouch_Idle of the character pack). */
+  crouch?: boolean;
+  /** 'once': seconds between two starts (default: a short pause after the clip has finished). */
+  every?: number;
 }
 
-export const LOBBY_GROUPS: { id: LobbyAnimGroup; title: string }[] = [
-  { id: 'basic', title: 'MOVEMENT' },
-  { id: 'action', title: 'ACTIONS' },
-  { id: 'npc', title: 'NPC (PEDESTRIANS)' },
+export const LOBBY_ANIMS: LobbyAnim[] = [
+  // ---- BASIC
+  { id: 'idle', label: 'Idle', group: 'BASIC', kind: 'stand' },
+  { id: 'walk', label: 'Walk', group: 'BASIC', kind: 'move', speed: 1.4 },
+  { id: 'run', label: 'Run', group: 'BASIC', kind: 'move', speed: 4.5 },
+  { id: 'jump', label: 'Jump', group: 'BASIC', kind: 'once', clip: 'Jump' },
+  { id: 'crouch', label: 'Crouch', group: 'BASIC', kind: 'stand', crouch: true },
+  { id: 'sit', label: 'Sit', group: 'BASIC', kind: 'once', clip: 'Sit', every: 5 },
+  { id: 'wave', label: 'Wave', group: 'BASIC', kind: 'once', clip: 'Wave' },
+  // ---- FIGHT
+  { id: 'punch', label: 'Punch combo', group: 'FIGHT', kind: 'once', clip: 'Attack_Punch_Combo' },
+  { id: 'kick', label: 'Kick', group: 'FIGHT', kind: 'once', clip: 'Attack_Kick' },
+  { id: 'swing', label: 'Heavy swing', group: 'FIGHT', kind: 'once', clip: 'Attack_Heavy_Swing' },
+  { id: 'hit', label: 'Hit reaction', group: 'FIGHT', kind: 'once', clip: 'Hit_React' },
+  { id: 'death', label: 'Death', group: 'FIGHT', kind: 'once', clip: 'Death', every: 3.5 },
+  // ---- NPC
+  { id: 'npc-happy', label: 'Happy walk', group: 'NPC', kind: 'move', speed: 1.0, mood: 'happy' },
+  { id: 'npc-panic', label: 'Panic run', group: 'NPC', kind: 'move', speed: 4.0, mood: 'panic' },
+  { id: 'npc-flee', label: 'Run, looking back', group: 'NPC', kind: 'move', speed: 4.6, mood: 'flee' },
+  { id: 'npc-wait', label: 'Waiting', group: 'NPC', kind: 'stand', mood: 'wait' },
+  { id: 'npc-defend', label: 'Defensive', group: 'NPC', kind: 'stand', mood: 'defend' },
+  { id: 'npc-wave', label: 'NPC wave', group: 'NPC', kind: 'once', clip: 'NPC_Wave' },
+  { id: 'npc-jump', label: 'Jump up', group: 'NPC', kind: 'once', clip: 'NPC_JumpUp', every: 8 },
+  { id: 'npc-kicks', label: 'Side kicks', group: 'NPC', kind: 'once', clip: 'NPC_SideKicks', every: 9.5 },
 ];
 
-export const LOBBY_ANIMS: LobbyAnim[] = [
-  // the player's own movement
-  { id: 'idle', label: 'Idle', group: 'basic', clip: 'Idle', loop: { speed: 0 } },
-  { id: 'walk', label: 'Walk', group: 'basic', clip: 'Walk', loop: { speed: WALK_CLIP.speed } },
-  { id: 'run', label: 'Run', group: 'basic', clip: 'Run', loop: { speed: RUN_CLIP.speed } },
-  { id: 'crouch', label: 'Crouch', group: 'basic', clip: 'Crouch_Idle', loop: { speed: 0, crouch: true } },
-  // one-shot actions of the Jack pack
-  { id: 'wave', label: 'Wave', group: 'action', clip: 'Wave' },
-  { id: 'jump', label: 'Jump', group: 'action', clip: 'Jump' },
-  { id: 'sit', label: 'Sit', group: 'action', clip: 'Sit' },
-  { id: 'punch', label: 'Punch combo', group: 'action', clip: 'Attack_Punch_Combo' },
-  { id: 'kick', label: 'Kick', group: 'action', clip: 'Attack_Kick' },
-  { id: 'swing', label: 'Heavy swing', group: 'action', clip: 'Attack_Heavy_Swing' },
-  { id: 'hit', label: 'Hit', group: 'action', clip: 'Hit_React' },
-  { id: 'fall', label: 'Fall down', group: 'action', clip: 'Death' },
-  // the NPC pack (pedestrians)
-  { id: 'npc_happy', label: 'Happy walk', group: 'npc', clip: 'NPC_HappyWalk', loop: { speed: NPC_SPEED.NPC_HappyWalk, mood: 'happy' }, npc: true },
-  { id: 'npc_panic', label: 'Panic run', group: 'npc', clip: 'NPC_PanicRun', loop: { speed: NPC_SPEED.NPC_PanicRun, mood: 'panic' }, npc: true },
-  { id: 'npc_lookback', label: 'Look-back run', group: 'npc', clip: 'NPC_LookBackRun', loop: { speed: NPC_SPEED.NPC_LookBackRun, mood: 'flee' }, npc: true },
-  { id: 'npc_waiting', label: 'Waiting', group: 'npc', clip: 'NPC_Waiting', loop: { speed: 0, mood: 'wait' }, npc: true },
-  { id: 'npc_defensive', label: 'Defensive', group: 'npc', clip: 'NPC_Defensive', loop: { speed: 0, mood: 'defend' }, npc: true },
-  { id: 'npc_wave', label: 'NPC wave', group: 'npc', clip: 'NPC_Wave', npc: true },
-  { id: 'npc_jump', label: 'Jump up', group: 'npc', clip: 'NPC_JumpUp', npc: true },
-  { id: 'npc_kicks', label: 'Side kicks', group: 'npc', clip: 'NPC_SideKicks', npc: true },
-];
+export const LOBBY_ANIM_GROUPS: LobbyAnimGroup[] = ['BASIC', 'FIGHT', 'NPC'];

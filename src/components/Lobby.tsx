@@ -4,21 +4,20 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Car, Play, RotateCcw, Shirt, User } from 'lucide-react';
+import { Activity, ArrowLeft, Car, Play, RotateCcw, Shirt, Square, User } from 'lucide-react';
 import type { LobbyStage } from '../story/LobbyStage';
 import type { HumanLook, HumanModelKind } from '../story/HumanModel';
 import { CAR_STYLES, type CarStyle } from '../story/CarModels';
 import { HERO_MODELS, HERO_ORDER, getHeroModel, saveHeroModel } from '../story/heroChoice';
+import { LOBBY_ANIMS, LOBBY_ANIM_GROUPS, type LobbyAnim } from '../story/lobbyAnimations';
 import { BOTTOM_COLORS, CAR_COLORS, HAIR_COLORS, TOP_COLORS, getCarChoice, getHeroLook, setCarChoice, setHeroLook, type CarChoice } from '../story/profile';
-import { LOBBY_ANIMS, LOBBY_GROUPS, type LobbyAnim } from '../story/lobbyAnimations';
-import { loadNpcClips } from '../story/npcAnimations';
 
 /**
  * The Lobby, like the profile screen of a battle-royale game: the player's character stands on a podium (3D, LobbyStage) and the panel
  * on the right changes it. CHARACTER picks who is played (Jay, Lena, Lena in her beach outfit), OUTFIT dresses that character (top,
- * bottom, hair), ANIM shows the character's animations on the podium (walk, run, wave, fight moves and the NPC pedestrian animations),
- * CAR picks the player's own car (style and paint). Every change is shown at once and saved (profile.ts); PLAY starts
- * the City with it. Drag anywhere on the podium side to turn the model.
+ * bottom, hair), ANIM shows the character's animations (walk, run, fight moves and the NPC animations: tap one and it plays on the
+ * podium until you tap STOP), CAR picks the player's own car (style and paint). Every change is shown at once and saved (profile.ts);
+ * PLAY starts the City with it. Drag anywhere on the podium side to turn the model.
  */
 
 type Tab = 'character' | 'outfit' | 'anim' | 'car';
@@ -51,39 +50,27 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
   const [model, setModel] = useState<HumanModelKind>(() => getHeroModel());
   const [look, setLook] = useState<HumanLook>(() => getHeroLook(getHeroModel()));
   const [car, setCar] = useState<CarChoice>(() => getCarChoice());
-  const [playing, setPlaying] = useState<string | null>(null); // the loop that is shown now (ANIM tab)
-  const [flash, setFlash] = useState<string | null>(null); // the one-shot that was just played
-  const [npcOk, setNpcOk] = useState(false); // the NPC animation pack is in the game and HumanModel can play it
+  /** The animation shown on the podium (its id), and a short message when one could not be shown. */
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [animNote, setAnimNote] = useState('');
   const drag = useRef<number | null>(null);
-  const flashTimer = useRef<number | undefined>(undefined);
 
   // show the saved profile on the podium
   useEffect(() => {
     stage.setCharacter(model, look, false);
     stage.setCar(car.style, car.color);
     stage.setView('character');
+    return () => stage.stopAnimation(); // leaving the Lobby: no animation is left running
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage]);
-
-  // the NPC animations are only offered when their pack has loaded
-  useEffect(() => {
-    let alive = true;
-    void loadNpcClips().then((clips) => {
-      if (alive) setNpcOk(clips.length > 0 && stage.supportsNpc());
-    });
-    return () => {
-      alive = false;
-      window.clearTimeout(flashTimer.current);
-    };
   }, [stage]);
 
   const stopAnim = () => {
     stage.stopAnimation();
     setPlaying(null);
-    setFlash(null);
+    setAnimNote('');
   };
   const changeTab = (t: Tab) => {
-    if (tab === 'anim' && t !== 'anim') stopAnim();
+    if (t !== 'anim') stopAnim();
     setTab(t);
     stage.setView(t === 'car' ? 'car' : 'character');
   };
@@ -92,9 +79,9 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
     const l = getHeroLook(m);
     setModel(m);
     setLook(l);
-    setPlaying(null);
-    setFlash(null);
     stage.setCharacter(m, l);
+    setPlaying(null); // a new body starts without an animation
+    setAnimNote('');
   };
   /** Sets one part of the dress (`undefined` = the model's own colour). */
   const setPart = (part: keyof HumanLook, color?: number) => {
@@ -115,30 +102,28 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
     setCarChoice(next);
     stage.setCar(next.style, next.color);
   };
-  /** A tap in the ANIM tab: a loop toggles (tap again = stand), anything else is played once. */
+  /** Tapping the animation that already plays stops it; tapping another one switches to it. */
   const pickAnim = (a: LobbyAnim) => {
-    if (a.loop && playing === a.id) {
+    if (playing === a.id) {
       stopAnim();
       return;
     }
-    if (!stage.showAnimation(a)) return;
-    window.clearTimeout(flashTimer.current);
-    if (a.loop) {
+    if (stage.playAnimation(a)) {
       setPlaying(a.id);
-      setFlash(null);
+      setAnimNote('');
     } else {
       setPlaying(null);
-      setFlash(a.id);
-      flashTimer.current = window.setTimeout(() => setFlash(null), 1200);
+      setAnimNote(a.group === 'NPC' ? `"${a.label}" is not loaded yet (the NPC animations have not been added to the game).` : `"${a.label}" could not be shown. Try again in a moment.`);
     }
   };
 
   const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: 'character', label: 'CHARACTER', icon: <User className="h-3.5 w-3.5 lg:h-4 lg:w-4" /> },
-    { id: 'outfit', label: 'OUTFIT', icon: <Shirt className="h-3.5 w-3.5 lg:h-4 lg:w-4" /> },
-    { id: 'anim', label: 'ANIM', icon: <Activity className="h-3.5 w-3.5 lg:h-4 lg:w-4" /> },
-    { id: 'car', label: 'CAR', icon: <Car className="h-3.5 w-3.5 lg:h-4 lg:w-4" /> },
+    { id: 'character', label: 'CHARACTER', icon: <User className="h-4 w-4" /> },
+    { id: 'outfit', label: 'OUTFIT', icon: <Shirt className="h-4 w-4" /> },
+    { id: 'anim', label: 'ANIM', icon: <Activity className="h-4 w-4" /> },
+    { id: 'car', label: 'CAR', icon: <Car className="h-4 w-4" /> },
   ];
+  const playingAnim = LOBBY_ANIMS.find((a) => a.id === playing) ?? null;
 
   return (
     <div className="absolute inset-0 z-20 text-white select-none touch-none" style={{ background: 'linear-gradient(90deg, rgba(2,6,23,0.15) 0%, rgba(2,6,23,0) 45%, rgba(2,6,23,0.55) 100%)' }}>
@@ -165,7 +150,7 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
         <h2 className="bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-xl font-black tracking-[0.25em] text-transparent lg:text-3xl">LOBBY</h2>
       </div>
 
-      {/* the profile card */}
+      {/* the profile card (and the name of the animation that plays) */}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-2xl border border-cyan-400/30 bg-slate-900/70 px-4 py-2 lg:bottom-5 lg:left-5">
         <div className="text-lg font-black leading-tight lg:text-2xl" style={{ color: WHO_COLOR[model] }}>
           {HERO_MODELS[model].name}
@@ -173,17 +158,18 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
         <div className="text-[10px] font-bold tracking-widest text-slate-300 lg:text-xs">
           {HERO_MODELS[model].label.toUpperCase()} · {CAR_NAMES[car.style].toUpperCase()}
         </div>
+        {playingAnim && <div className="mt-0.5 text-[10px] font-extrabold tracking-widest text-amber-300 lg:text-xs">▶ {playingAnim.label.toUpperCase()}</div>}
       </div>
 
       {/* the options */}
       <div className="absolute inset-y-3 right-3 flex w-[44%] max-w-[430px] flex-col rounded-2xl border border-cyan-400/30 bg-slate-900/80 p-2.5 backdrop-blur lg:inset-y-5 lg:right-5 lg:p-4">
-        <div className="mb-2 grid grid-cols-4 gap-1">
+        <div className="mb-2 grid grid-cols-4 gap-1.5">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => changeTab(t.id)}
-              className={`flex items-center justify-center gap-0.5 rounded-lg border px-0.5 py-1.5 text-[9px] font-extrabold tracking-normal lg:gap-1 lg:text-xs lg:tracking-wider ${tab === t.id ? 'border-cyan-300 bg-cyan-400/20 text-cyan-100' : 'border-slate-600 bg-slate-800/70 text-slate-300'}`}
+              className={`flex items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] font-extrabold tracking-wider lg:text-xs ${tab === t.id ? 'border-cyan-300 bg-cyan-400/20 text-cyan-100' : 'border-slate-600 bg-slate-800/70 text-slate-300'}`}
             >
               {t.icon}
               {t.label}
@@ -246,34 +232,26 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
           {tab === 'anim' && (
             <div>
               <div className="mb-2 text-[11px] text-slate-300">
-                Tap an animation to see <b style={{ color: WHO_COLOR[model] }}>{HERO_MODELS[model].name}</b> do it. Walking and running loop in place; tap again to stop.
+                Tap an animation to see <b style={{ color: WHO_COLOR[model] }}>{HERO_MODELS[model].name}</b> do it. It keeps playing until you tap it again or tap STOP.
               </div>
-              {LOBBY_GROUPS.map((g) => (
-                <Row key={g.id} title={g.title}>
-                  {LOBBY_ANIMS.filter((a) => a.group === g.id).map((a) => {
-                    const off = !!a.npc && !npcOk;
-                    const on = playing === a.id || flash === a.id;
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        disabled={off}
-                        onClick={() => pickAnim(a)}
-                        className={`rounded-lg border-2 px-2.5 py-1.5 text-[11px] font-extrabold ${off ? 'border-slate-700 bg-slate-800/40 text-slate-600' : on ? 'border-amber-300 bg-amber-300/10' : 'border-slate-600 bg-slate-800/60'}`}
-                      >
-                        {a.label}
-                        {a.loop && a.loop.speed > 0 && !off && <span className="ml-1 text-[9px] font-bold text-slate-400">{a.loop.speed.toFixed(1)} m/s</span>}
-                      </button>
-                    );
-                  })}
-                  {g.id === 'npc' && !npcOk && (
-                    <div className="mt-1 w-full text-[10px] leading-snug text-slate-500">Not in the game yet: the NPC animation pack is still to be added (Docs/npc-animations.md).</div>
-                  )}
+              {LOBBY_ANIM_GROUPS.map((g) => (
+                <Row key={g} title={g === 'NPC' ? 'NPC (city people)' : g}>
+                  {LOBBY_ANIMS.filter((a) => a.group === g).map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => pickAnim(a)}
+                      className={`rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold lg:text-xs ${playing === a.id ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-slate-600 bg-slate-800/60 text-slate-100'}`}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
                 </Row>
               ))}
               <button type="button" onClick={stopAnim} className="mt-1 flex items-center gap-1.5 rounded-lg border border-slate-500 bg-slate-800/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wider">
-                <RotateCcw className="h-3.5 w-3.5" /> STAND
+                <Square className="h-3.5 w-3.5" /> STOP
               </button>
+              {animNote && <div className="mt-1.5 text-[11px] text-rose-300">{animNote}</div>}
             </div>
           )}
 
@@ -303,7 +281,10 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
 
         <button
           type="button"
-          onClick={onPlay}
+          onClick={() => {
+            stopAnim();
+            onPlay();
+          }}
           className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 py-2.5 text-base font-black tracking-[0.2em] shadow-lg active:scale-95 lg:text-lg"
         >
           <Play className="h-5 w-5" fill="currentColor" /> PLAY
