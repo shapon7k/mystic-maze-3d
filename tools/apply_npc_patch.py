@@ -105,7 +105,7 @@ def patch_human_model():
     p.sub('attach: the NPC clips become actions',
           "  private attach(variant: Variant, loaded: Loaded) {",
           "  private attach(variant: Variant, loaded: Loaded, npc: THREE.AnimationClip[] = []) {",
-          'loaded: Loaded, npc: THREE.AnimationClip[]')
+          'private attach(variant: Variant, loaded: Loaded, npc')
     p.sub('attach: add the NPC actions',
           "    for (const c of loaded.clips) this.actions.set(c.name, mixer.clipAction(c));",
           "    for (const c of [...loaded.clips, ...npcClipsFor(variant, loaded, npc)]) this.actions.set(c.name, mixer.clipAction(c));",
