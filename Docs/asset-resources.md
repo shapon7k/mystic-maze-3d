@@ -1,6 +1,6 @@
 # Asset resources (GitHub) for the GTA-style open world
 
-Collected by the project owner as places to look for 3D assets (buildings, city kits, maps, terrain, props, vehicles). **Collected so far:** `kayquer/kit-cidade-lowpoly` (CC0), saved in [`collected-assets/low-poly-city-kit/`](../collected-assets/low-poly-city-kit/SOURCE.md) (not in the game build yet). The others are only where to look.
+Collected by the project owner as places to look for 3D assets (buildings, city kits, maps, terrain, props, vehicles). **Collected so far:** `kayquer/kit-cidade-lowpoly` (CC0), saved in [`collected-assets/low-poly-city-kit/`](../collected-assets/low-poly-city-kit/SOURCE.md) (not in the game build yet). **KayKit Character Animations 1.1** (CC0, 130+ clips: walk, run, jump, melee, shoot, sit, death ...), saved in [`collected-assets/kaykit-character-animations/`](../collected-assets/kaykit-character-animations/SOURCE.md) (not in the game build yet). The others are only where to look.
 
 ## Clone URLs
 
