@@ -7,6 +7,8 @@ name: Build Signed Android APK
 # The APK is published ONLY as a GitHub Release ("apk-<run number>"), as a normal PUBLISHED release marked "Latest" (not a pre-release),
 # titled with the app's own name and version: "<app_name> v<versionName> (build <run number>)", e.g. "Block City Rush v1.0 (build 163)".
 # The app name is read from android/app/src/main/res/values/strings.xml (app_name), so renaming the app renames the releases too.
+# When the new release is published, every EARLIER release of this workflow (tags apk-*) is deleted together with its tag, so the Releases page
+# only ever holds the latest APK. (A failed build never gets that far, so the old release stays until a new one exists.)
 # GitHub Actions artifacts are NOT used.
 #
 # Signing uses 4 repository secrets (Settings -> Secrets and variables -> Actions):
@@ -148,6 +150,17 @@ jobs:
             --title "${APP_NAME} v${VERSION_NAME} (build ${RUN_NUMBER})" \
             --notes-file release-notes.md \
             --latest
+
+      - name: Delete the previous releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # only after the new release exists (the step above); the newest one and anything that is not an APK release (tag apk-*) stay
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep '^apk-' | grep -v -x "apk-${RUN_NUMBER}" | while read -r tag; do
+            echo "Deleting release ${tag}"
+            gh release delete "${tag}" --yes --cleanup-tag || echo "could not delete ${tag}"
+          done
 
       - name: Remove the keystore
         if: always()
