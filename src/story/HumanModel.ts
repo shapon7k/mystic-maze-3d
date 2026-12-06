@@ -61,6 +61,8 @@ export interface HumanBody extends Body {
   play(name: HumanClip): void;
   /** Gets up after Death. */
   revive(): void;
+  /** Dresses this person in another look (colours of the top, bottom and hair; a part left out goes back to its own colour). */
+  setLook(look: HumanLook): void;
 }
 
 const FADE = 0.2; // crossfade between base clips (seconds)
@@ -212,6 +214,15 @@ export function provideHumanTemplate(scene: THREE.Object3D, clips: THREE.Animati
   v.promise = Promise.resolve(v.loaded);
 }
 
+/**
+ * Frees a body a few seconds after its last actor is gone: going from the Lobby into the game (or restarting a mission) reuses the loaded
+ * model instead of loading and parsing the file again.
+ */
+function scheduleRelease(v: Variant) {
+  const t = setTimeout(() => releaseVariant(v), 5000);
+  (t as unknown as { unref?: () => void }).unref?.();
+}
+
 /** Frees the shared geometry / materials / textures of a body once the last actor that uses it is gone. */
 function releaseVariant(v: Variant) {
   if (v.live > 0 || !v.loaded) return;
@@ -243,13 +254,15 @@ class HumanModel implements HumanBody {
   public readonly sword: THREE.Object3D;
 
   private readonly stand = new PlayerCharacter();
-  private readonly look: HumanLook;
+  private look: HumanLook;
   private readonly model: HumanModelKind;
   private variant: Variant | null = null;
   private holder: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly ownMats: THREE.Material[] = [];
+  /** The meshes whose clothes are tinted: their own material copies and the colours they started with. */
+  private readonly tinted = new Map<THREE.Mesh, { own: THREE.MeshStandardMaterial[]; base: THREE.Color[] }>();
   private ready = false;
   private disposed = false;
 
@@ -307,23 +320,36 @@ class HumanModel implements HumanBody {
     this.mixer.update(0);
   }
 
-  /** Gives this actor its own copies of the clothes / hair materials, tinted with the look colours. */
+  /**
+   * Gives this actor its own copies of the clothes / hair materials, tinted with the look colours. Can be called again with another look
+   * (`setLook`): a part without a colour goes back to the colour its texture had.
+   */
   private applyLook(holder: THREE.Object3D) {
     holder.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const part = LOOK_PARTS[baseName(mesh.name)];
-      const color = part ? this.look[part] : undefined;
-      if (color === undefined) return;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const own = mats.map((m) => {
-        const c = (m as THREE.MeshStandardMaterial).clone();
-        c.color.set(color);
-        this.ownMats.push(c);
-        return c;
-      });
-      mesh.material = Array.isArray(mesh.material) ? own : own[0];
+      if (!part) return;
+      const color = this.look[part];
+      let t = this.tinted.get(mesh);
+      if (!t) {
+        if (color === undefined) return; // untinted so far and still untinted: keep sharing the model's material
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const base = mats.map((m) => (m as THREE.MeshStandardMaterial).color.clone());
+        const own = mats.map((m) => (m as THREE.MeshStandardMaterial).clone());
+        this.ownMats.push(...own);
+        mesh.material = Array.isArray(mesh.material) ? own : own[0];
+        t = { own, base };
+        this.tinted.set(mesh, t);
+      }
+      t.own.forEach((m, i) => (color === undefined ? m.color.copy(t!.base[i]) : m.color.set(color)));
     });
+  }
+
+  /** Dresses this person in another look (the Lobby does this live; before the glTF has loaded it is used when it arrives). */
+  public setLook(look: HumanLook) {
+    this.look = look;
+    if (this.holder) this.applyLook(this.holder);
   }
 
   // ---------------------------------------------------------------- Body API
@@ -425,7 +451,7 @@ class HumanModel implements HumanBody {
     }
     if (this.variant) {
       this.variant.live = Math.max(0, this.variant.live - 1);
-      releaseVariant(this.variant);
+      scheduleRelease(this.variant);
       this.variant = null;
     }
     this.ownMats.forEach((m) => m.dispose());

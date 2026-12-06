@@ -15,6 +15,7 @@ import { kitBlockPlan, kitChunkGeometry, kitColliders, KIT_KEYS, KIT_HALF, loadK
 import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
 import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
 import type { Body } from './Mobs';
+import { getCarChoice } from './profile';
 
 /**
  * A GTA-style OPEN-WORLD city: a big finite map (about 576 m square, walkable bounds +-288, perimeter wall) made of
@@ -759,16 +760,19 @@ export function buildCity(): Village {
     });
   };
 
-  // the courier's own car, parked inside the corner Car Garage (the `drive` beat takes over from it)
-  const own = createCar(0x2f6fe0);
+  // the player's own car, parked inside the corner Car Garage (the `drive` beat takes over from it): the style and paint chosen in the Lobby
+  const ownChoice = getCarChoice();
+  const own = createStyledCar(ownChoice.color, ownChoice.style);
+  own.group.userData.carStyle = ownChoice.style;
+  own.group.userData.carColor = ownChoice.color;
   carParts.push(own);
   own.group.position.set(GARAGE.car[0], 0, GARAGE.car[1]);
   own.group.rotation.y = GARAGE.carYaw;
   group.add(own.group);
 
   void preloadCarModels().then(() => {
-    if (!hasCarModel('sedan')) return;
-    const np = createVehicle(0x2f6fe0, 'sedan'); // the courier's own car becomes the BMW-style model too
+    if (!hasCarModel(ownChoice.style)) return;
+    const np = createVehicle(ownChoice.color, ownChoice.style); // the player's car becomes the glTF model of its style too
     carParts.push(np);
     own.group.clear();
     own.group.add(...np.group.children);

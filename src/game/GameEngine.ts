@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { StoryDirector, StoryCallbacks } from '../story/StoryDirector';
 import { CityDirector } from '../story/CityDirector';
+import { LobbyStage } from '../story/LobbyStage';
 import { Episode } from '../story/types';
 import { GameState, GameSettings } from '../types/game';
 import { AudioManager } from './AudioManager';
@@ -23,6 +24,8 @@ export class GameEngine {
   private clock = new THREE.Clock();
   private audioManager: AudioManager;
   private story: StoryDirector | null = null;
+  /** The Lobby's podium (character / car preview), while the game state is LOBBY. */
+  private lobby: LobbyStage | null = null;
   /** Graphic bug logger (blinking blocks etc.); enabled from Settings or ?gfx=1. */
   public readonly gfx = new GfxBugLogger();
 
@@ -84,6 +87,7 @@ export class GameEngine {
   /** Plays a story episode in its own scene. */
   public startStory(episode: Episode, callbacks: StoryCallbacks) {
     this.endStory();
+    this.endLobby();
     const size = this.renderer.getSize(new THREE.Vector2());
     // CityDirector = StoryDirector + a camera that follows the helicopter's height
     this.story = new CityDirector(episode, {
@@ -98,6 +102,25 @@ export class GameEngine {
 
   public get storyDirector(): StoryDirector | null {
     return this.story;
+  }
+
+  /** Opens the Lobby (the profile screen): a podium with the chosen character and car. Returns the stage the Lobby UI controls. */
+  public startLobby(): LobbyStage {
+    this.endStory();
+    this.endLobby();
+    const size = this.renderer.getSize(new THREE.Vector2());
+    this.lobby = new LobbyStage(size.y > 0 ? size.x / size.y : 1.7);
+    this.gameState = 'LOBBY';
+    this.clock.getDelta();
+    return this.lobby;
+  }
+
+  public endLobby() {
+    if (this.lobby) {
+      this.lobby.dispose();
+      this.lobby = null;
+    }
+    if (this.gameState === 'LOBBY') this.gameState = 'TITLE';
   }
 
   public endStory() {
@@ -146,6 +169,7 @@ export class GameEngine {
     this.titleCamera.aspect = width / height;
     this.titleCamera.updateProjectionMatrix();
     this.story?.resize(width / height);
+    this.lobby?.resize(width / height);
     this.renderer.setSize(width, height, false);
   };
 
@@ -183,6 +207,9 @@ export class GameEngine {
         this.story.update(delta);
         this.story.render(this.renderer);
         this.gfx.afterRender(performance.now());
+      } else if (this.gameState === 'LOBBY' && this.lobby) {
+        this.lobby.update(delta);
+        this.lobby.render(this.renderer);
       } else {
         this.renderer.render(this.titleScene, this.titleCamera);
       }
@@ -205,6 +232,7 @@ export class GameEngine {
     if (this.isSoftwareGl) clearTimeout(this.animFrameId);
     else cancelAnimationFrame(this.animFrameId);
     this.endStory();
+    this.endLobby();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

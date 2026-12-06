@@ -13,6 +13,7 @@ import { buildCity } from './CityBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { getHeroModel, HERO_MODELS } from './heroChoice';
+import { getCarChoice, getHeroLook } from './profile';
 import type { HumanModelKind } from './HumanModel';
 import { skyAtHour, clockLabel } from './Atmosphere';
 import { OpenWorld, CAR_STATS, HELI_STATS, PLANE_STATS, WorldUi } from './OpenWorld';
@@ -294,7 +295,8 @@ export class StoryDirector {
       // the City hero is the body the player chose (Jay or Lena); other human actors are as the episode says
       const kind = def.hero && def.kind === 'human_3d' ? HERO_MODELS[getHeroModel()].kind : def.kind ?? 'human';
       if (isQuadMob(kind)) {
-        ch = createMob(kind);
+        // the hero wears the dress made in the Lobby for the body played
+        ch = createMob(kind, def.hero && def.kind === 'human_3d' ? getHeroLook(getHeroModel()) : undefined);
       } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager' || kind === 'bogged' || kind === 'husk') {
         const zt = getMobTexture(kind);
         const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' || kind === 'husk' ? ZOMBIE : SKELETON);
@@ -1507,12 +1509,15 @@ export class StoryDirector {
     let car: THREE.Group;
     if (reuse) car = reuse.group;
     else {
-      const parts = createVehicle(beat.car.color ?? 0x2f6fe0, 'sedan');
+      // the player's own car: the style and paint chosen in the Lobby (the blue sedan unless he changed it)
+      const own = getCarChoice();
+      const parts = createVehicle(own.color, own.style);
       this.flyDisposables.push(...parts.geometries, ...parts.materials);
       car = parts.group;
     }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
-    const style: CarStyle | 'heli' | 'plane' = reuse ? reuse.style : 'sedan';
+    const style: CarStyle | 'heli' | 'plane' = reuse ? reuse.style : getCarChoice().style;
+    car.userData.carStyle = style; // (what the Lobby tests look for)
     const plane = style === 'plane';
     const air = style === 'heli' || plane;
     const stats = plane ? PLANE_STATS : air ? HELI_STATS : CAR_STATS[style];
@@ -2502,7 +2507,7 @@ export class StoryDirector {
     if (!hero || this.heroModel() === model) return;
     const spec = HERO_MODELS[model];
     const old = hero.ch;
-    const ch = createMob(spec.kind);
+    const ch = createMob(spec.kind, getHeroLook(model));
     ch.root.rotation.order = 'YXZ';
     ch.root.position.copy(old.root.position);
     ch.root.rotation.copy(old.root.rotation);

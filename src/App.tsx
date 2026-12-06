@@ -13,6 +13,8 @@ import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { MissionPanel } from './components/MissionPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { GfxBugPanel } from './components/GfxBugPanel';
+import { Lobby } from './components/Lobby';
+import type { LobbyStage } from './story/LobbyStage';
 import { EPISODES, getEpisode } from './story/episodes';
 import { CITY_MISSIONS, CITY_ROAM_ID, cityRoamEpisode } from './story/episodeCityFree';
 import type { Episode } from './story/types';
@@ -37,6 +39,8 @@ export default function App() {
 
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [engine, setEngine] = useState<GameEngine | null>(null);
+  /** The Lobby's podium while the Lobby is open. */
+  const [lobbyStage, setLobbyStage] = useState<LobbyStage | null>(null);
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
   /** True while a City episode is played (the optional mission panel is shown). */
   const [cityMode, setCityMode] = useState(false);
@@ -112,6 +116,7 @@ export default function App() {
     audioManagerRef.current.ensureContext();
     audioManagerRef.current.playUIClick();
     lastEpisodeRef.current = episodeId;
+    setLobbyStage(null);
     setCityMode(episode.scene === 'city');
     setMissionId(CITY_MISSIONS.some((m) => m.id === episodeId) ? episodeId : null);
     setStoryUi(EMPTY_UI);
@@ -137,6 +142,22 @@ export default function App() {
       onWorld: (world) => setStoryUi((u) => ({ ...u, world })),
     });
     setGameState('STORY');
+  }, []);
+
+  /** The Lobby: the profile screen (character, outfit, car). */
+  const handleOpenLobby = useCallback(() => {
+    if (!engineRef.current || !audioManagerRef.current) return;
+    audioManagerRef.current.ensureContext();
+    audioManagerRef.current.playUIClick();
+    setLobbyStage(engineRef.current.startLobby());
+    setGameState('LOBBY');
+  }, []);
+
+  const handleCloseLobby = useCallback(() => {
+    audioManagerRef.current?.playUIClick();
+    engineRef.current?.endLobby();
+    setLobbyStage(null);
+    setGameState('TITLE');
   }, []);
 
   const handleExitStory = useCallback(() => {
@@ -168,8 +189,10 @@ export default function App() {
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full h-[100dvh] z-0" />
 
       {gameState === 'TITLE' && (
-        <MenuFlow onStartStory={handleStartStory} onOpenSettings={() => setIsSettingsOpen(true)} />
+        <MenuFlow onStartStory={handleStartStory} onOpenSettings={() => setIsSettingsOpen(true)} onOpenLobby={handleOpenLobby} />
       )}
+
+      {gameState === 'LOBBY' && lobbyStage && <Lobby stage={lobbyStage} onBack={handleCloseLobby} onPlay={() => handleStartStory('city-free')} />}
 
       {gameState === 'STORY' && (
         <StoryHUD

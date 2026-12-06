@@ -10,6 +10,7 @@ import { PlaneMission } from './PlaneMission';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
 import type { SavedGame } from '../game/saveGame';
+import { getCarChoice } from './profile';
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -149,7 +150,7 @@ export class CityDirector extends StoryDirector {
       own.position.set(s.car.x, own.position.y, s.car.z);
       own.rotation.y = s.car.h;
       own.visible = true;
-      d.parkedCars.push({ group: own, x: s.car.x, z: s.car.z, h: s.car.h, style: 'sedan' });
+      d.parkedCars.push({ group: own, x: s.car.x, z: s.car.z, h: s.car.h, style: getCarChoice().style });
     }
   }
 

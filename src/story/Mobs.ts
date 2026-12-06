@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { MobKind } from './types';
-import { createHumanModel, type HumanOptions } from './HumanModel';
+import { createHumanModel, type HumanLook, type HumanOptions } from './HumanModel';
 
 /** Tiny blocky animals and the creeper. Same driving API as PlayerCharacter, so the story treats them alike. */
 export interface Body {
@@ -63,9 +63,10 @@ export function isQuadMob(kind: MobKind | undefined): boolean {
   return !!kind && (!!HUMANS[kind] || !!SPECS[kind]);
 }
 
-export function createMob(kind: MobKind): Body {
+/** `look` dresses a human kind (the hero's dress from the Lobby); it replaces the kind's own look. */
+export function createMob(kind: MobKind, look?: HumanLook): Body {
   const human = HUMANS[kind];
-  if (human) return createHumanModel(human);
+  if (human) return createHumanModel(look ? { ...human, look } : human);
   const spec = SPECS[kind]!;
   const root = new THREE.Group();
   const model = new THREE.Group();

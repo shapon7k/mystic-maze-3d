@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Car, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, X } from 'lucide-react';
+import { ArrowLeft, Car, ChevronDown, ChevronRight, Info, Play, ShieldAlert, Settings as SettingsIcon, User, X } from 'lucide-react';
 import { EPISODES } from '../story/episodes';
 import type { Episode } from '../story/types';
 
@@ -16,6 +16,7 @@ const GAME_NAME = 'GTA 6 in Blocks world';
 interface MenuFlowProps {
   onStartStory: (episodeId: string) => void;
   onOpenSettings: () => void;
+  onOpenLobby: () => void;
 }
 
 // The splash screen is shown once per app launch, not every time the player returns to the menu
@@ -65,9 +66,10 @@ const SplashScreen: React.FC<{ onContinue: () => void }> = ({ onContinue }) => {
 /** Screen 2: main menu */
 const MainMenuScreen: React.FC<{
   onCity: () => void;
+  onLobby: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ onCity, onSettings, onAbout }) => (
+}> = ({ onCity, onLobby, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -85,6 +87,10 @@ const MainMenuScreen: React.FC<{
       <button type="button" className="mm-btn mm-primary" onClick={onCity}>
         <Car />
         <span>Play City</span>
+      </button>
+      <button type="button" className="mm-btn" onClick={onLobby}>
+        <User />
+        <span>Lobby</span>
       </button>
       <button type="button" className="mm-btn" onClick={onSettings}>
         <SettingsIcon />
@@ -204,7 +210,7 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings, onOpenLobby }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -222,6 +228,7 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ onStartStory, onOpenSettings
         {screen === 'menu' && (
           <MainMenuScreen
             onCity={() => onStartStory('city-free')}
+            onLobby={onOpenLobby}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
           />

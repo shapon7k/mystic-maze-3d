@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type GameState = 'TITLE' | 'STORY';
+export type GameState = 'TITLE' | 'STORY' | 'LOBBY';
 
 export interface GameSettings {
   lookSensitivity: number;  // 0.5 to 2.5
