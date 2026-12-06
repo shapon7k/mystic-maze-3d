@@ -18,8 +18,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 
 | Topic | File |
 | --- | --- |
-| Story / mission script (cut-scenes, dialogue) | [Story/city-courier.md](Story/city-courier.md) |
-| The four missions and free roam | [Docs/city-missions.md](Docs/city-missions.md) |
+| Game mode: free roam, Continue / New Game, what is saved | [Docs/game-mode.md](Docs/game-mode.md) |
 | GTA-style systems: stars, police, cash, delivery, weather, helicopter | [Docs/gta-systems.md](Docs/gta-systems.md) |
 | The School block | [Docs/city-school-map.md](Docs/city-school-map.md) |
 | Human character and walk / run animation clips | [Docs/human-model.md](Docs/human-model.md) |
@@ -34,12 +33,12 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 | Asset pack notes | [Docs/assets-pack/README.md](Docs/assets-pack/README.md) |
 | Rules for AI sessions and contributors | [AI_CONTEXT.md](AI_CONTEXT.md) |
 
-**Legacy (Minecraft story mode, not in the City build):** [Docs/open-world.md](Docs/open-world.md) (Emerald Realm), [Docs/combat-system.md](Docs/combat-system.md), [Docs/multiplayer-plan.md](Docs/multiplayer-plan.md) (plan only).
+**Legacy (the old missions and Minecraft story mode, not in the game any more):** [Story/city-courier.md](Story/city-courier.md) (old mission script), [Docs/city-story-bible.md](Docs/city-story-bible.md) (story proposal), [Docs/open-world.md](Docs/open-world.md) (Emerald Realm), [Docs/combat-system.md](Docs/combat-system.md), [Docs/multiplayer-plan.md](Docs/multiplayer-plan.md) (plan only).
 
 ## Code map
 
 - `src/story/CityBuilder.ts`: the city (chunk streaming, roads, buildings, traffic, pedestrians, houses, doors, helipad). `SchoolBuilder.ts`: school. `HouseInterior.ts`: walk-in house (doorway, furniture, stairs, first floor).
-- `src/story/CityDirector.ts` (extends `StoryDirector.ts`): the game loop, camera, walking / running, driving, minimap data. `episodeCityFree.ts`: the episode (missions, then `roam`).
+- `src/story/CityDirector.ts` (extends `StoryDirector.ts`): the game loop, camera, walking / running, driving, minimap data. `episodeCityFree.ts`: the episode (no story: straight to `roam`, free roam).
 - `src/story/OpenWorld.ts`: wanted stars, police, cash, delivery job, rain.
 - `src/story/CityModels.ts`: loads the glTF models (house, door, helicopter, BMW, Lambo, garage); `CarModels.ts`: procedural fallback cars; `HumanModel.ts`: the animated human.
 - `src/game/Sounds.ts`: sound registry (City sounds in `src/assets/sounds/city/`).

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SOUNDS, CITY_SOUNDS, CITY_SOUND_FILES, type CitySoundName } from '../src/game/Sounds';
-import { CITY_EXTRA_EPISODES, CITY_SFX } from '../src/story/episodeCityFree';
+import { CITY_SFX } from '../src/story/episodeCityFree';
 import { EPISODES } from '../src/story/episodes';
 import { AudioManager } from '../src/game/AudioManager';
 import type { Beat, Episode } from '../src/story/types';
@@ -10,7 +10,7 @@ import type { Beat, Episode } from '../src/story/types';
 /** The City sound registry (src/game/Sounds.ts) against the folder src/assets/sounds/city/ and the City episodes that play the sounds. */
 const cityDir = fileURLToPath(new URL('../src/assets/sounds/city/', import.meta.url));
 const names = Object.keys(CITY_SOUNDS) as CitySoundName[];
-const allEpisodes: Episode[] = [...EPISODES, ...CITY_EXTRA_EPISODES];
+const allEpisodes: Episode[] = [...EPISODES];
 const sfxNames = (ep: Episode) => ep.beats.filter((b): b is Extract<Beat, { type: 'sfx' }> => b.type === 'sfx').map((b) => b.name);
 
 describe('City sounds: the registry', () => {
@@ -60,42 +60,6 @@ describe('City sounds: the episodes', () => {
   it('CITY_SFX names are City sounds', () => {
     for (const n of Object.values(CITY_SFX)) expect(n in CITY_SOUNDS, n).toBe(true);
   });
-
-  it('Mission 1: the car door and the engine play before the drive, the door again after it, and mission-complete ends it', () => {
-    const ep = CITY_EXTRA_EPISODES.find((e) => e.id === 'city-m1')!;
-    const at = (pred: (b: Beat) => boolean) => ep.beats.findIndex(pred);
-    const drive = at((b) => b.type === 'drive');
-    const sfxAt = (name: string, from = 0) => ep.beats.findIndex((b, i) => i >= from && b.type === 'sfx' && b.name === name);
-    const door = sfxAt(CITY_SFX.carDoor);
-    const engine = sfxAt(CITY_SFX.engine);
-    expect(door).toBeGreaterThanOrEqual(0);
-    expect(engine).toBeGreaterThan(door);
-    expect(engine).toBeLessThan(drive);
-    expect(sfxAt(CITY_SFX.carDoor, drive)).toBeGreaterThan(drive); // stepping out at the school gate
-    expect(sfxAt(CITY_SFX.missionComplete, drive)).toBeGreaterThan(drive);
-  });
-
-  it('Mission 3: the street fight sound plays right before the battle', () => {
-    const ep = CITY_EXTRA_EPISODES.find((e) => e.id === 'city-m3')!;
-    const battle = ep.beats.findIndex((b) => b.type === 'battle');
-    expect(battle).toBeGreaterThan(0);
-    const b = ep.beats[battle - 1];
-    expect(b.type === 'sfx' && b.name).toBe(CITY_SFX.fight);
-  });
-
-  it('every mission ends with the mission-complete sound before free roam', () => {
-    for (const id of ['city-m1', 'city-m2', 'city-m3']) {
-      const ep = CITY_EXTRA_EPISODES.find((e) => e.id === id)!;
-      const roam = ep.beats.findIndex((b) => b.type === 'roam');
-      const done = ep.beats.findIndex((b) => b.type === 'sfx' && b.name === CITY_SFX.missionComplete);
-      expect(done, id).toBeGreaterThanOrEqual(0);
-      expect(done, id).toBeLessThan(roam);
-    }
-  });
-
-  it('the old Unlocked_achievement sound is no longer the mission-complete sound', () => {
-    for (const id of ['city-m1', 'city-m2', 'city-m3']) expect(sfxNames(CITY_EXTRA_EPISODES.find((e) => e.id === id)!)).not.toContain('Unlocked_achievement');
-  });
 });
 
 /** The code that asks for sounds: every name must be registered (a name that is not registered is silent, which is how the car doors went quiet). */
@@ -104,7 +68,7 @@ describe('City sounds: the code', () => {
   const read = (rel: string) => readFileSync(srcDir + rel, 'utf8');
   // old Minecraft sounds that are gone from the repo; the code still asks for them and they stay silent (the cheat blocks, the bow)
   const KNOWN_SILENT = new Set(['bell', 'fire-ball']);
-  const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityBuilder.ts', 'story/PlaneMission.ts', 'story/CityDirector.ts'];
+  const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityBuilder.ts', 'story/CityDirector.ts'];
 
   it('every sound the code plays is registered (or is one of the known silent Minecraft leftovers)', () => {
     for (const f of files) {

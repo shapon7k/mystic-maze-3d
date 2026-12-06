@@ -1,6 +1,6 @@
 # Game mode
 
-The app has ONE mode: **Game mode**, the open city (free roam; Missions are optional from the Missions button at the top of the screen).
+The app has ONE mode: **Game mode**, the open city (free roam from the first second; there is no story and there are no missions: the Missions button, the missions city-m1..m4, the welcome talk and the plane-ring mission were removed).
 The old Story mode (episode list, "Next episode") is gone. Internally the scripted scenes are still run by the `StoryDirector` /
 `CityDirector` classes (the names are historical); the app's screen state is `GameState = 'TITLE' | 'GAME' | 'LOBBY'` (`src/types/game.ts`).
 
@@ -16,7 +16,7 @@ Wherever the game stops (Exit button, home button, phone call, the app is closed
   and when the player leaves to the menu;
 - kept: hero position (in a car or aircraft: the spot of the vehicle, on the ground), camera heading, time of day, cash, wanted stars, and the
   player's own car (the garage car, in the style and paint chosen in the Lobby) if he took it out of the garage;
-- not kept: mission progress (a mission starts again when it is chosen), cars taken from the traffic, the helicopter and the planes (they are back at their places);
+- not kept: cars taken from the traffic, the helicopter and the planes (they are back at their places);
 - no save during a cut-scene (`captureSave()` returns null while the player is not in control) and none outside the city;
 - Continue starts the free-roam episode (`cityRoamEpisode`) at the saved spot and hour (`resumeEpisode`), then `queueSave` puts cash, stars, heading and the car back as
   soon as the free-roam world exists (`CityDirector.update`);

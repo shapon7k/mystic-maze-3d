@@ -12,11 +12,11 @@ The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors
 
 | Name | File | Where it plays |
 | --- | --- | --- |
-| `car-door` | `car-door-opening-walking-on-leaves.mp3` | Getting INTO and OUT OF the car. Free roam: `StoryDirector.beginDrive` (enter and exit). Mission 1: episode beats before the drive and at the school gate |
-| `car-engine-start` | `car-engine-startin.mp3` | The engine starts: free roam when the hero gets in, Mission 1 before the drive |
+| `car-door` | `car-door-opening-walking-on-leaves.mp3` | Getting INTO and OUT OF the car. `StoryDirector.beginDrive` (enter and exit) |
+| `car-engine-start` | `car-engine-startin.mp3` | The engine starts: when the hero gets in |
 | `car-engine-speeding` | `car-engine-speeding.mp3` | The engine LOOP while driving a car: `AudioManager.setEngine(speed)`, pitch and loudness follow the speed (idle to full). Switched off when the hero gets out. Not for the helicopter / plane |
-| `fight` | `fighting-sound-effect.mp3` | Mission 3: right before the street fight |
-| `mission-complete` | `gta-san-andreas-mission-complete-sound-hq.mp3` | End of every mission (Missions 1 to 3 in `episodeCityFree.ts`, Mission 4 in `PlaneMission.ts`) |
+| `fight` | `fighting-sound-effect.mp3` | Fights (reserved: the street-fight mission was removed) |
+| `mission-complete` | `gta-san-andreas-mission-complete-sound-hq.mp3` | Reserved (the missions were removed); `CITY_SFX.missionComplete` |
 | `car-starting` | `car-starting_3yX7REv.mp3` | not used yet (another start-up sound) |
 | `fight-cartoon` | `cartoon-fight-cloud.mp3` | not used yet (the cartoon fight) |
 | `wasted` | `gta-v-death-sound-effect-102.mp3` | not used yet (the hero went down) |
@@ -32,7 +32,6 @@ The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors
 
 ## Cars: who plays what
 
-- Mission 1 (scripted `drive`): the episode plays `car-door` and `car-engine-start` as beats, the drive itself only adds the engine loop.
 - Free roam (the interact button, a parked car, a carjack): `StoryDirector.beginDrive(..., free = true)` plays `car-door` + `car-engine-start`
   when the hero gets in and `car-door` when he gets out; the engine loop runs in both cases (`onEngine` callback, wired in `App.tsx`).
 

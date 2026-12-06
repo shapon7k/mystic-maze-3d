@@ -11,13 +11,12 @@ import { GameState, GameSettings } from './types/game';
 import { clearSave, loadSave, resumeEpisode, SavedGame, writeSave } from './game/saveGame';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
-import { MissionPanel } from './components/MissionPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { GfxBugPanel } from './components/GfxBugPanel';
 import { Lobby } from './components/Lobby';
 import type { LobbyStage } from './story/LobbyStage';
 import { getEpisode } from './story/episodes';
-import { CITY_MISSIONS, CITY_ROAM_ID, cityRoamEpisode } from './story/episodeCityFree';
+import { CITY_ROAM_ID } from './story/episodeCityFree';
 import type { Episode } from './story/types';
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -52,7 +51,6 @@ export default function App() {
   /** True while a City episode is played (the optional mission panel is shown). */
   const [cityMode, setCityMode] = useState(false);
   /** Episode id of the mission the player picked (null in free roam). */
-  const [missionId, setMissionId] = useState<string | null>(null);
   /** A saved game exists: the menu offers Continue. */
   const [hasSave, setHasSave] = useState<boolean>(() => loadSave() !== null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -152,7 +150,6 @@ export default function App() {
     lastEpisodeRef.current = episodeId;
     setLobbyStage(null);
     setCityMode(episode.scene === 'city');
-    setMissionId(CITY_MISSIONS.some((m) => m.id === episodeId) ? episodeId : null);
     setStoryUi(EMPTY_UI);
     engineRef.current.startStory(episode, {
       onDialogue: (dialogue) => setStoryUi((u) => ({ ...u, dialogue })),
@@ -224,21 +221,11 @@ export default function App() {
     engineRef.current?.endStory();
     setStoryUi(EMPTY_UI);
     setCityMode(false);
-    setMissionId(null);
     setHasSave(loadSave() !== null);
     setGameState('TITLE');
   }, [saveNow]);
 
   const handleReplay = useCallback(() => handleStartStory(lastEpisodeRef.current), [handleStartStory]);
-
-  /** "Choose a mission": plays that mission (the city restarts in the mission's own episode). */
-  const handleChooseMission = useCallback((id: string) => handleStartStory(id), [handleStartStory]);
-
-  /** "Close mission": gives the mission up and goes back to free roam, standing where the hero was. */
-  const handleCloseMission = useCallback(() => {
-    const p = engineRef.current?.storyDirector?.heroPosition;
-    handleStartStory(CITY_ROAM_ID, cityRoamEpisode(p ? [p.x, p.z] : undefined));
-  }, [handleStartStory]);
 
   const story = () => engineRef.current?.storyDirector;
 
@@ -284,18 +271,6 @@ export default function App() {
             return next;
           }}
           onReplay={handleReplay}
-        />
-      )}
-
-      {gameState === 'GAME' && cityMode && (
-        <MissionPanel
-          objective={storyUi.objective}
-          freeRoam={storyUi.roam !== null && !storyUi.objective?.startsWith("Mission ")}
-          controlling={storyUi.controlling && !storyUi.end}
-          missions={CITY_MISSIONS}
-          currentId={missionId}
-          onChoose={handleChooseMission}
-          onCloseMission={handleCloseMission}
         />
       )}
 

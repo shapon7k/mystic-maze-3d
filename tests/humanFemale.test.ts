@@ -10,7 +10,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createHumanModel, provideHumanTemplate, type HumanBody } from '../src/story/HumanModel';
 import { createMob, isQuadMob } from '../src/story/Mobs';
 import { EPISODES } from '../src/story/episodes';
-import { CITY_EXTRA_EPISODES } from '../src/story/episodeCityFree';
 
 const CHARACTERS = new URL('../src/assets/models/character/', import.meta.url);
 /** The female model: running.gltf / female.gltf / lena.gltf in any folder under src/assets/models/character (same rule as HumanModel.ts). */
@@ -40,10 +39,6 @@ describe('The story casts women', () => {
     const cast = EPISODES[0].actors;
     const kind = (id: string) => cast.find((a) => a.id === id)!.kind;
     expect(kind('hero')).toBe('human_3d');
-    expect(kind('mia')).toBe('human_3d_f');
-    expect(kind('teacher')).toBe('human_3d_f2');
-    expect(kind('thug1')).toBe('human_3d');
-    for (const ep of CITY_EXTRA_EPISODES) expect(ep.actors.find((a) => a.id === 'mia')!.kind, ep.id).toBe('human_3d_f');
   });
 
   it('createMob builds all the human kinds', () => {
