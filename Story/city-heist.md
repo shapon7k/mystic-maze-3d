@@ -2,6 +2,7 @@
 
 **Status:** story proposal for the City (not playable yet; the game is in free roam, see [../Docs/game-mode.md](../Docs/game-mode.md)).
 **Genre:** open-world crime caper in the GTA style: jobs, chases, heists, rival crews, choices. Stylised block-world, no gore, no real weapons on screen (fists, bats and vehicles; the combat system is in [../Docs/combat-system.md](../Docs/combat-system.md)).
+**Full script (dialogue, camera plan, endings):** [dead-drop-full-story.md](dead-drop-full-story.md).
 **Originality rule:** the genre is borrowed, the story is not. No GTA names, characters, places or scenes. Everything below is original, and there are no Minecraft assets.
 **Heroes:** **Jay** and **Lena** (the player chooses one in the Lobby; the other is the partner on the phone and in the car).
 
