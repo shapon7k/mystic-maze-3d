@@ -1,3 +1,6 @@
+> **CANCELLED (December 2026).** The Story mode idea is cancelled; the plan is Free Roam + Missions, GTA style: `Docs/game-plan.md`.
+> This story bible (City Signals) is kept as history only. Do not extend it and do not write new chapters.
+
 # Block City Rush — City Story Bible
 
 **Story:** City Signals  
