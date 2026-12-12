@@ -19,6 +19,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 | Topic | File |
 | --- | --- |
 | Game mode: free roam, Continue / New Game, what is saved | [Docs/game-mode.md](Docs/game-mode.md) |
+| NPC life script: who is where at which hour (no random roaming) | [Docs/npc-life.md](Docs/npc-life.md) |
 | GTA-style systems: stars, police, cash, delivery, weather, helicopter | [Docs/gta-systems.md](Docs/gta-systems.md) |
 | The School block | [Docs/city-school-map.md](Docs/city-school-map.md) |
 | Human character and walk / run animation clips | [Docs/human-model.md](Docs/human-model.md) |

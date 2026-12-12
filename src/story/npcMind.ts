@@ -74,7 +74,11 @@ export class PedMind {
   private pendingWave = false;
   private readonly rand: () => number;
 
-  constructor(seed: number) {
+  /** `randomWaits: false`: the person never stops at random (the life script decides when he stands). */
+  private readonly randomWaits: boolean;
+
+  constructor(seed: number, opts: { randomWaits?: boolean } = {}) {
+    this.randomWaits = opts.randomWaits ?? true;
     this.rand = mulberry32(seed * 7919 + 13);
     this.friendly = this.rand() < FRIENDLY_SHARE;
   }
@@ -91,7 +95,7 @@ export class PedMind {
   }
 
   /** `heroDist` = metres to the hero, `walkSpeed` = this person's stroll speed. */
-  public update(t: number, heroDist: number, walkSpeed: number): PedPlan {
+  public update(t: number, heroDist: number, walkSpeed: number, standing = true): PedPlan {
     if (Number.isNaN(this.nextWait)) this.nextWait = t + this.between(WAIT_EVERY);
     if (this.state === 'panic' && t >= this.until) {
       this.state = 'flee';
@@ -103,12 +107,12 @@ export class PedMind {
       this.state = 'stroll';
     }
     if (this.state === 'stroll') {
-      if (this.friendly && heroDist < GREET_RANGE && t >= this.nextGreet) {
+      if (this.friendly && standing && heroDist < GREET_RANGE && t >= this.nextGreet) {
         this.state = 'greet';
         this.until = t + GREET_TIME;
         this.nextGreet = t + GREET_COOLDOWN + this.rand() * 20;
         this.pendingWave = true;
-      } else if (t >= this.nextWait) {
+      } else if (this.randomWaits && t >= this.nextWait) {
         if (this.rand() < WAIT_CHANCE) {
           this.state = 'wait';
           this.until = t + this.between(WAIT_FOR);
