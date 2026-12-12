@@ -1,0 +1,81 @@
+# Game plan: Free Roam + Missions, GTA style
+
+Status: **decided by the owner, December 2026.** The Story mode idea is **cancelled**. The game is an open city (free roam) with
+GTA-style missions. This file is the single source for the plan; the other docs describe how the parts work.
+
+## 1. What the game is
+
+One open city (about 576 m square, chunk streaming, day and night, rain, traffic, pedestrians with a daily routine). The player is free from
+the first second: walk, drive, fly, earn cash, get chased by the police. **Missions** are optional jobs that start from a marker on the map,
+are short, give cash, and always drop the player back into the open city. There is no story arc, no chapters and no plot that forces the
+player anywhere.
+
+## 2. Pillar 1: Free roam (what exists)
+
+| Part | Where it is described |
+| --- | --- |
+| City, chunks, traffic, pedestrians, weather, day and night | `Docs/open-world.md`, `Docs/gta-systems.md` |
+| Wanted stars, police, busted, carjack, cash | `Docs/gta-systems.md` |
+| Daily life of the citizens | `Docs/npc-life.md`, `Docs/npc-animations.md` |
+| Helicopter, plane, airport | `Docs/gta-systems.md`, `Docs/airport.md` |
+| Car Garage, walk-in houses, School | `Docs/door-model.md`, `Docs/house-camera.md`, `Docs/city-school-map.md` |
+| Lobby (character, outfit, car) | `Docs/lobby.md` |
+| Save and Continue | `Docs/game-mode.md` |
+
+Rules for free roam: go anywhere from the first second, no invisible walls, death or being busted is never a hard fail (fine and back to
+the start), the game saves itself, and the world stays open after every mission.
+
+## 3. Pillar 2: Missions (GTA style)
+
+Defaults for new missions (change them here first, then in the code):
+
+1. **Start:** a marker (ring) on the map and the minimap, like the Courier Depot ring. Walk or drive into it to start. Missions can be done in any
+   order and skipped.
+2. **One active mission at a time.** One clear objective on screen, with a marker for it. The city keeps running (traffic, wanted stars).
+3. **Briefing:** one or two short lines at most, never a long unskippable scene. Control comes back at once.
+4. **Reward:** cash when the mission is done.
+5. **Fail:** caught, busted, out of time, or the mission car destroyed. The mission ends with a short message and can be started again from its
+   marker. No other punishment than the existing busted fine.
+6. **Ends in free roam:** the player is never stuck in a mission and nothing is locked behind a mission.
+7. **Mission types** (reuse what exists): delivery, drive to a place, chase (cars follow you), street fight, helicopter or plane flight; planned: race
+   checkpoints, collect items, escort.
+8. **Data first:** a mission is data (id, title, start spot, objectives, reward, fail rules) built from the existing beats (`drive`, `battle`, `roam`,
+   `control`, `checkpoint`). Every mission needs a headless play test (see `tests/deadDropPlay.test.ts`, `tests/missions.test.ts`): reachable, completable,
+   fails and retries correctly.
+
+## 4. Status
+
+| Item | State |
+| --- | --- |
+| Free roam, wanted, police, cash, vehicles, weather, NPC life | done |
+| Delivery job (Courier Depot ring, yellow marker, timer, pay by distance) | done |
+| Chase, ledger visit and street fight jobs (code of Dead Drop jobs 1 to 4) | in the code (see section 6) |
+| Save and Continue, Lobby | done |
+| Missions on the map (markers, one active mission, reward, fail and retry) as a general system | planned |
+| More mission types (race, collect, escort), shops / ATM, bikes, districts | planned |
+
+## 5. Cancelled
+
+- **Story mode** in every form: chapters, a plot with named villains, long cut-scenes, "Next episode".
+- `Docs/city-story-bible.md` (City Signals) and `Docs/dead-drop-act1.md` / `Story/dead-drop-full-story.md` (Dead Drop): kept as history only. Do not
+  extend them and do not write new story chapters.
+- The old Minecraft story mode already lives in the `minecraft-story` branch.
+
+## 6. Open decision (owner)
+
+The code of the Dead Drop story is still in the game: `src/story/episodeDeadDrop.ts`, the menu button **Story: Dead Drop**, the story job and flags
+in the save. Choose one:
+
+- **A. Remove it** (menu button, episode, save fields, tests).
+- **B. Keep the four jobs as ordinary missions:** drop the plot (names, ledger scene dialogue, flags), give each job a map marker and a cash reward.
+
+Nothing is removed until this is decided.
+
+## 7. Rules for new work
+
+- New features are part of free roam or of a mission. No new story, chapters or cut-scene plots.
+- City map assets: no Minecraft/Mojang assets, only own or CC0/licensed ones (`AI_CONTEXT.md`).
+- Family-friendly: "GTA style" means freedom of play and the structure (open city, wanted stars, missions), not the content. No gore, no real brands, no
+  realistic weapons.
+- It has to run on a phone: cap NPCs and cars, merge meshes, keep the draw calls low.
+- Behaviour changes and their tests go in the same commit. Run `npm test` before trusting a result.

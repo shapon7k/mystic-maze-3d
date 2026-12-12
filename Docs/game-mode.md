@@ -1,6 +1,7 @@
 # Game mode
 
-The app has ONE mode: **Game mode**, the open city (free roam from the first second; there is no story and there are no missions: the Missions button, the missions city-m1..m4, the welcome talk and the plane-ring mission were removed).
+The app has ONE mode: **Game mode**, the open city: free roam from the first second, with GTA-style missions (the plan: `Docs/game-plan.md`).
+There is no story mode (cancelled). Today the open city has the delivery job; the general missions system (map markers, reward, fail and retry) is planned.
 The old Story mode (episode list, "Next episode") is gone. Internally the scripted scenes are still run by the `StoryDirector` /
 `CityDirector` classes (the names are historical); the app's screen state is `GameState = 'TITLE' | 'GAME' | 'LOBBY'` (`src/types/game.ts`).
 

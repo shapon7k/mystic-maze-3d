@@ -1,3 +1,7 @@
+> **CANCELLED (December 2026).** The Story mode idea is cancelled; the plan is Free Roam + Missions, GTA style: `Docs/game-plan.md`.
+> This document and its code (`episodeDeadDrop.ts`, the menu button **Story: Dead Drop**) are kept as history until the owner decides to remove them or
+> keep the four jobs as plain missions (open decision in `Docs/game-plan.md`, section 6). Do not extend it.
+
 # Dead Drop, Act 1 (playable)
 
 The first four jobs of [Story/dead-drop-full-story.md](../Story/dead-drop-full-story.md) are in the game: the main menu button **Story: Dead Drop** starts them (episode `dead-drop-1`, file `src/story/episodeDeadDrop.ts`). After the act the game goes on in free roam. Play / Continue / New Game stay the open-world game.
