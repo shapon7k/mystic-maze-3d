@@ -33,7 +33,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 | Asset pack notes | [Docs/assets-pack/README.md](Docs/assets-pack/README.md) |
 | Rules for AI sessions and contributors | [AI_CONTEXT.md](AI_CONTEXT.md) |
 
-**Legacy (the old missions and Minecraft story mode, not in the game any more):** [Story/city-courier.md](Story/city-courier.md) (old mission script), and the new proposal [Story/city-heist.md](Story/city-heist.md) and its full script with dialogue and camera plan [Story/dead-drop-full-story.md](Story/dead-drop-full-story.md) ("Dead Drop", crime-caper story, not playable yet), [Docs/city-story-bible.md](Docs/city-story-bible.md) (story proposal), [Docs/open-world.md](Docs/open-world.md) (Emerald Realm), [Docs/combat-system.md](Docs/combat-system.md), [Docs/multiplayer-plan.md](Docs/multiplayer-plan.md) (plan only).
+**Legacy (the old missions and Minecraft story mode, not in the game any more):** [Story/city-courier.md](Story/city-courier.md) (old mission script), and the new proposal [Story/city-heist.md](Story/city-heist.md) and its full script with dialogue and camera plan [Story/dead-drop-full-story.md](Story/dead-drop-full-story.md); Act 1 is playable: [Docs/dead-drop-act1.md](Docs/dead-drop-act1.md) ("Dead Drop", crime-caper story, not playable yet), [Docs/city-story-bible.md](Docs/city-story-bible.md) (story proposal), [Docs/open-world.md](Docs/open-world.md) (Emerald Realm), [Docs/combat-system.md](Docs/combat-system.md), [Docs/multiplayer-plan.md](Docs/multiplayer-plan.md) (plan only).
 
 ## Code map
 

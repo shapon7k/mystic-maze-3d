@@ -22,6 +22,8 @@ interface MenuFlowProps {
   onNewGame: () => void;
   onOpenSettings: () => void;
   onOpenLobby: () => void;
+  /** Story: Dead Drop, Act 1 (episode 'dead-drop-1'). */
+  onStory?: () => void;
 }
 
 // The splash screen is shown once per app launch, not every time the player returns to the menu
@@ -93,7 +95,8 @@ const MainMenuScreen: React.FC<{
   onLobby: () => void;
   onSettings: () => void;
   onAbout: () => void;
-}> = ({ hasSave, onPlay, onContinue, onNewGame, onLobby, onSettings, onAbout }) => (
+  onStory?: () => void;
+}> = ({ hasSave, onPlay, onContinue, onNewGame, onLobby, onSettings, onAbout, onStory }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -120,6 +123,12 @@ const MainMenuScreen: React.FC<{
         <button type="button" className="mm-btn mm-primary" onClick={onPlay}>
           <Car />
           <span>Play</span>
+        </button>
+      )}
+      {onStory && (
+        <button type="button" className="mm-btn" onClick={onStory}>
+          <Play />
+          <span>Story: Dead Drop</span>
         </button>
       )}
       <button type="button" className="mm-btn" onClick={onLobby}>
@@ -165,7 +174,7 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue, onNewGame, onOpenSettings, onOpenLobby }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue, onNewGame, onOpenSettings, onOpenLobby, onStory }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -189,6 +198,7 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue,
             onLobby={onOpenLobby}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
+            onStory={onStory}
           />
         )}
         {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}

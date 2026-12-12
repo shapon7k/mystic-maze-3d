@@ -17,6 +17,7 @@ import { Lobby } from './components/Lobby';
 import type { LobbyStage } from './story/LobbyStage';
 import { getEpisode } from './story/episodes';
 import { CITY_ROAM_ID } from './story/episodeCityFree';
+import { DEAD_DROP_ID } from './story/episodeDeadDrop';
 import type { Episode } from './story/types';
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -241,6 +242,7 @@ export default function App() {
           onNewGame={handleNewGame}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenLobby={handleOpenLobby}
+          onStory={() => handleStartStory(DEAD_DROP_ID)}
         />
       )}
 

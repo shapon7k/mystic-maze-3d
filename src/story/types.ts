@@ -105,7 +105,13 @@ export type Beat =
    */
   /** Free roaming that never ends: walk anywhere, get in / out of the car near `car.at` with the interact button. */
   | { type: 'roam'; objective: string; car: { at: Vec2; yaw?: number; color?: number; prop?: string } }
-  | { type: 'drive'; objective: string; car: { at: Vec2; yaw?: number; color?: number; /** Scene prop (a parked copy of the car) hidden when the drive starts. */ prop?: string }; goals: { id: string; label: string; at: Vec2; radius: number }[]; ordered?: boolean }
+  | { type: 'drive'; objective: string; car: { at: Vec2; yaw?: number; color?: number; /** Scene prop (a parked copy of the car) hidden when the drive starts. */ prop?: string }; goals: { id: string; label: string; at: Vec2; radius: number; /** Shown as a toast when this goal is reached (a line of the passenger). */ line?: string }[]; ordered?: boolean;
+      /** Pursuing cars (the Dead Drop chase): they start at `at`, drive after the hero's car at `speed` m/s and slow it down when they touch it. They vanish when the drive ends. */
+      /** Take the car the last `drive` left parked (same car, same place) instead of a new one. */
+      again?: boolean;
+      chasers?: { at: Vec2; speed?: number; color?: number }[];
+      /** Lines of the passenger shown as toasts now and then while driving (one every `every` seconds, in order, then again). */
+      lines?: { every?: number; text: string[] } }
   | { type: 'explore'; objective: string; goals: { id: string; label: string; at: Vec2; radius: number }[]; foes?: { id: string; hits?: number; ranged?: boolean; cry?: string }[]; aggro?: number }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
   | { type: 'defeat'; who: string }

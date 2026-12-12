@@ -1505,7 +1505,7 @@ export class StoryDirector {
     const hero = this.actors.get('hero');
     if (!hero) return () => true;
     this.cb.onDialogue?.(null);
-    const reuse = free ? this.roamCar : null;
+    const reuse = free ? this.roamCar : beat.again ? this.parkedCars.pop() ?? null : null;
     let car: THREE.Group;
     if (reuse) car = reuse.group;
     else {
@@ -1545,6 +1545,16 @@ export class StoryDirector {
       this.scene.add(grp);
       return { ...g, done: false, grp };
     });
+    // pursuing cars (the Dead Drop chase): plain dark cars that follow the hero's car
+    const chasers = (beat.chasers ?? []).map((c) => {
+      const parts = createVehicle(c.color ?? 0x15151a, 'sedan');
+      this.flyDisposables.push(...parts.geometries, ...parts.materials);
+      parts.group.position.set(c.at[0], 0, c.at[1]);
+      this.scene.add(parts.group);
+      return { g: parts.group, x: c.at[0], z: c.at[1], h: 0, v: 0, top: c.speed ?? 12 };
+    });
+    let lineT = beat.lines ? 3 : 1e9;
+    let lineI = 0;
     const current = () => {
       if (ordered) return goals.findIndex((g) => !g.done);
       let best = -1;
@@ -1744,12 +1754,40 @@ export class StoryDirector {
       this.yaw += angleDiff(h, this.yaw) * Math.min(1, dt * 3.2);
       this.pitch = air ? 0.38 : 0.3;
 
+      for (const c of chasers) {
+        // steer toward the hero's car, ease up to the top speed and stay a car length behind (a touch slows the hero down)
+        const dx = cx - c.x;
+        const dz = cz - c.z;
+        const d = Math.hypot(dx, dz);
+        const want = Math.atan2(-dx, -dz);
+        c.h += angleDiff(want, c.h) * Math.min(1, dt * 2.4);
+        c.v += (Math.min(c.top, d * 0.9 + 4) - c.v) * Math.min(1, dt * 1.5);
+        c.x += -Math.sin(c.h) * c.v * dt;
+        c.z += -Math.cos(c.h) * c.v * dt;
+        c.g.position.set(c.x, 0, c.z);
+        c.g.rotation.y = c.h;
+        const wheels = c.g.userData.wheels as THREE.Object3D[] | undefined;
+        if (wheels) for (const w of wheels) w.rotation.x += (c.v * dt) / 0.34;
+        if (d < 3 && bumpCd <= 0 && Math.abs(speed) > 1) {
+          speed *= 0.6;
+          bumpCd = 0.8;
+          this.cb.onSfx?.('hit_sound', 0.6);
+        }
+      }
+      if (beat.lines) {
+        lineT -= dt;
+        if (lineT <= 0) {
+          this.cb.onToast?.(beat.lines.text[lineI % beat.lines.text.length]);
+          lineI++;
+          lineT = beat.lines.every ?? 12;
+        }
+      }
       for (const g of goals) {
         if (g.done || !g.grp.visible) continue;
         if (Math.hypot(cx - g.at[0], cz - g.at[1]) > g.radius) continue;
         g.done = true;
         this.cb.onSfx?.('Unlocked_achievement', 0.7);
-        this.cb.onToast?.('Reached: ' + g.label);
+        this.cb.onToast?.(g.line ?? 'Reached: ' + g.label);
         showMarkers();
         this.cb.onObjective?.(objective());
       }
@@ -1791,6 +1829,7 @@ export class StoryDirector {
         hero.ch.setFacing(Math.atan2(-sx, -sz));
         this.cb.onEngine?.(null);
         if (free) this.cb.onSfx?.(CAR_SOUNDS.door, 0.8); // stepping out in free roam (a mission plays its own door sound as a beat)
+        for (const c of chasers) this.scene.remove(c.g);
         goals.forEach((g) => {
           this.scene.remove(g.grp);
           g.grp.children.forEach((c) => {
