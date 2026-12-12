@@ -16,6 +16,8 @@ import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider
 import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
 import { PedMind, SCARE_RADIUS, NpcMood } from './npcMind';
 import { CITIZENS, Citizen, lifeAt, WALK_SPEED } from './npcLife';
+import { PLACES, isPlaceCell, placeEntry } from './cityPlaces';
+import { buildPlaces } from './PlacesBuilder';
 import { getCarChoice } from './profile';
 
 /**
@@ -31,6 +33,8 @@ import { getCarChoice } from './profile';
  * for the other one, and two bodies that still touch are pulled apart (so one car never sits inside another in a traffic jam).
  * Pedestrians are clones of the main character (the realistic human, HumanModel.ts), not blocky figures.
  * The AIRPORT (AirportBuilder.ts) lies on the south edge of the map: it replaces 8 blocks, covers the avenues under it and has permanent colliders.
+ * The four PLACES that do something (cityPlaces.ts, PlacesBuilder.ts: Hospital, Police Station, Clothing Store, Safe House) each stand on their own
+ * block: always built, solid, and marked on the minimap (their entry rings are where the player uses them).
  */
 /** The helipad block (cell 0,-1): the helicopter stands at `pad`. */
 /** The propeller plane: parked on the Airport runway, nose toward +X (heading as used by the scene: forward = (-sin h, -cos h)). */
@@ -242,6 +246,10 @@ export function buildCity(): Village {
   }
   // airport: terminal, tower, hangar, trucks, planes and trees are solid from the start (the model itself loads in the background below)
   colliders.push(...airportColliders());
+  // the four places that do something (Hospital, Police Station, Clothing Store, Safe House): always built, solid from the start
+  const places = buildPlaces(CURB);
+  group.add(places.group);
+  colliders.push(...places.colliders);
   const permanent = colliders.length;
 
   // ---- chunks (one road cell each) ----
@@ -485,6 +493,8 @@ export function buildCity(): Village {
         tower(ix0, iz0, ix1, iz1, false);
       } else if (isSite(CITY_SITES.shop)) {
         tower(ix0, iz0, ix1, iz1, true);
+      } else if (isPlaceCell(i, j)) {
+        // Hospital, Police Station, Clothing Store or Safe House (cityPlaces.ts, PlacesBuilder.ts): the building is always built, so no random buildings here
       } else if (!heliBlock && !(bz1 > PLANE.at[1] - 9 && bz0 < PLANE.at[1] + 9)) {
         // every other block (not the row of the Airport runway: the plane takes off along it and stays clear of buildings): Low Poly City Kit buildings (KitCity.ts), their colliders and minimap rectangles
         kit = kitBlockPlan(i, j, cxm, czm, downtown);
@@ -543,6 +553,7 @@ export function buildCity(): Village {
       floorRects.push(...c.floors);
     });
     mapBuildings.push(...airportRects()); // the airport's terminal, tower and hangar are always on the minimap
+    mapBuildings.push(...places.rects); // so are the four places
   };
   let lastCi = Number.NaN;
   let lastCj = Number.NaN;
@@ -890,6 +901,11 @@ export function buildCity(): Village {
       { id: 'garage', label: 'Car Garage', x: GARAGE.center[0], z: GARAGE.center[1], icon: '\u{1F697}' },
       { id: 'helipad', label: 'Helipad', x: HELI.pad[0], z: HELI.pad[1], icon: '\u{1F681}' },
       { id: 'plane', label: 'Plane', x: PLANE.at[0], z: PLANE.at[1], icon: '\u2708' },
+      // Hospital, Police Station, Clothing Store, Safe House: marked at the ring in front of their door
+      ...PLACES.map((p) => {
+        const [x, z] = placeEntry(p);
+        return { id: p.id, label: p.label, x, z, icon: p.icon };
+      }),
     ],
     heightAt(x: number, z: number) {
       // inside a walk-in house (and on its door step) the player stands on the house floor
@@ -942,6 +958,7 @@ export function buildCity(): Village {
       const dt = Number.isFinite(doorT) ? Math.min(0.1, Math.max(0, t - doorT)) : 0;
       doorT = t;
       updateDoors(dt);
+      places.update(t);
       placeCars(t);
       movePeds(t);
     },
@@ -955,6 +972,7 @@ export function buildCity(): Village {
         c.materials.forEach((m) => m.dispose());
       });
       peds.forEach((p) => p.body.dispose());
+      places.dispose();
     },
   };
 }
