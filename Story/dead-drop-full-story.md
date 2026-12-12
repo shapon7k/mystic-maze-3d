@@ -1,7 +1,5 @@
 # Dead Drop: full story, dialogue and camera plan
 
-Dec 11, 2026 · @Joynul
-
 ## Overview
 
 **Dead Drop is a 12-job crime caper in which two couriers, Jay and Lena, try to get one stolen ledger to the press in 48 hours while three powers hunt them across Block City.** The story is original: it borrows the genre of open-world crime games, not any name, character or scene from them. It uses no Minecraft assets. Fights use fists and bats only, with no blood, so it stays safe for the mobile release.
