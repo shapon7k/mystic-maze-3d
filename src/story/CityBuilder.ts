@@ -601,6 +601,8 @@ export function buildCity(): Village {
       }
     }
   }
+  /** True when (x, z) lies outside the walkable map (the perimeter wall at +-bounds): traffic and pedestrians are never shown or counted there. */
+  const outsideMap = (x: number, z: number, margin = 2) => Math.abs(x) > CITY.bounds - margin || Math.abs(z) > CITY.bounds - margin;
   const movers: { x: number; z: number; r: number }[] = slots.map(() => ({ x: 0, z: 0, r: 2.2 }));
   // once the glTF cars have arrived the sedan / sports traffic cars become the BMW- / Lamborghini-style models
   void preloadCarModels().then(() => {
@@ -676,7 +678,7 @@ export function buildCity(): Village {
       if (live && waited[n] < 5) {
         for (let m = 0; m < slots.length; m++) {
           // (a car that is hidden inside the airport does not count: nobody queues behind a car they cannot see)
-          if (m === n || t < takenUntil[m] || inAirport(trafficPos[m].x, trafficPos[m].z, 4)) continue;
+          if (m === n || t < takenUntil[m] || inAirport(trafficPos[m].x, trafficPos[m].z, 4) || outsideMap(trafficPos[m].x, trafficPos[m].z, 4)) continue;
           const rx = trafficPos[m].x - px;
           const rz = trafficPos[m].z - pz;
           const mfx = -Math.sin(heads[m]);
@@ -706,7 +708,7 @@ export function buildCity(): Village {
       ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
       delay[n] += (1 - ease[n]) * dt;
       waited[n] = ease[n] < 0.05 ? waited[n] + dt : Math.max(0, waited[n] - dt * 2);
-      const gone = !live || inAirport(px, pz, 4); // inside the airport the avenues are under its ground: the car is not shown (and is no obstacle)
+      const gone = !live || inAirport(px, pz, 4) || outsideMap(px, pz, 4); // inside the airport the avenues are under its ground: the car is not shown (and is no obstacle)
       s.car.visible = !gone;
       movers[n].x = gone ? 1e6 : px;
       movers[n].z = gone ? 1e6 : pz;
@@ -758,7 +760,7 @@ export function buildCity(): Village {
       pedPos[pi].x = x;
       pedPos[pi].z = z;
       const alive = t >= pedDownUntil[pi];
-      const near = Math.hypot(x - fx, z - fz) < 90 && !inAirport(x, z, 2);
+      const near = Math.hypot(x - fx, z - fz) < 90 && !inAirport(x, z, 2) && !outsideMap(x, z, 3);
       p.body.root.visible = alive && near;
       if (alive && near) {
         const plan = minds[pi].update(t, Math.hypot(x - fx, z - fz), speed);
@@ -898,12 +900,12 @@ export function buildCity(): Village {
       chunks.forEach((c) => c.lamps.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
       return out;
     },
-    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) })),
+    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) && !outsideMap(p.x, p.z, 4) })),
     jackCar(i: number) {
       takenUntil[i] = nowT + 40;
       scareNear(trafficPos[i].x, trafficPos[i].z);
     },
-    peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] && !inAirport(p.x, p.z, 2) })),
+    peds: () => pedPos.map((p, i) => ({ x: p.x, z: p.z, live: nowT >= pedDownUntil[i] && !inAirport(p.x, p.z, 2) && !outsideMap(p.x, p.z, 3) })),
     hitPed(i: number) {
       pedDownUntil[i] = nowT + 25;
       scareNear(pedPos[i].x, pedPos[i].z);
