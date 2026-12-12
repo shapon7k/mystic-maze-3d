@@ -275,6 +275,18 @@ export class StoryDirector {
     sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 120;
     this.sun.shadow.bias = -0.0004;
     this.scene.add(this.sun);
+    this.heroLamp = new THREE.SpotLight(0xffe2b0, 0, 26, 0.75, 0.7, 1.3);
+    this.heroLamp.castShadow = true;
+    this.heroLamp.shadow.mapSize.set(512, 512);
+    this.heroLamp.shadow.bias = -0.0006;
+    this.heroLamp.visible = false;
+    this.scene.add(this.heroLamp, this.heroLamp.target);
+    for (let i = 0; i < 4; i++) {
+      const pl = new THREE.PointLight(0xffd59a, 0, 24, 1.5);
+      pl.visible = false;
+      this.streetLights.push(pl);
+      this.scene.add(pl);
+    }
     this.moon = new Moon(episode.moonPhase ?? 0.5);
     this.scene.add(this.moon.sprite);
 
@@ -395,6 +407,11 @@ export class StoryDirector {
   private carOverride: { color: number; style: CarStyle } | null = null;
   private pendingChoice: ((i: number) => void) | null = null;
   private minLight = 0;
+  /** Night lights: a warm spotlight over the hero (his own light and shadow) and four lights that hop to the nearest street lamps. */
+  private heroLamp!: THREE.SpotLight;
+  private streetLights: THREE.PointLight[] = [];
+  private lampT = 0;
+  private nightOn = false;
   private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' | 'plane' } | null = null;
   private heliUsed = false;
   private planeUsed = false;
@@ -512,6 +529,7 @@ export class StoryDirector {
     if (hero) this.cheats.update(this.time, hero.x, hero.z, this.controlling);
     this.moon.update(this.hour, this.camera);
     this.updateSky(dt);
+    this.updateNightLights(dt);
     this.updateFootsteps();
     this.poseAll(dt);
     this.updateCamera(dt);
@@ -599,6 +617,36 @@ export class StoryDirector {
       this.hemi.intensity *= 1 - 0.25 * rain;
       this.sun.intensity *= 1 - 0.5 * rain;
     }
+  }
+
+  /** At night: a warm light over the hero (soft shadow under him) and lit street lamps around him; off by day. */
+  private updateNightLights(dt: number) {
+    const hero = this.actors.get('hero');
+    if (!hero || this.hour === null) return;
+    const dark = Math.max(0, Math.min(1, (0.6 - this.sun.intensity) / 0.45));
+    const on = dark > 0.02;
+    if (on !== this.nightOn) {
+      this.nightOn = on;
+      this.heroLamp.visible = on;
+      this.streetLights.forEach((l) => (l.visible = on));
+    }
+    if (!on) return;
+    const rain = this.world?.rain ?? 0;
+    this.heroLamp.intensity = 90 * dark * (1 - 0.3 * rain);
+    this.heroLamp.position.set(hero.x + 1.5, 8.5, hero.z + 3);
+    this.heroLamp.target.position.set(hero.x, 0.8, hero.z);
+    this.lampT -= dt;
+    if (this.lampT > 0) {
+      this.streetLights.forEach((l) => (l.intensity = 28 * dark));
+      return;
+    }
+    this.lampT = 0.5;
+    const lamps = (this.village.lamps?.(hero.x, hero.z, 50) ?? []).sort((a, b) => Math.hypot(a[0] - hero.x, a[1] - hero.z) - Math.hypot(b[0] - hero.x, b[1] - hero.z));
+    this.streetLights.forEach((l, i) => {
+      const lamp = lamps[i];
+      l.intensity = lamp ? 28 * dark : 0;
+      if (lamp) l.position.set(lamp[0], 4.4, lamp[1]);
+    });
   }
 
   private updateSky(dt: number) {

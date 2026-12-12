@@ -246,7 +246,7 @@ export function buildCity(): Village {
   // ---- chunks (one road cell each) ----
   type HouseSpot = { x: number; z: number; yaw: number };
   type Floor = AabbCollider & { y: number };
-  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; roofs: { spot: HouseSpot; meshes: THREE.Object3D[] }[]; housed: boolean; doors: HouseDoor[]; floors: Floor[]; garage: boolean; kit: KitPlacement[]; kitBuilt?: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
+  type Chunk = { group: THREE.Group; geos: THREE.BufferGeometry[]; colliders: AabbCollider[]; rects: number[][]; houses: HouseSpot[]; roofs: { spot: HouseSpot; meshes: THREE.Object3D[] }[]; housed: boolean; doors: HouseDoor[]; floors: Floor[]; garage: boolean; kit: KitPlacement[]; lamps: [number, number][]; kitBuilt?: boolean; garageModel?: THREE.Object3D; shell?: { part: THREE.Object3D; side: ShellSide }[]; roofY?: number };
   /** One animated front door: opens when the hero walks up, closes behind him (assets/city/door, clips Open / Close). */
   type HouseDoor = { mixer: THREE.AnimationMixer; open: THREE.AnimationAction; close: THREE.AnimationAction; isOpen: boolean; cx: number; cz: number; block: AabbCollider };
   const hooks: { sfx?: (name: string, volume?: number) => void } = {};
@@ -378,6 +378,7 @@ export function buildCity(): Village {
     const stat: THREE.BufferGeometry[] = [];
     const walls: THREE.BufferGeometry[] = [];
     const cols: AabbCollider[] = [];
+    const lamps: [number, number][] = [];
     const rects: number[][] = [];
     const houses: HouseSpot[] = [];
     const floors: Floor[] = [];
@@ -496,11 +497,12 @@ export function buildCity(): Village {
       // (well inside the sidewalk, never on the road or the crosswalks); each post is SOLID: a car that drives into it stops
       const lampSpots = garageBlock || airportBlock ? [] : [[bx0 + 1.8, bz0 + 1.8], [bx1 - 1.8, bz0 + 1.8], [bx0 + 1.8, bz1 - 1.8], [bx1 - 1.8, bz1 - 1.8], [cxm, bz0 + 1.8], [bx0 + 1.8, czm]];
       for (const [px, pz] of lampSpots) {
+        lamps.push([px, pz]);
         stat.push(cbox(0.16, 4.2, 0.16, px, CURB + 2.1, pz, 0x3a3d42), cbox(0.5, 0.22, 0.5, px, CURB + 4.3, pz, 0xfff0b8));
         cols.push({ minX: px - 0.25, maxX: px + 0.25, minZ: pz - 0.25, maxZ: pz + 0.25 });
       }
     }
-    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, roofs: [], housed: false, doors: [], floors, garage: garageBlock, kit };
+    const ch: Chunk = { group: new THREE.Group(), geos: [], colliders: cols, rects, houses, roofs: [], housed: false, doors: [], floors, garage: garageBlock, kit, lamps };
     if (walls.length) {
       const m = mergeGeometries(walls, false)!;
       walls.forEach((g) => g.dispose());
@@ -891,6 +893,11 @@ export function buildCity(): Village {
     },
     map: { roads: mapRoads, buildings: mapBuildings },
     movers: () => movers,
+    lamps: (x: number, z: number, r: number) => {
+      const out: [number, number][] = [];
+      chunks.forEach((c) => c.lamps.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
+      return out;
+    },
     traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) })),
     jackCar(i: number) {
       takenUntil[i] = nowT + 40;

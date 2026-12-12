@@ -84,6 +84,8 @@ export interface Village {
   landmarks?: { id: string; label: string; x: number; z: number; icon: string }[];
   /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */
   movers?(): { x: number; z: number; r: number }[];
+  /** City: street-lamp positions within `r` metres of (x, z) (for the night lights). */
+  lamps?(x: number, z: number, r: number): [number, number][];
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
   focus?(x: number, z: number): void;
   /** Set by the director: world sounds (door creak ...). */

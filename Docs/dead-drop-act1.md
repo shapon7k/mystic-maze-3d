@@ -16,6 +16,7 @@ The first four jobs of [Story/dead-drop-full-story.md](../Story/dead-drop-full-s
 **New in the engine** (`src/story/StoryDirector.ts`, `types.ts`, `StoryHUD.tsx`):
 - `drive` can have `chasers` (dark cars that follow and slow the hero's car on a touch), `pursuit` (a meter: it fills while a chaser is within 14 m, drains beyond 25 m; full = "They caught you!" and the chase restarts; all chasers 45 m away for 5 s = "You lost them!"), `lines` (the passenger's hints every N seconds), `again` (take the car the last drive left parked) and a `line` on each goal.
 - `choice` beat: a question with buttons. An option can set a story flag (`StoryDirector.flags`) and the car the next drives use (Job 3: blue sports car for speed or grey sedan). Act 2 uses it for the `deal` and `mia` flags.
+- Night lights (all night scenes, `StoryDirector.updateNightLights`): a warm spotlight over the hero (his own light and a soft shadow) and four point lights that hop to the nearest street lamps (`Village.lamps`); they fade in with the darkness and are off by day. Five lights, so on a weak phone lower the numbers there first.
 - Episode `minLight`: the lowest ambient light, so the night story stays readable.
 
 **Tests:** `tests/deadDrop.test.ts` (data) and `tests/deadDropPlay.test.ts` (headless play: Job 1 drive, the choice, pursuit caught / lost, passenger hints, Jobs 3 and 4 with Lena as hero).
