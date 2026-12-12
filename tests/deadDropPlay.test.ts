@@ -111,4 +111,29 @@ describe('Dead Drop Act 1 plays through', () => {
     step(5);
     expect(d.actors.get('partner').name).toBe('Jay');
   });
+
+  it('Job 4 plays to the end: two fights, the partner\'s car takes out the third, Fang falls, free roam, and the checkpoint says the act is done', () => {
+    const ep = deadDropAct1('male', { fromJob: 4, flags: { car: 'blue' } });
+    const { sd, d, st, until, step } = run(ep);
+    const hero = () => d.actors.get('hero');
+    expect(until(() => st.ctrl && (st.objective ?? '').startsWith('Job 4'))).toBe(true);
+    hero().x = -260 + 9;
+    hero().z = -260 + 15;
+    // the player: walk up to the nearest standing foe and hit him
+    const ids = ['crew1', 'crew2', 'crew3', 'fang'];
+    let guard = 0;
+    while (!(st.objective ?? '').startsWith('Free roam') && guard++ < 6000) {
+      step();
+      const foe = ids.map((i) => d.actors.get(i)).filter((a: { ch: { root: { visible: boolean } }; fall: number }) => a.ch.root.visible && a.fall < 0.5).sort((a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - hero().x, a.z - hero().z) - Math.hypot(b.x - hero().x, b.z - hero().z))[0];
+      if (foe && st.ctrl) {
+        hero().x = foe.x + 0.9;
+        hero().z = foe.z + 0.9;
+        sd.attack();
+      }
+    }
+    expect(st.objective ?? '').toContain('Free roam');
+    expect(d.actors.get('crew3').fall).toBe(1); // knocked down by the car, not by the hero
+    expect(d.storyJob).toBe(5);
+    expect(d.flags.car).toBe('blue');
+  });
 });

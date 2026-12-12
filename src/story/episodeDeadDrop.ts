@@ -30,6 +30,8 @@ const SCHOOL_GATE: Vec2 = [20, 2.2];
 const [CX, CZ] = GARAGE.center;
 /** Where the car stops in front of the garage after the chase. */
 const GARAGE_FRONT: Vec2 = [CX + 7, CZ + 14];
+const BLUE_CAR = { color: 0x2f6fe0, style: 'sports' as const };
+const GREY_CAR = { color: 0x8a8f98, style: 'sedan' as const };
 const MALIK_AT: Vec2 = [CX - 3, CZ - 2];
 const INSIDE: Vec2 = [CX - 1.2, CZ + 1.8];
 const FANG_AT: Vec2 = [CX + 9, CZ + 22];
@@ -41,12 +43,20 @@ const CREW_AT: Vec2[] = [
 
 const sfx = (name: string, volume?: number): Beat => ({ type: 'sfx', name, volume });
 
-export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
+/** The last job of Act 1: a saved game whose `story.job` is 1..ACT1_LAST_JOB resumes at that job; 5 = the act is done (free roam). */
+export const ACT1_LAST_JOB = 4;
+
+/** Where the hero stands when a resumed act starts at job n. */
+/** The hour of day each job starts at (24-hour clock). */
+const JOB_HOUR: Record<number, number> = { 1: 22.67, 2: 23.08, 3: 23.5, 4: 0.17 };
+const JOB_START: Record<number, Vec2> = { 1: GARAGE.start, 2: SCHOOL_GATE, 3: GARAGE_FRONT, 4: INSIDE };
+
+export function deadDropAct1(model: HumanModelKind = 'male', opts: { fromJob?: number; flags?: Record<string, string> } = {}): Episode {
   const hero = HERO_MODELS[model];
   const partner = model === 'male' ? HERO_MODELS.female : HERO_MODELS.male;
 
   const actors: ActorDef[] = [
-    { id: 'hero', name: hero.name, skin: 4, pos: GARAGE.start, yaw: Math.PI, hero: true, kind: hero.kind },
+    { id: 'hero', name: hero.name, skin: 4, pos: JOB_START[Math.max(1, Math.min(ACT1_LAST_JOB, opts.fromJob ?? 1))], yaw: Math.PI, hero: true, kind: hero.kind },
     { id: 'partner', name: partner.name, skin: 1, pos: INSIDE, yaw: Math.PI, kind: partner.kind, hidden: true },
     { id: 'mia', name: 'Mia', skin: 1, kind: 'human_3d_f2', pos: GARAGE.mia, yaw: Math.PI * 0.75 },
     { id: 'malik', name: 'Malik', skin: 3, kind: 'human_3d', pos: MALIK_AT, yaw: 0, hidden: true },
@@ -63,11 +73,7 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
   const S = (who: string, text: string, shot?: Shot): Beat => ({ type: 'say', who, text, shot });
   const two = (a: string, b: string): Shot => ({ kind: 'two', a, b });
 
-  const beats: Beat[] = [
-    { type: 'hold', who: 'hero', item: 'none' },
-    { type: 'music', name: 'BG1', volume: 0.2 },
-
-    // ---------------------------------------------------------------- Job 1: Night Shift
+  const job1: Beat[] = [
     { type: 'cam', shot: { kind: 'crane', at: GARAGE.center, from: 14, to: 40, seconds: 5 } },
     { type: 'title', text: 'Dead Drop', sub: 'Block City, 10:40 PM', seconds: 3 },
     S('mia', 'Last one tonight, I promise. Sealed case, no signature, School gate by eleven.', two('mia', 'hero')),
@@ -94,8 +100,11 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     H('Of course there is.', { kind: 'close', on: 'hero' }),
     sfx(CITY_SFX.missionComplete),
     { type: 'toast', text: 'The contact never showed. Someone else did.' },
+    { type: 'checkpoint', job: 2 },
+  ];
 
-    // ---------------------------------------------------------------- Job 2: Wrong Drop
+  // ---------------------------------------------------------------- Job 2: Wrong Drop
+  const job2: Beat[] = [
     { type: 'time', hour: 23.08, seconds: 2 },
     { type: 'toast', text: 'Job 2: Wrong Drop' },
     H('They are getting out.', { kind: 'close', on: 'hero' }),
@@ -129,9 +138,12 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     sfx(CITY_SFX.carDoor, 0.8),
     S('hero', 'We lost them. For now.', { kind: 'close', on: 'hero' }),
     { type: 'toast', text: 'Teacher Rose: "Take it somewhere that is not a school. Malik\'s garage. Quickly."' },
+    { type: 'checkpoint', job: 3 },
     sfx(CITY_SFX.missionComplete),
+  ];
 
-    // ---------------------------------------------------------------- Job 3: What's Inside
+  // ---------------------------------------------------------------- Job 3: What's Inside
+  const job3: Beat[] = [
     { type: 'time', hour: 23.5, seconds: 2 },
     { type: 'toast', text: 'Job 3: What\'s Inside' },
     { type: 'appear', who: 'malik', at: MALIK_AT },
@@ -156,9 +168,12 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
       { label: 'Grey: stays unnoticed', set: ['car', 'grey'], car: { color: 0x8a8f98, style: 'sedan' } },
     ] },
     { type: 'toast', text: 'You know what the case is. Now the whole city does not.' },
+    { type: 'checkpoint', job: 4 },
     sfx(CITY_SFX.missionComplete),
+  ];
 
-    // ---------------------------------------------------------------- Job 4: Street Tax
+  // ---------------------------------------------------------------- Job 4: Street Tax
+  const job4: Beat[] = [
     { type: 'time', hour: 0.17, seconds: 2 },
     { type: 'toast', text: 'Job 4: Street Tax' },
     { type: 'give', who: 'hero', weapon: 0, toast: 'Fists and a bat: tap ATTACK, DODGE to roll away' },
@@ -175,17 +190,41 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     S('fang', 'That you are carrying the Mayor\'s secrets. Hand it over and I will let you walk.', two('fang', 'hero')),
     H('I will pass.', { kind: 'close', on: 'hero' }),
     sfx(CITY_SFX.fight, 0.6),
-    { type: 'battle', foes: [{ id: 'crew1', hits: 3 }, { id: 'crew2', hits: 3 }, { id: 'crew3', hits: 3 }] },
-    P('Left! Behind you!', { kind: 'action', a: 'hero', b: 'fang' }),
+    { type: 'battle', foes: [{ id: 'crew1', hits: 3 }, { id: 'crew2', hits: 3 }] },
+    // the partner stays at the wheel and takes the third one out of the fight
+    P('Third one is mine. Hold on!', { kind: 'close', on: 'hero' }),
+    { type: 'carBlock', who: 'crew3', from: [CX - 14, CZ + 26], color: 0x2f6fe0, seconds: 2 },
+    P('Now Fang. Watch his left!', { kind: 'action', a: 'hero', b: 'fang' }),
     { type: 'battle', foes: [{ id: 'fang', hits: 5 }] },
     S('fang', 'The Dogs do not forget this. Take your book. The Syndicate will not be as polite.', { kind: 'close', on: 'fang' }),
     { type: 'vanish', who: 'fang' },
     { type: 'cam', shot: { kind: 'follow', on: 'hero' } },
     P('We need somewhere to hide. Not the garage, they know the garage.'),
+    { type: 'checkpoint', job: 5 },
     sfx(CITY_SFX.missionComplete),
     { type: 'toast', text: 'Fang let you go. Vera Okoro will not. End of Act 1: free roam.' },
+  ];
+  const tail: Beat[] = [
     { type: 'roam', objective: 'Free roam: explore the city', car: { at: GARAGE.car as Vec2, yaw: GARAGE.carYaw, color: 0x2f6fe0, prop: 'garageCar' } },
     { type: 'end', text: 'See you!', sub: '' },
+  ];
+
+  const from = Math.max(1, Math.min(ACT1_LAST_JOB, opts.fromJob ?? 1));
+  const jobs = [job1, job2, job3, job4];
+  // a resumed act: set the saved choices first, bring the partner back and start at the job's own beats (the clock, the toast)
+  const resume: Beat[] = [];
+  if (from > 1) {
+    const car = opts.flags?.car === 'grey' ? GREY_CAR : opts.flags?.car === 'blue' ? BLUE_CAR : undefined;
+    for (const [k, v] of Object.entries(opts.flags ?? {})) resume.push({ type: 'flag', set: [k, v], car: k === 'car' ? car : undefined });
+    if (from >= 3) resume.push({ type: 'appear', who: 'partner', at: [INSIDE[0] + 1.6, INSIDE[1] - 0.6] });
+    if (from >= 4) resume.push({ type: 'appear', who: 'malik', at: MALIK_AT });
+  }
+  const beats: Beat[] = [
+    { type: 'hold', who: 'hero', item: 'none' },
+    { type: 'music', name: 'BG1', volume: 0.2 },
+    ...resume,
+    ...jobs.slice(from - 1).flat(),
+    ...tail,
   ];
 
   return {
@@ -196,7 +235,7 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     title: 'Dead Drop: The Drop',
     summary: 'Act 1 of Dead Drop: a night delivery goes wrong, a chase, a ledger and a street fight.',
     scene: 'city',
-    startHour: 22.67,
+    startHour: JOB_HOUR[Math.max(1, Math.min(ACT1_LAST_JOB, opts.fromJob ?? 1))],
     noCheats: true,
     minLight: 0.62,
     standalone: true,

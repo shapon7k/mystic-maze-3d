@@ -125,6 +125,7 @@ export class CityDirector extends StoryDirector {
       cash: Number(d.world?.cash) || 0,
       stars: Number(d.world?.stars) || 0,
       car: taken && own ? { x: own.position.x, z: own.position.z, h: own.rotation.y } : null,
+      ...(this.storyJob !== null ? { story: { job: this.storyJob, flags: { ...this.flags } } } : {}),
     };
   }
 

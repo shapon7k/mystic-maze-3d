@@ -119,6 +119,12 @@ export type Beat =
   | { type: 'defeat'; who: string }
   /** A choice with buttons: sets a story flag and/or the car the next `drive` uses. Waits for the player. */
   | { type: 'choice'; prompt: string; options: { label: string; set?: [string, string]; car?: { color: number; style: 'sedan' | 'sports' | 'suv' | 'pickup' } }[] }
+  /** Sets a story flag (and the car the next drives use) without asking the player: used when a saved game resumes in the middle of a story. */
+  | { type: 'flag'; set?: [string, string]; car?: { color: number; style: 'sedan' | 'sports' | 'suv' | 'pickup' } }
+  /** Story progress: `job` is the NEXT job to play. The save keeps it (src/game/saveGame.ts), so Continue resumes there. */
+  | { type: 'checkpoint'; job: number }
+  /** A car (the partner at the wheel) races in from `from`, knocks `who` down (the actor lies on the ground) and drives on. A scripted hit, no damage to the hero. */
+  | { type: 'carBlock'; who: string; from: Vec2; color?: number; seconds?: number }
   | { type: 'end'; text: string; sub?: string };
 
 export interface Episode {

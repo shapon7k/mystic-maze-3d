@@ -21,4 +21,10 @@ The first four jobs of [Story/dead-drop-full-story.md](../Story/dead-drop-full-s
 
 **Tests:** `tests/deadDrop.test.ts` (data) and `tests/deadDropPlay.test.ts` (headless play: Job 1 drive, the choice, pursuit caught / lost, passenger hints, Jobs 3 and 4 with Lena as hero).
 
-**Not done yet:** Lena blocking an enemy with the car (Job 4), resuming in the middle of the act (Continue goes to free roam), the flags are not in the save yet, and the later acts.
+**Save and Continue.** The save (`src/game/saveGame.ts`, `story: { job, flags }`) keeps the NEXT job of the story and the choices (for example `car = grey`). `checkpoint` beats set it after each job. Continue in the middle of the act starts again at that job (`deadDropAct1(model, { fromJob, flags })`): the hero stands at the job's start spot, the clock is the job's hour, the car choice is restored. Job 5 means Act 1 is done: Continue is plain free roam. Starting **Story: Dead Drop** from the menu replaces the free-roam save with the story save.
+
+**Job 4, the car:** the partner drives in and knocks the third crew member down (`carBlock` beat), so the hero fights two crew, then Fang.
+
+**Tests:** headless play of Job 4 to the end (both fights, the car, free roam, checkpoint 5).
+
+**Not done yet:** a failure state when the hero is beaten in Job 4 (the fight restarts, as in every battle), and the later acts. It has not been played on a real phone: chase speed and camera are only checked in tests and renders.

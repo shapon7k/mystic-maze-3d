@@ -404,6 +404,8 @@ export class StoryDirector {
 
   /** Story flags set by `choice` beats (saved by the story later), and the car a `choice` picked for the next drives. */
   public readonly flags: Record<string, string> = {};
+  /** The next job of the running story (set by `checkpoint` beats); null in plain free roam. The save keeps it. */
+  public storyJob: number | null = null;
   private carOverride: { color: number; style: CarStyle } | null = null;
   private pendingChoice: ((i: number) => void) | null = null;
   private minLight = 0;
@@ -1136,6 +1138,56 @@ export class StoryDirector {
         return (dt) => {
           t += this.skipping ? 9 : dt;
           return t >= 1.6;
+        };
+      }
+      case 'flag': {
+        if (beat.set) this.flags[beat.set[0]] = beat.set[1];
+        if (beat.car) this.carOverride = { color: beat.car.color, style: beat.car.style };
+        return () => true;
+      }
+      case 'checkpoint':
+        this.storyJob = beat.job;
+        return () => true;
+      case 'carBlock': {
+        const victim = this.actors.get(beat.who);
+        if (!victim) return () => true;
+        const parts = createVehicle(beat.color ?? 0x2f6fe0, 'sports');
+        this.flyDisposables.push(...parts.geometries, ...parts.materials);
+        const car = parts.group;
+        const tx = victim.x;
+        const tz = victim.z;
+        const [fx, fz] = beat.from;
+        const dist = Math.hypot(tx - fx, tz - fz) || 1;
+        const ux = (tx - fx) / dist;
+        const uz = (tz - fz) / dist;
+        car.position.set(fx, 0, fz);
+        car.rotation.y = Math.atan2(-ux, -uz);
+        this.scene.add(car);
+        this.director.setShot({ kind: 'wide', at: [tx, tz] });
+        const arrive = beat.seconds ?? 2;
+        const total = arrive + 1.6;
+        let t = 0;
+        let hit = false;
+        return (dt) => {
+          t += this.skipping ? total : dt;
+          const k = Math.min(1, t / arrive);
+          // it speeds up to the victim, then drives on past him
+          const along = t <= arrive ? dist * (0.3 * k + 0.7 * k * k) : dist + (t - arrive) * 12;
+          car.position.set(fx + ux * along, 0, fz + uz * along);
+          const wheels = car.userData.wheels as THREE.Object3D[] | undefined;
+          if (wheels) for (const w of wheels) w.rotation.x += 0.5;
+          if (!hit && t >= arrive * 0.92) {
+            hit = true;
+            victim.walk = null;
+            this.cb.onSfx?.('hit_sound', 0.8);
+          }
+          if (hit) victim.fall = Math.min(1, victim.fall + dt / 0.6);
+          if (t >= total) {
+            victim.fall = 1;
+            this.scene.remove(car);
+            return true;
+          }
+          return false;
         };
       }
       case 'choice': {
