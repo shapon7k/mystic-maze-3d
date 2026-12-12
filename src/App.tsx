@@ -154,6 +154,7 @@ export default function App() {
     setStoryUi(EMPTY_UI);
     engineRef.current.startStory(episode, {
       onDialogue: (dialogue) => setStoryUi((u) => ({ ...u, dialogue })),
+      onChoice: (choice) => setStoryUi((u) => ({ ...u, choice })),
       onObjective: (objective) => setStoryUi((u) => ({ ...u, objective })),
       onControl: (controlling) => setStoryUi((u) => ({ ...u, controlling })),
       onTitle: (title) => setStoryUi((u) => ({ ...u, title })),
@@ -263,6 +264,7 @@ export default function App() {
           onLift={(v) => story()?.setLift(v)}
           onLand={() => story()?.landHelicopter()}
           onSkip={() => story()?.skip()}
+          onChoose={(i) => story()?.choose(i)}
           onExit={handleExitStory}
           heroModel={getHeroModel()}
           onCharacter={() => {

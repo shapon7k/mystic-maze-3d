@@ -110,11 +110,15 @@ export type Beat =
       /** Take the car the last `drive` left parked (same car, same place) instead of a new one. */
       again?: boolean;
       chasers?: { at: Vec2; speed?: number; color?: number }[];
+      /** With `chasers`: a pursuit meter. It fills while a chaser is within 14 m and drains beyond 25 m; full = caught (the drive restarts from its start, the chasers too). All chasers 45 m away for 5 s = lost them (they vanish). */
+      pursuit?: boolean;
       /** Lines of the passenger shown as toasts now and then while driving (one every `every` seconds, in order, then again). */
       lines?: { every?: number; text: string[] } }
   | { type: 'explore'; objective: string; goals: { id: string; label: string; at: Vec2; radius: number }[]; foes?: { id: string; hits?: number; ranged?: boolean; cry?: string }[]; aggro?: number }
   /** `who` is beaten: falls backwards and lies on the ground for the rest of the scene (used by `fight`). */
   | { type: 'defeat'; who: string }
+  /** A choice with buttons: sets a story flag and/or the car the next `drive` uses. Waits for the player. */
+  | { type: 'choice'; prompt: string; options: { label: string; set?: [string, string]; car?: { color: number; style: 'sedan' | 'sports' | 'suv' | 'pickup' } }[] }
   | { type: 'end'; text: string; sub?: string };
 
 export interface Episode {
@@ -132,6 +136,8 @@ export interface Episode {
   startHour?: number;
   /** Moon phase at night: 0 new, 0.25 first quarter, 0.5 full (default), 0.75 last quarter. */
   moonPhase?: number;
+  /** Lowest ambient light (hemisphere intensity 0..1) so a night story is still readable. */
+  minLight?: number;
   /** True: no Cheat Blocks (command blocks) appear in this episode. */
   noCheats?: boolean;
   /** True: a game of its own (own button on the main menu); hidden from the Story list and from "next episode". */

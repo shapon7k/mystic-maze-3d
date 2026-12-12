@@ -119,6 +119,7 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
         ],
       },
       ordered: true,
+      pursuit: true,
       goals: [
         { id: 'w1', label: 'Alley behind the School', at: [-30, -60], radius: 9, line: 'Left! Take the alley behind the bakery.' },
         { id: 'w2', label: 'Back streets', at: [-130, -150], radius: 10, line: 'Teacher Rose is waving from the School window... keep going!' },
@@ -150,6 +151,10 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     S('malik', 'Or burn it and go back to being couriers.', { kind: 'close', on: 'malik' }),
     H('They already chased us. We are not couriers anymore.', { kind: 'close', on: 'hero' }),
     S('malik', 'Take the blue one for speed or the grey one for staying invisible. I will keep the other safe.', two('malik', 'hero')),
+    { type: 'choice', prompt: 'Malik: "Which car do you want?"', options: [
+      { label: 'Blue: faster', set: ['car', 'blue'], car: { color: 0x2f6fe0, style: 'sports' } },
+      { label: 'Grey: stays unnoticed', set: ['car', 'grey'], car: { color: 0x8a8f98, style: 'sedan' } },
+    ] },
     { type: 'toast', text: 'You know what the case is. Now the whole city does not.' },
     sfx(CITY_SFX.missionComplete),
 
@@ -193,6 +198,7 @@ export function deadDropAct1(model: HumanModelKind = 'male'): Episode {
     scene: 'city',
     startHour: 22.67,
     noCheats: true,
+    minLight: 0.62,
     standalone: true,
     actors,
     beats,

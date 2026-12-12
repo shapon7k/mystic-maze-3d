@@ -48,6 +48,8 @@ export interface StoryCallbacks {
   onRoam?: (r: { inCar: boolean; canEnter: boolean } | null) => void;
   /** Cash, wanted stars and the delivery job of the free-roam City; `null` hides them. */
   onWorld?: (u: WorldUi | null) => void;
+  /** A `choice` beat: the question and the button labels (`null` hides them). The UI answers with `choose(index)`. */
+  onChoice?: (c: { prompt: string; options: string[] } | null) => void;
 }
 
 
@@ -326,6 +328,7 @@ export class StoryDirector {
       });
       this.actors.set(def.id, { id: def.id, name: def.name, ch, x: def.pos[0], z: def.pos[1], walk: null, turnDir: null, turnTimer: 0, moveSpeed: 3.6, y: 0, pitch: 0, wings: null, fall: 0, ground: this.village.heightAt?.(def.pos[0], def.pos[1]) ?? 0, wander: !!def.wander, home: def.pos, wanderTimer: Math.random() * 3, moving: 0, kind, scale: def.scale ?? 1 });
     }
+    this.minLight = episode.minLight ?? 0;
     if (typeof episode.startHour === 'number') {
       this.hour = this.hourFrom = this.hourTo = episode.startHour;
       this.applyHour(episode.startHour);
@@ -387,6 +390,11 @@ export class StoryDirector {
     if (v > 0.03) this.cb.onSfx?.(name, v);
   }
 
+  /** Story flags set by `choice` beats (saved by the story later), and the car a `choice` picked for the next drives. */
+  public readonly flags: Record<string, string> = {};
+  private carOverride: { color: number; style: CarStyle } | null = null;
+  private pendingChoice: ((i: number) => void) | null = null;
+  private minLight = 0;
   private roamCar: { group: THREE.Group; x: number; z: number; h: number; style: CarStyle | 'heli' | 'plane' } | null = null;
   private heliUsed = false;
   private planeUsed = false;
@@ -434,6 +442,11 @@ export class StoryDirector {
   }
 
   /** Tap: finish typing the current line, or move on to the next. */
+  /** The player pressed a button of a `choice` beat. */
+  public choose(i: number) {
+    this.pendingChoice?.(i);
+  }
+
   public advance() {
     this.advanceRequested = true;
   }
@@ -577,7 +590,7 @@ export class StoryDirector {
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.setHex(p.fog);
     fog.density = p.fogDensity;
-    this.hemi.intensity = p.hemi;
+    this.hemi.intensity = Math.max(p.hemi, this.minLight);
     this.sun.intensity = p.sun;
     this.sun.color.setHex(p.sunColor);
     const rain = this.world?.rain ?? 0;
@@ -1077,6 +1090,24 @@ export class StoryDirector {
           return t >= 1.6;
         };
       }
+      case 'choice': {
+        this.skipping = false;
+        this.cb.onDialogue?.(null);
+        let picked = -1;
+        this.pendingChoice = (i) => {
+          if (i >= 0 && i < beat.options.length) picked = i;
+        };
+        this.cb.onChoice?.({ prompt: beat.prompt, options: beat.options.map((o) => o.label) });
+        return () => {
+          if (picked < 0) return false;
+          const o = beat.options[picked];
+          if (o.set) this.flags[o.set[0]] = o.set[1];
+          if (o.car) this.carOverride = { color: o.car.color, style: o.car.style };
+          this.pendingChoice = null;
+          this.cb.onChoice?.(null);
+          return true;
+        };
+      }
       case 'end': {
         this.skipping = false;
         this.cb.onDialogue?.(null);
@@ -1510,13 +1541,13 @@ export class StoryDirector {
     if (reuse) car = reuse.group;
     else {
       // the player's own car: the style and paint chosen in the Lobby (the blue sedan unless he changed it)
-      const own = getCarChoice();
+      const own = this.carOverride ?? getCarChoice();
       const parts = createVehicle(own.color, own.style);
       this.flyDisposables.push(...parts.geometries, ...parts.materials);
       car = parts.group;
     }
     if (beat.car.prop && this.village.props[beat.car.prop]) this.village.props[beat.car.prop].visible = false;
-    const style: CarStyle | 'heli' | 'plane' = reuse ? reuse.style : getCarChoice().style;
+    const style: CarStyle | 'heli' | 'plane' = reuse ? reuse.style : (this.carOverride ?? getCarChoice()).style;
     car.userData.carStyle = style; // (what the Lobby tests look for)
     const plane = style === 'plane';
     const air = style === 'heli' || plane;
@@ -1553,6 +1584,12 @@ export class StoryDirector {
       this.scene.add(parts.group);
       return { g: parts.group, x: c.at[0], z: c.at[1], h: 0, v: 0, top: c.speed ?? 12 };
     });
+    let heat = 0; // pursuit meter 0..1
+    let farT = 0; // seconds every chaser has been far away
+    let lost = false;
+    const startX = cx;
+    const startZ = cz;
+    const startH = h;
     let lineT = beat.lines ? 3 : 1e9;
     let lineI = 0;
     const current = () => {
@@ -1573,6 +1610,10 @@ export class StoryDirector {
       goals.forEach((g, i) => (g.grp.visible = !g.done && (!ordered || i === cur)));
     };
     const objective = () => {
+      const pur = beat.pursuit && chasers.length ? (lost ? ' | lost them' : ` | pursuit ${Math.round(heat * 100)}%`) : '';
+      return objectiveBase() + pur;
+    };
+    const objectiveBase = () => {
       const n = `${beat.objective} (${goals.filter((g) => g.done).length}/${goals.length})`;
       if (!ordered) return `${n}: ` + goals.map((g) => (g.done ? '\u2713 ' : '') + g.label).join(' \u00b7 ');
       const cur = goals[current()];
@@ -1754,7 +1795,33 @@ export class StoryDirector {
       this.yaw += angleDiff(h, this.yaw) * Math.min(1, dt * 3.2);
       this.pitch = air ? 0.38 : 0.3;
 
+      if (beat.pursuit && chasers.length && !lost) {
+        let near = Infinity;
+        for (const c of chasers) near = Math.min(near, Math.hypot(cx - c.x, cz - c.z));
+        heat = Math.max(0, Math.min(1, heat + (near < 14 ? 0.16 : near > 25 ? -0.2 : 0) * dt));
+        farT = near > 45 ? farT + dt : 0;
+        if (farT > 5) {
+          lost = true;
+          for (const c of chasers) c.g.visible = false;
+          this.cb.onToast?.('You lost them!');
+          this.cb.onObjective?.(objective());
+        } else if (heat >= 1) {
+          // caught: back to the start of the chase, the chasers too
+          heat = 0;
+          cx = startX;
+          cz = startZ;
+          h = startH;
+          speed = 0;
+          chasers.forEach((c, i) => {
+            c.x = beat.chasers![i].at[0];
+            c.z = beat.chasers![i].at[1];
+            c.v = 0;
+          });
+          this.cb.onToast?.('They caught you! Try again');
+        }
+      }
       for (const c of chasers) {
+        if (lost) break;
         // steer toward the hero's car, ease up to the top speed and stay a car length behind (a touch slows the hero down)
         const dx = cx - c.x;
         const dz = cz - c.z;
@@ -1804,6 +1871,7 @@ export class StoryDirector {
       if (uiT >= 0.08) {
         uiT = 0;
         emitMap(speed);
+        if (beat.pursuit) this.cb.onObjective?.(objective());
       }
       if (free && this.world) {
         this.world.track(cx, cz);

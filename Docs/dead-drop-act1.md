@@ -13,6 +13,11 @@ The first four jobs of [Story/dead-drop-full-story.md](../Story/dead-drop-full-s
 
 **Camera.** The doc's shots map to the existing shot kinds: Establishing = `crane` / `orbit`, Two-shot = `two`, Close-up = `close`, Over-shoulder = `two` from the other side, Chase = `action`, Follow / Drive = `follow`. Passenger lines in the car keep the camera on the hero.
 
-**New in the engine** (`src/story/StoryDirector.ts`, `types.ts`): a `drive` beat can have `chasers` (dark cars that follow and slow the hero's car on a touch), `lines` (the passenger's hints every N seconds), `again` (take the car the last drive left parked) and a `line` on each goal (toast when reached).
+**New in the engine** (`src/story/StoryDirector.ts`, `types.ts`, `StoryHUD.tsx`):
+- `drive` can have `chasers` (dark cars that follow and slow the hero's car on a touch), `pursuit` (a meter: it fills while a chaser is within 14 m, drains beyond 25 m; full = "They caught you!" and the chase restarts; all chasers 45 m away for 5 s = "You lost them!"), `lines` (the passenger's hints every N seconds), `again` (take the car the last drive left parked) and a `line` on each goal.
+- `choice` beat: a question with buttons. An option can set a story flag (`StoryDirector.flags`) and the car the next drives use (Job 3: blue sports car for speed or grey sedan). Act 2 uses it for the `deal` and `mia` flags.
+- Episode `minLight`: the lowest ambient light, so the night story stays readable.
 
-**Not done yet:** the grey car choice in the garage (Job 3), Lena blocking an enemy with the car (Job 4), a pursuit meter and a failure state for the chase, resuming in the middle of the act (Continue goes to free roam), and the later acts.
+**Tests:** `tests/deadDrop.test.ts` (data) and `tests/deadDropPlay.test.ts` (headless play: Job 1 drive, the choice, pursuit caught / lost, passenger hints, Jobs 3 and 4 with Lena as hero).
+
+**Not done yet:** Lena blocking an enemy with the car (Job 4), resuming in the middle of the act (Continue goes to free roam), the flags are not in the save yet, and the later acts.

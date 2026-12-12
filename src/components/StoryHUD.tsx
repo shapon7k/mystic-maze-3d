@@ -23,6 +23,7 @@ export interface StoryUiState {
   map: MapUi | null;
   roam: { inCar: boolean; canEnter: boolean } | null;
   world: WorldUi | null;
+  choice?: { prompt: string; options: string[] } | null;
 }
 
 /** Side of the small minimap: it never grows past 150 px and shrinks on short screens so it stays above the joystick. */
@@ -170,6 +171,7 @@ interface StoryHUDProps {
   /** Helicopter LAND button. */
   onLand: () => void;
   onSkip: () => void;
+  onChoose?: (i: number) => void;
   onExit: () => void;
   /** CHARACTER button (City): swap the hero between Jay and Lena; returns the body now in use. */
   onCharacter?: () => 'male' | 'female' | 'bikini';
@@ -309,7 +311,7 @@ const HeliPads: React.FC<{ alt: number; onMove: (x: number, y: number) => void; 
   );
 };
 
-export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSprint, onLift, onLand, onSkip, onExit, onCharacter, heroModel, onReplay, nextTitle, onNext }) => {
+export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvance, onAttack, onJump, onDodge, onWeapon, onInteract, onSprint, onLift, onLand, onSkip, onChoose, onExit, onCharacter, heroModel, onReplay, nextTitle, onNext }) => {
   const [who, setWho] = useState<'male' | 'female' | 'bikini'>(heroModel ?? 'male');
   const lookId = useRef<number | null>(null);
   const last = useRef({ x: 0, y: 0 });
@@ -489,6 +491,22 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
             <img src={ITEM_ICONS[ui.toast.icon]} alt="" className="w-7 h-7 object-contain" style={{ imageRendering: 'pixelated' }} />
           )}
           <span>{ui.toast.text}</span>
+        </div>
+      )}
+
+      {/* Choice (a story decision) */}
+      {ui.choice && (
+        <div className="absolute inset-0 flex items-end justify-center pb-[13%] pointer-events-auto z-40">
+          <div className="w-[88%] max-w-3xl rounded-lg bg-slate-950/90 border border-slate-500/60 px-4 py-3 sm:px-6 sm:py-4 shadow-xl">
+            <div className="text-slate-100 text-sm sm:text-xl mb-3">{ui.choice.prompt}</div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              {ui.choice.options.map((label, i) => (
+                <button key={label} type="button" onClick={() => onChoose?.(i)} className="flex-1 px-4 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base cursor-pointer active:scale-95">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
