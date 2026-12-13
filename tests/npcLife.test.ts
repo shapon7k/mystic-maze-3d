@@ -118,3 +118,92 @@ describe('the pedestrians of the City follow the script', () => {
   });
 });
 const HOMES_MIA = HOMES.mia;
+
+import { spotsAt, shelterRoute, alongRoute, RAIN_PACE, GROUP_GAP } from '../src/story/npcLife';
+
+describe('sitting, talking and the rain', () => {
+  it('the old man and the student share the bench in the afternoon: sitting side by side, facing the street', () => {
+    const s = spotsAt(16.5);
+    const a = s.get('oldman')!;
+    const b = s.get('student1')!;
+    expect(a.sit && b.sit).toBe(true);
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeCloseTo(GROUP_GAP, 5);
+    expect(a.fx).toBeCloseTo(b.fx, 6);
+    expect(a.talk && b.talk).toBe(true);
+    // alone on the bench: no talk, and he sits on the bench's own place
+    const alone = spotsAt(11).get('oldman')!;
+    expect(alone.sit).toBe(true);
+    expect(alone.talk).toBe(false);
+    expect(alone.x).toBeCloseTo(PLACES.bench.x, 6);
+  });
+
+  it('Fang and the Dog stand on their corner and turn to each other to talk', () => {
+    const s = spotsAt(20);
+    const f = s.get('fang')!;
+    const d = s.get('dog')!;
+    expect(f.talk && d.talk).toBe(true);
+    expect(f.sit || d.sit).toBe(false);
+    // they face each other: Fang's facing points at the Dog and the Dog's at Fang
+    const dx = d.x - f.x;
+    const dz = d.z - f.z;
+    const len = Math.hypot(dx, dz);
+    expect(f.fx * (dx / len) + f.fz * (dz / len)).toBeCloseTo(1, 5);
+    expect(d.fx * (-dx / len) + d.fz * (-dz / len)).toBeCloseTo(1, 5);
+  });
+
+  it('Rose and Ravi meet at the shop in the evening and talk', () => {
+    const s = spotsAt(18.7);
+    expect(s.get('rose')!.talk).toBe(true);
+    expect(s.get('student2')!.talk).toBe(true);
+  });
+
+  it('walkers and people indoors are in no group', () => {
+    const s = spotsAt(8);
+    for (const c of CITIZENS) {
+      const l = lifeAt(c, 8);
+      expect(s.has(c.id)).toBe(l.visible && !l.moving);
+    }
+  });
+
+  it('a citizen caught outdoors by the rain walks home along the sidewalks and gets there', () => {
+    for (const c of CITIZENS) {
+      for (const hr of [6, 9.3, 12, 16.2, 19.6, 22]) {
+        const life = lifeAt(c, hr);
+        if (!life.visible) continue;
+        const pts = shelterRoute(c, life);
+        expect(pts[0]).toEqual([life.x, life.z]);
+        const end = pts[pts.length - 1];
+        const home = homePlace(c);
+        expect(end[0]).toBeCloseTo(home.x, 6);
+        expect(end[1]).toBeCloseTo(home.z, 6);
+        // every stretch runs along one axis (a sidewalk line): never diagonal across a block
+        for (let i = 1; i < pts.length; i++) expect(pts[i][0] === pts[i - 1][0] || pts[i][1] === pts[i - 1][1], `${c.id} ${hr}`).toBe(true);
+        const total = routeLength(pts);
+        expect(alongRoute(pts, total + 1).done).toBe(true);
+        expect(alongRoute(pts, total / 2).done).toBe(false);
+        // at jogging pace it takes less than 3 game hours
+        expect(total / RAIN_PACE / SECONDS_PER_HOUR).toBeLessThan(3);
+      }
+    }
+  });
+
+  it('in the City, the rain sends the citizens indoors and the sun brings them out again', () => {
+    const v = buildCity();
+    v.setHour?.(12);
+    v.focus?.(0, 0);
+    v.setRain?.(0);
+    for (let t = 1; t < 5; t += 0.1) v.update(t);
+    const outBefore = v.peds!().filter((p) => p.live).length;
+    expect(outBefore).toBeGreaterThan(4);
+    v.setRain?.(0.8);
+    for (let t = 5; t < 125; t += 0.1) v.update(t);
+    expect(v.peds!().filter((p) => p.live).length).toBe(0);
+    v.setRain?.(0);
+    // dry for 10 s and the hero is not close to any of them: they come out again
+    v.focus?.(-250, 250);
+    for (let t = 125; t < 150; t += 0.1) v.update(t);
+    v.focus?.(0, 0);
+    for (let t = 150; t < 153; t += 0.1) v.update(t);
+    expect(v.peds!().filter((p) => p.live).length).toBeGreaterThan(4);
+  });
+});

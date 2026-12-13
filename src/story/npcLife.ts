@@ -35,8 +35,8 @@ export interface Place {
   z: number;
   /** The way a person stands there (radians, the same convention as the actors: 0 = looks toward -z). */
   yaw: number;
-  /** What he does while standing here: `home` = indoors (not shown), `work` = busy (waiting pose), `idle` = just stands. */
-  kind: 'home' | 'work' | 'idle';
+  /** What he does while standing here: `home` = indoors (not shown), `work` = busy (waiting pose), `idle` = just stands, `sit` = sits on the bench of the place. */
+  kind: 'home' | 'work' | 'idle' | 'sit';
   /** The cell numbers the place was made from (for the tests). */
   cell: [number, number];
 }
@@ -85,9 +85,9 @@ export const PLACES = {
   // meeting places
   plaza: N('plaza', 'Corner plaza', -1, -1, 'se'),
   yard: N('yard', 'Garage street corner', -5, -5, 'sw'),
-  bench: N('bench', 'Park bench', 1, 1, 'nw'),
+  bench: N('bench', 'Park bench', 1, 1, 'nw', 'sit'),
   corner: N('corner', 'Dogs corner', -2, -2, 'ne'),
-  cafe: N('cafe', 'Cafe corner', -3, 1, 'nw'),
+  cafe: N('cafe', 'Cafe corner', -3, 1, 'nw', 'sit'),
   shop: N('shop', 'Shop', 2, 1, 'se', 'work'),
   track: N('track', 'Park track', 1, 2, 'ne'),
 };
@@ -143,7 +143,7 @@ export const CITIZENS: Citizen[] = [
     { at: 7.5, to: PLACES.school }, { at: 15, to: PLACES.bench }, { at: 18, to: HOMES.student1 },
   ] },
   { id: 'student2', name: 'Student Ravi', role: 'student, School then the shop', female: false, top: 0x40a0a0, plan: [
-    { at: 7.5, to: PLACES.school }, { at: 15, to: PLACES.shop }, { at: 17.5, to: HOMES.student2 },
+    { at: 7.5, to: PLACES.school }, { at: 15, to: PLACES.shop }, { at: 19, to: HOMES.student2 },
   ] },
   { id: 'baker', name: 'Baker Lila', role: 'bakes at the cafe corner', female: true, top: 0xd08aa0, plan: [
     { at: 5, to: PLACES.cafe }, { at: 14, to: HOMES.baker },
@@ -179,7 +179,9 @@ export interface Life {
   moving: boolean;
   place: Place;
   /** What he does now. */
-  doing: 'home' | 'walk' | 'work' | 'idle';
+  doing: 'home' | 'walk' | 'work' | 'idle' | 'sit';
+  /** While walking: the corner the current straight stretch ends at (where he turns). */
+  wp: [number, number] | null;
   /** The place he walks to, while walking. */
   heading: Place | null;
 }
@@ -208,7 +210,7 @@ export function lifeAt(c: Citizen, hour: number): Life {
   const walked = since * SECONDS_PER_HOUR * WALK_SPEED;
   if (walked >= len) {
     const p = stop.to;
-    return { visible: p.kind !== 'home', x: p.x, z: p.z, dx: Math.sin(p.yaw), dz: Math.cos(p.yaw), moving: false, place: p, doing: p.kind === 'home' ? 'home' : p.kind, heading: null };
+    return { visible: p.kind !== 'home', x: p.x, z: p.z, dx: Math.sin(p.yaw), dz: Math.cos(p.yaw), moving: false, place: p, doing: p.kind === 'home' ? 'home' : p.kind, heading: null, wp: null };
   }
   // along the polyline
   let left = walked;
@@ -228,9 +230,105 @@ export function lifeAt(c: Citizen, hour: number): Life {
         place: from,
         doing: 'walk',
         heading: stop.to,
+        wp: [pts[k][0], pts[k][1]],
       };
     }
     left -= sl;
   }
-  return { visible: false, x: from.x, z: from.z, dx: 0, dz: 1, moving: false, place: from, doing: 'idle', heading: null };
+  return { visible: false, x: from.x, z: from.z, dx: 0, dz: 1, moving: false, place: from, doing: 'idle', heading: null, wp: null };
+}
+
+// ---- standing together: talking pairs and shared benches -------------------------------------------------------------------------------
+
+export interface Spot {
+  /** Where he stands or sits (metres from the corner of the place, see below the absolute x, z). */
+  x: number;
+  z: number;
+  /** The way he faces (a direction vector). */
+  fx: number;
+  fz: number;
+  /** True when he stands in a group of 2 or more and talks. */
+  talk: boolean;
+  /** Seated on the bench. */
+  sit: boolean;
+}
+
+/** Metres between two people who stand or sit together. */
+export const GROUP_GAP = 1.1;
+
+/**
+ * Where each citizen who is at a place stands: alone = on the corner; two or more at the same place = side by side across the sidewalk
+ * (centred on the corner). On a bench they sit in a row and face the street; elsewhere they TURN TO EACH OTHER and talk.
+ * Walkers and people indoors are not in it. Pure function of the hour, like `lifeAt`. Keys are the citizen ids.
+ */
+export function spotsAt(hour: number, citizens: Citizen[] = CITIZENS): Map<string, Spot> {
+  const out = new Map<string, Spot>();
+  const byPlace = new Map<string, { c: Citizen; l: Life }[]>();
+  for (const c of citizens) {
+    const l = lifeAt(c, hour);
+    if (!l.visible || l.moving) continue;
+    const g = byPlace.get(l.place.id) ?? [];
+    g.push({ c, l });
+    byPlace.set(l.place.id, g);
+  }
+  for (const group of byPlace.values()) {
+    const n = group.length;
+    group.forEach(({ c, l }, i) => {
+      const p = l.place;
+      // the line across the sidewalk (perpendicular to the way a person at this corner faces)
+      const ux = Math.cos(p.yaw);
+      const uz = -Math.sin(p.yaw);
+      const off = (i - (n - 1) / 2) * GROUP_GAP;
+      const x = p.x + ux * off;
+      const z = p.z + uz * off;
+      if (n === 1 || p.kind === 'sit') {
+        out.set(c.id, { x, z, fx: Math.sin(p.yaw), fz: Math.cos(p.yaw), talk: n > 1, sit: p.kind === 'sit' });
+      } else {
+        // turn to the middle of the group (a pair faces each other)
+        const dx = p.x - x;
+        const dz = p.z - z;
+        const d = Math.hypot(dx, dz);
+        // the person in the middle of an odd group faces the first person
+        const tx = d > 0.01 ? dx / d : ux;
+        const tz = d > 0.01 ? dz / d : uz;
+        out.set(c.id, { x, z, fx: tx, fz: tz, talk: true, sit: false });
+      }
+    });
+  }
+  return out;
+}
+
+// ---- rain: everybody goes home ------------------------------------------------------------------------------------------------------------
+
+/** Pace (m/s) of a citizen hurrying home in the rain. */
+export const RAIN_PACE = 2.2;
+
+/** The walk home from where the citizen is now: on to the corner he was heading for (or stands at), then along the sidewalks to his home. */
+export function shelterRoute(c: Citizen, life: Life): [number, number][] {
+  const corner: [number, number] = life.wp ?? [life.place.x, life.place.z];
+  const home = homePlace(c);
+  const pts: [number, number][] = [[life.x, life.z]];
+  if (corner[0] !== life.x || corner[1] !== life.z) pts.push(corner);
+  const rest = route({ ...life.place, x: corner[0], z: corner[1] }, home);
+  for (let i = 1; i < rest.length; i++) pts.push(rest[i]);
+  return pts;
+}
+
+/** The point `dist` metres along a polyline, and the direction there; `done` when the end is reached. */
+export function alongRoute(pts: [number, number][], dist: number): { x: number; z: number; dx: number; dz: number; done: boolean } {
+  let left = dist;
+  for (let k = 1; k < pts.length; k++) {
+    const sl = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    const dx = sl > 0 ? (pts[k][0] - pts[k - 1][0]) / sl : 0;
+    const dz = sl > 0 ? (pts[k][1] - pts[k - 1][1]) / sl : 1;
+    if (left <= sl) {
+      const f = sl > 0 ? left / sl : 1;
+      return { x: pts[k - 1][0] + dx * sl * f, z: pts[k - 1][1] + dz * sl * f, dx, dz, done: false };
+    }
+    left -= sl;
+  }
+  const last = pts[pts.length - 1];
+  const prev = pts.length > 1 ? pts[pts.length - 2] : last;
+  const d = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1;
+  return { x: last[0], z: last[1], dx: (last[0] - prev[0]) / d, dz: (last[1] - prev[1]) / d, done: true };
 }

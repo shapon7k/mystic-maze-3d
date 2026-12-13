@@ -8,6 +8,9 @@ The people of Block City live by a written daily plan. **They do not roam at ran
 - **Plan lines.** Each citizen has lines "at HH:MM leave for PLACE". Between lines he is walking (1.4 m/s) or standing at the place he reached. The last line brings him home for the night; hours past 24 mean after midnight.
 - **At home = indoors.** A citizen at home is not shown, cannot be hit and does not count as a pedestrian (no live NPC at 03:00 except the night guard and the two Dogs).
 - **At a workplace** he stands busy (waiting pose); at other places he just stands. Walkers use the happy walk.
+- **Sitting.** A place of kind `sit` (the park bench, the cafe corner) has a real bench (seat 0.45 m, back, two legs). Whoever is at such a place sits on it with the Sit pose, legs bent, facing the street. Two on one bench sit side by side (`GROUP_GAP` apart), not on top of each other.
+- **Talking pairs.** When two citizens stand at the same place, `spotsAt(hour)` puts them side by side or, on a corner, face to face, and both get the talking pose (the idle gesture clip) while the pair is together. The pairs: Old Samir and Student Noor on the bench (about 16:00 to 17:00), the two Velvet Dogs on their corner in the evening, Teacher Rose and Student Ravi at the shop (about 18:15 to 19:00). Alone at a place a citizen just sits or stands.
+- **Rain.** The director passes the rain strength (`Village.setRain`). When it rains, everyone who is outdoors turns round and jogs home (`RAIN_PACE` 2.2 m/s) along the sidewalks (`shelterRoute`), goes indoors, and stays in until it has been dry for 10 s. Then each one comes out again at the place his script says for that hour. Nobody is left sitting on a bench in the rain.
 - **Clock.** The game day is 15 real minutes (one hour = 37.5 s). The director gives the hour to the City (`Village.setHour`). Because a 100 m walk takes about 2 game hours, homes and workplaces are close together; the test `tests/npcLife.test.ts` checks that every walk ends before the next one starts.
 - **Reactions stay.** A scare (a hit, a carjack) still makes a citizen run away along the sidewalk, then he hurries back to the place his script says. A friendly citizen who is standing waves at the hero. Walking citizens do not stop at random any more.
 - **Only the near ones are drawn** (within 90 m of the player): light on a phone.
@@ -26,7 +29,7 @@ The people of Block City live by a written daily plan. **They do not roam at ran
 | Night guard | guards the Helipad at night | 19:00 leaves Guard's home for **Helipad**, arrives 20:01 (53 m)<br>05:00 leaves Helipad for **Guard's home**, arrives 06:01 (53 m) |
 | Old Samir | sits on the park bench all day | 09:00 leaves Old man's home for **Park bench**, arrives 10:01 (53 m)<br>17:00 leaves Park bench for **Old man's home**, arrives 18:01 (53 m) |
 | Student Noor | student, School then the bench | 07:30 leaves Student's home for **School gate**, arrives 09:01 (80 m)<br>15:00 leaves School gate for **Park bench**, arrives 16:01 (54 m)<br>18:00 leaves Park bench for **Student's home**, arrives 18:30 (26 m) |
-| Student Ravi | student, School then the shop | 07:30 leaves Student's home for **School gate**, arrives 08:46 (67 m)<br>15:00 leaves School gate for **Shop**, arrives 17:17 (120 m)<br>17:30 leaves Shop for **Student's home**, arrives 18:31 (53 m) |
+| Student Ravi | student, School then the shop | 07:30 leaves Student's home for **School gate**, arrives 08:46 (67 m)<br>15:00 leaves School gate for **Shop**, arrives 17:17 (120 m)<br>19:00 leaves Shop for **Student's home**, arrives 20:01 (53 m) |
 | Baker Lila | bakes at the cafe corner | 05:00 leaves Baker's home for **Cafe corner**, arrives 06:01 (53 m)<br>14:00 leaves Cafe corner for **Baker's home**, arrives 15:01 (53 m) |
 
 (Times are game hours; "arrives" is when the walk ends at a normal pace.)
@@ -39,4 +42,4 @@ Mia (Courier Depot), Teacher Rose (School), Malik (Car Garage), Kite (Airport), 
 
 Edit `CITIZENS` in `npcLife.ts` (add a line, move a place, change an hour). Rules the test enforces: lines grow through the day, the plan fits in 24 hours, the last line is a home, every place is a corner inside the wall (|cell| <= 6), and every walk is finished before the next line.
 
-**Not done yet:** a sitting pose on the bench (the old man stands), talking pairs (the Dogs stand in the same corner but do not face each other), buses and cars for long trips, and citizens that react to the weather (rain sends them home).
+**Not done yet:** buses and cars for long trips, citizens that shelter under a roof instead of going home, and a word balloon over a talking pair.

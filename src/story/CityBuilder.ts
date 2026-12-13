@@ -15,7 +15,7 @@ import { kitBlockPlan, kitChunkGeometry, kitColliders, KIT_KEYS, KIT_HALF, loadK
 import { houseColliders, houseUpperColliders, houseDoorCentre, houseDoorCollider, houseFloors, prepareHouseTemplate, HOUSE } from './HouseInterior';
 import { AIRPORT, airportColliders, airportCovers, airportRects, inAirport } from './AirportBuilder';
 import { PedMind, SCARE_RADIUS, NpcMood } from './npcMind';
-import { CITIZENS, Citizen, lifeAt, WALK_SPEED } from './npcLife';
+import { CITIZENS, Citizen, lifeAt, WALK_SPEED, PLACES, spotsAt, shelterRoute, alongRoute, RAIN_PACE } from './npcLife';
 import { getCarChoice } from './profile';
 
 /**
@@ -732,38 +732,111 @@ export function buildCity(): Village {
     pedDownUntil.push(0);
     pedPos.push({ x: 0, z: 0 });
   }
+  const benchGeos: THREE.BufferGeometry[] = [];
+  /** Metres a sitting citizen is lowered, so he sits on the seat (the seat is 0.45 m high). */
+  const SIT_DROP = 0;
   /** True while a citizen is indoors (at home): he is not shown, cannot be hit and is not counted. */
   const pedIndoors: boolean[] = peds.map(() => false);
   let clockHour = 12;
+  let rainNow = 0;
+  /** Benches at the places where people sit (the park bench, the cafe corner): a wooden seat and back on two legs, turned like the sitters. */
+  {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.8 });
+    const geoSeat = new THREE.BoxGeometry(2.4, 0.08, 0.5);
+    const geoBack = new THREE.BoxGeometry(2.4, 0.5, 0.07);
+    const geoLeg = new THREE.BoxGeometry(0.08, 0.45, 0.46);
+    benchGeos.push(geoSeat, geoBack, geoLeg);
+    for (const pl of Object.values(PLACES)) {
+      if (pl.kind !== 'sit') continue;
+      const bench = new THREE.Group();
+      const seat = new THREE.Mesh(geoSeat, wood);
+      seat.position.set(0, CURB + 0.45, 0);
+      const back = new THREE.Mesh(geoBack, wood);
+      back.position.set(0, CURB + 0.72, -0.25); // the back is behind the sitters (they face +z of the bench group)
+      for (const lx of [-1.0, 1.0]) {
+        const leg = new THREE.Mesh(geoLeg, iron);
+        leg.position.set(lx, CURB + 0.22, 0);
+        bench.add(leg);
+      }
+      bench.add(seat, back);
+      bench.position.set(pl.x, 0, pl.z);
+      bench.rotation.y = pl.yaw;
+      group.add(bench);
+    }
+  }
   /** The mind of each pedestrian (npcMind.ts): greeting the hero when he is standing near, panicking and running away. No random waiting: the script decides. */
   const minds = peds.map((_, i) => new PedMind(i + 1, { randomWaits: false }));
   /** How far (m) a scared citizen has run from his scripted place, along (dx, dz) of the way he ran. */
   const pedOff = peds.map(() => ({ x: 0, z: 0 }));
+  /** Rain: a citizen who hurries home (the route, and how far he got) stays indoors until the rain has stopped for a while. */
+  const shelter: ({ pts: [number, number][]; d: number; dry: number } | null)[] = peds.map(() => null);
   let lastPedT = 0;
   const movePeds = (t: number) => {
     const dt = Math.max(0, Math.min(0.1, t - lastPedT));
     lastPedT = t;
+    const spots = spotsAt(clockHour);
     peds.forEach((p, pi) => {
       const life = lifeAt(p.citizen, clockHour);
       const off = pedOff[pi];
-      const x = life.x + off.x;
-      const z = life.z + off.z;
+      const spot = spots.get(p.citizen.id);
+      // where the script puts him: on his spot (together with the others at the place), or on the sidewalk
+      let bx = spot ? spot.x : life.x;
+      let bz = spot ? spot.z : life.z;
+      let faceX = spot ? spot.fx : life.dx;
+      let faceZ = spot ? spot.fz : life.dz;
+      let walking = life.moving;
+      let doing = life.doing;
+      let indoors = !life.visible;
+      // ---- rain: everybody outdoors hurries home, stays there while it rains, and comes out again when it has been dry for a while
+      let sh = shelter[pi];
+      if (rainNow > 0.3 && !sh && life.visible) {
+        sh = shelter[pi] = { pts: shelterRoute(p.citizen, life), d: 0, dry: 0 };
+        pedOff[pi].x = pedOff[pi].z = 0;
+      }
+      if (sh) {
+        if (rainNow > 0.05) sh.dry = 0;
+        else sh.dry += dt;
+        sh.d += RAIN_PACE * dt;
+        const r = alongRoute(sh.pts, sh.d);
+        if (r.done) {
+          indoors = true;
+          // dry for 10 s and the hero is not looking at his place: he comes out and goes on with his day
+          if (sh.dry > 10 && Math.hypot(life.x - fx, life.z - fz) > 30) shelter[pi] = sh = null;
+        } else {
+          bx = r.x;
+          bz = r.z;
+          faceX = r.dx;
+          faceZ = r.dz;
+          walking = true;
+          doing = 'walk';
+          indoors = false;
+        }
+        if (sh && sh.dry > 10 && !r.done && rainNow <= 0.05) {
+          // dry again while still on the way: back to the script (the next frame shows him at his scripted place)
+          shelter[pi] = null;
+        }
+      }
+      const x = bx + off.x;
+      const z = bz + off.z;
       pedPos[pi].x = x;
       pedPos[pi].z = z;
-      pedIndoors[pi] = !life.visible;
+      pedIndoors[pi] = indoors;
       const alive = t >= pedDownUntil[pi];
       const heroDist = Math.hypot(x - fx, z - fz);
-      const near = heroDist < 90 && life.visible && !inAirport(x, z, 2) && !outsideMap(x, z, 3);
+      const near = heroDist < 90 && !indoors && !inAirport(x, z, 2) && !outsideMap(x, z, 3);
       p.body.root.visible = alive && near;
       if (!(alive && near)) return;
-      const plan = minds[pi].update(t, heroDist, WALK_SPEED, !life.moving);
-      let mx = life.dx;
-      let mz = life.dz;
-      let speed = life.moving ? WALK_SPEED : 0;
-      let mood = life.moving ? plan.mood : life.doing === 'work' ? 'wait' : 'calm';
+      const standing = !walking && !(sh && !sh.pts);
+      const plan = minds[pi].update(t, heroDist, WALK_SPEED, standing && !(spot && spot.talk));
+      let mx = faceX;
+      let mz = faceZ;
+      let speed = walking ? (sh ? RAIN_PACE : WALK_SPEED) : 0;
+      let mood: NpcMood = walking ? (sh ? 'flee' : plan.mood) : doing === 'work' ? 'wait' : doing === 'sit' && spot?.sit ? 'sit' : spot?.talk ? 'wait' : 'calm';
+      let sitting = !walking && doing === 'sit' && !!spot?.sit;
       if (plan.away) {
         // run away from the hero along the sidewalk (along the row or the column he stands on)
-        const alongX = Math.abs(life.dx) >= Math.abs(life.dz) && life.moving ? true : Math.abs(x - fx) >= Math.abs(z - fz);
+        const alongX = Math.abs(faceX) >= Math.abs(faceZ) && walking ? true : Math.abs(x - fx) >= Math.abs(z - fz);
         const dir = alongX ? (x >= fx ? 1 : -1) : z >= fz ? 1 : -1;
         const step = plan.speed * dt;
         if (alongX) off.x += dir * step;
@@ -772,6 +845,7 @@ export function buildCity(): Village {
         mz = alongX ? 0 : dir;
         speed = plan.speed;
         mood = plan.mood;
+        sitting = false;
       } else if (off.x !== 0 || off.z !== 0) {
         // calm again: hurry back to the scripted place (2 m/s)
         const d = Math.hypot(off.x, off.z);
@@ -783,6 +857,7 @@ export function buildCity(): Village {
         if (Math.hypot(off.x, off.z) < 0.05) off.x = off.z = 0;
         speed = 2;
         mood = 'happy';
+        sitting = false;
       } else if (plan.faceHero) {
         const hd = Math.hypot(fx - x, fz - z) || 1;
         mx = (fx - x) / hd;
@@ -790,10 +865,10 @@ export function buildCity(): Village {
         speed = 0;
         mood = plan.mood;
       }
-      p.body.setMood(mood as NpcMood);
+      p.body.setMood(mood);
       if (plan.wave) p.body.play('NPC_Wave');
       p.body.update(dt, x, z, 0, speed, true, false, mx, mz, false);
-      p.body.root.position.y = CURB; // the sidewalk is a kerb high
+      p.body.root.position.y = CURB + (sitting ? SIT_DROP : 0); // the sidewalk is a kerb high
     });
   };
   /** A scare (the hero hit a person, a car was carjacked) at (x, z) frightens every pedestrian close by. */
@@ -908,6 +983,10 @@ export function buildCity(): Village {
     setHour: (hr: number | null) => {
       clockHour = hr ?? 12;
     },
+    /** 0..1: how hard it rains. From 0.3 up the citizens hurry home. */
+    setRain: (r: number) => {
+      rainNow = r;
+    },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       chunks.forEach((c) => c.lamps.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
@@ -947,6 +1026,7 @@ export function buildCity(): Village {
     },
     dispose() {
       chunks.forEach((c) => c.geos.forEach((g) => g.dispose()));
+      benchGeos.forEach((g) => g.dispose());
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

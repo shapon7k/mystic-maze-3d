@@ -16,7 +16,7 @@
  */
 
 /** How a person moves and stands; HumanModel.setMood picks the matching clips. 'calm' = the normal Idle / Walk / Run. */
-export type NpcMood = 'calm' | 'happy' | 'panic' | 'flee' | 'wait' | 'defend';
+export type NpcMood = 'calm' | 'happy' | 'panic' | 'flee' | 'wait' | 'defend' | 'sit';
 
 export type PedState = 'stroll' | 'greet' | 'wait' | 'panic' | 'flee';
 

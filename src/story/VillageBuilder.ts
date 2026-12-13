@@ -86,6 +86,8 @@ export interface Village {
   movers?(): { x: number; z: number; r: number }[];
   /** City: the hour of the day (0..24) the citizens' life script (npcLife.ts) follows; null = noon. */
   setHour?(hour: number | null): void;
+  /** City: how hard it rains (0..1); the citizens go home in the rain. */
+  setRain?(rain: number): void;
   /** City: street-lamp positions within `r` metres of (x, z) (for the night lights). */
   lamps?(x: number, z: number, r: number): [number, number][];
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */

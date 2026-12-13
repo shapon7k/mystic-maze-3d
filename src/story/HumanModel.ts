@@ -561,6 +561,7 @@ class HumanModel implements HumanBody {
   private npcBase(walking: boolean, speed: number): { name: HumanClip; scale: number } | null {
     const m = this.mood;
     let pick: { name: NpcClipName; scale: number } | null = null;
+    if (!walking && m === 'sit') return this.actions.has('Sit') ? { name: 'Sit', scale: 1 } : null;
     if (!walking) {
       if (m === 'wait') pick = { name: 'NPC_Waiting', scale: 1 };
       else if (m === 'panic' || m === 'defend') pick = { name: 'NPC_Defensive', scale: 1 };

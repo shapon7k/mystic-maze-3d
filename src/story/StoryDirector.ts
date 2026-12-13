@@ -527,6 +527,7 @@ export class StoryDirector {
     const hz = this.actors.get('hero');
     if (hz) this.village.focus?.(hz.x, hz.z);
     this.village.setHour?.(this.hour);
+    this.village.setRain?.(this.world?.rain ?? 0);
     this.village.update(this.time);
     const hero = this.actors.get('hero');
     if (hero) this.cheats.update(this.time, hero.x, hero.z, this.controlling);
