@@ -9,7 +9,7 @@
  *   hospital   Hospital         fills the hero's health for $30
  *   police     Police Station   pays the fine and clears the wanted stars ($100 per star); a hero who was BUSTED wakes up in front of it
  *   clothes    Clothing Store   a new top for $20 (each visit: the next colour of the Lobby's list; it is saved in the profile)
- *   safehouse  Safe House       free: saves the cash, fills the health and sleeps until 8:00 AM
+ *   safehouse  Safe House       free: fills the health and sleeps until 8:00 AM (the game itself is kept by saveGame.ts, all the time)
  *
  * Every place stands on its own block (cell) and has an ENTRY point on the pavement in front of its door: a glowing ring (PlacesBuilder.ts).
  * Walk into the ring and the USE button appears (components/PlaceButton.tsx); CityDirector applies the result of `usePlace`.
@@ -125,7 +125,7 @@ export function placeOffer(id: PlaceId, c: PlaceCtx): PlaceOffer {
       return { id, text: `New top $${CLOTHES_PRICE}`, price: CLOTHES_PRICE, ok: !poor, why: poor ? 'Not enough cash.' : '' };
     }
     case 'safehouse':
-      return { id, text: 'Save and sleep', price: 0, ok: true, why: '' };
+      return { id, text: 'Sleep until morning', price: 0, ok: true, why: '' };
   }
 }
 
@@ -142,8 +142,6 @@ export interface PlaceResult {
   nextTop?: boolean;
   /** The time of day jumps to this hour (safe house). */
   sleepTo?: number;
-  /** The cash is saved (safe house). */
-  save?: boolean;
 }
 
 /** What using the place does. Nothing is changed here: the caller applies the result. */
@@ -158,7 +156,7 @@ export function usePlace(id: PlaceId, c: PlaceCtx): PlaceResult {
     case 'clothes':
       return { ok: true, message: `New top! (-$${o.price})`, cost: o.price, nextTop: true };
     case 'safehouse':
-      return { ok: true, message: 'Saved. You slept until 8:00 AM', cost: 0, hp: c.maxHp, sleepTo: WAKE_HOUR, save: true };
+      return { ok: true, message: 'You slept until 8:00 AM. Health full', cost: 0, hp: c.maxHp, sleepTo: WAKE_HOUR };
   }
 }
 
