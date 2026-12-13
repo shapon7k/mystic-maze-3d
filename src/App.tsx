@@ -11,10 +11,13 @@ import { GameState, GameSettings } from './types/game';
 import { clearSave, loadSave, resumeEpisode, SavedGame, writeSave } from './game/saveGame';
 import { MenuFlow } from './components/MenuFlow';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
+import { PlaceButton } from './components/PlaceButton';
 import { SettingsModal } from './components/SettingsModal';
 import { GfxBugPanel } from './components/GfxBugPanel';
 import { Lobby } from './components/Lobby';
 import type { LobbyStage } from './story/LobbyStage';
+import type { StoryCallbacks } from './story/StoryDirector';
+import type { CityCallbacks, PlaceUi } from './story/CityDirector';
 import { getEpisode } from './story/episodes';
 import { CITY_ROAM_ID } from './story/episodeCityFree';
 import { DEAD_DROP_ID } from './story/episodeDeadDrop';
@@ -34,6 +37,9 @@ const EMPTY_UI: StoryUiState = { dialogue: null, objective: null, controlling: f
 /** What the game's director offers for saving (CityDirector.ts); optional so a plain director is simply not saved. */
 type SaveApi = { captureSave?: () => SavedGame | null; queueSave?: (s: SavedGame) => void };
 
+/** What the City director offers for the places (Hospital, Police Station ...; CityDirector.ts); optional so a plain director has none. */
+type PlaceApi = { usePlace?: () => void };
+
 /** How often the running game is saved (ms). It is also saved when the page is hidden or closed and when the player leaves to the menu. */
 const AUTOSAVE_MS = 2000;
 
@@ -49,6 +55,8 @@ export default function App() {
   /** The Lobby's podium while the Lobby is open. */
   const [lobbyStage, setLobbyStage] = useState<LobbyStage | null>(null);
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
+  /** The place (Hospital, Police Station, Clothing Store, Safe House) the hero stands at, with its USE button; null elsewhere. */
+  const [place, setPlace] = useState<PlaceUi | null>(null);
   /** True while a City episode is played (the optional mission panel is shown). */
   const [cityMode, setCityMode] = useState(false);
   /** Episode id of the mission the player picked (null in free roam). */
@@ -152,7 +160,9 @@ export default function App() {
     setLobbyStage(null);
     setCityMode(episode.scene === 'city');
     setStoryUi(EMPTY_UI);
-    engineRef.current.startStory(episode, {
+    setPlace(null);
+    // (a variable, not a literal: `onPlace` belongs to CityCallbacks, which CityDirector adds on top of StoryCallbacks)
+    const callbacks: StoryCallbacks & CityCallbacks = {
       onDialogue: (dialogue) => setStoryUi((u) => ({ ...u, dialogue })),
       onChoice: (choice) => setStoryUi((u) => ({ ...u, choice })),
       onObjective: (objective) => setStoryUi((u) => ({ ...u, objective })),
@@ -173,7 +183,9 @@ export default function App() {
       onMap: (map) => setStoryUi((u) => ({ ...u, map })),
       onRoam: (roam) => setStoryUi((u) => ({ ...u, roam })),
       onWorld: (world) => setStoryUi((u) => ({ ...u, world })),
-    });
+      onPlace: (p) => setPlace(p),
+    };
+    engineRef.current.startStory(episode, callbacks);
     setGameState('GAME');
   }, []);
 
@@ -222,6 +234,7 @@ export default function App() {
     saveNow(); // leaving to the menu keeps the game too: Continue brings the player back to this spot
     engineRef.current?.endStory();
     setStoryUi(EMPTY_UI);
+    setPlace(null);
     setCityMode(false);
     setHasSave(loadSave() !== null);
     setGameState('TITLE');
@@ -277,6 +290,8 @@ export default function App() {
           onReplay={handleReplay}
         />
       )}
+
+      {gameState === 'GAME' && <PlaceButton place={place} onUse={() => (story() as unknown as PlaceApi | null | undefined)?.usePlace?.()} />}
 
       {settings.gfxDebug && engine && <GfxBugPanel logger={engine.gfx} inStory={gameState === 'GAME'} />}
 
