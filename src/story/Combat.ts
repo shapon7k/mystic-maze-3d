@@ -17,7 +17,7 @@ export interface WeaponStats {
 
 /** Same order as WEAPONS in game/Skins.ts. */
 export const WEAPON_STATS: WeaponStats[] = [
-  { dmg: 20, cooldown: 0.55, reach: 2.3, arc: 0.9, ranged: false }, // Diamond Sword
+  { dmg: 20, cooldown: 0.55, reach: 2.3, arc: 0.9, ranged: false }, // Steel Sword
   { dmg: 18, cooldown: 0.5, reach: 2.3, arc: 0.9, ranged: false }, // Frost Sword
   { dmg: 14, cooldown: 0.32, reach: 2.2, arc: 0.8, ranged: false }, // Katana (fast)
   { dmg: 12, cooldown: 0.85, reach: 10, arc: 0.3, ranged: true }, // Bow
@@ -45,7 +45,7 @@ export const HEAL_AFTER_FIGHT = 0.6;
 
 export interface FoeSpec {
   id: string;
-  /** Hits a default Diamond Sword needs (health = hits x 20). Default 2. */
+  /** Hits a default Steel Sword needs (health = hits x 20). Default 2. */
   hits?: number;
   hp?: number;
   dmg?: number;

@@ -12,4 +12,4 @@ Real-time fights inside the scripted story. Beat: `{type:'battle', foes:[{id,hit
 - Pure rules + tests: `src/story/Combat.ts`, `tests/combat.test.ts`. Runner: `StoryDirector.beginBattle`.
 - Not used: scripted boss phases written with raw `anim` beats (e.g. LP6 demon).
 
-- **Mob voices** (zombie-sounds, skeleton-noise, villager-sound-effect) play only near the mob: full volume within 4 m of the hero, fading to silence at 16 m, silent if no such mob is visible (`StoryDirector.sfx`, `mobVoiceGain`).
+- **Mob voices** (zombie-sounds, skeleton-noise; no sound files are bundled for them now, so they stay silent) play only near the mob: full volume within 4 m of the hero, fading to silence at 16 m, silent if no such mob is visible (`StoryDirector.sfx`, `mobVoiceGain`).

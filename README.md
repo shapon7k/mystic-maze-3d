@@ -31,7 +31,6 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 | Audio and the City sound registry | [Docs/audio.md](Docs/audio.md) |
 | Low Poly City Kit buildings on the free blocks (old + new map merged) | [Docs/kit-city.md](Docs/kit-city.md) |
 | GitHub 3D asset repositories to look in (clone URLs, licence checklist) | [Docs/asset-resources.md](Docs/asset-resources.md) |
-| Asset pack notes | [Docs/assets-pack/README.md](Docs/assets-pack/README.md) |
 | Rules for AI sessions and contributors | [AI_CONTEXT.md](AI_CONTEXT.md) |
 
 **Legacy (the old missions and Minecraft story mode, not in the game any more):** [Story/city-courier.md](Story/city-courier.md) (old mission script), and the new proposal [Story/city-heist.md](Story/city-heist.md) and its full script with dialogue and camera plan [Story/dead-drop-full-story.md](Story/dead-drop-full-story.md); Act 1 is playable: [Docs/dead-drop-act1.md](Docs/dead-drop-act1.md) ("Dead Drop", crime-caper story, not playable yet), [Docs/city-story-bible.md](Docs/city-story-bible.md) (story proposal), [Docs/open-world.md](Docs/open-world.md) (Emerald Realm), [Docs/combat-system.md](Docs/combat-system.md), [Docs/multiplayer-plan.md](Docs/multiplayer-plan.md) (plan only).
@@ -48,7 +47,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 
 ## Rules
 
-The City map must not use official Minecraft assets (textures, sounds, mobs, items, logo) and its code must not import from `src/assets/minecraft/`. Own or user-provided files only; keep user-provided file names. Details: [AI_CONTEXT.md](AI_CONTEXT.md).
+**No Minecraft assets anywhere on `main`**: no Minecraft (Mojang / Microsoft) texture, item icon, sound, mob, skin, model or logo, and no Minecraft-only names. Block tiles and item icons are drawn in code (`paintTile`, `Skins.ts`). Own, user-provided or CC0/licensed files only; keep user-provided file names. `tests/noMinecraft.test.ts` fails if a Minecraft folder or import comes back. Details: [AI_CONTEXT.md](AI_CONTEXT.md).
 
 ## Develop
 
@@ -66,4 +65,5 @@ Tests run in GitHub Actions. APKs are built manually with the *Build APK* workfl
 - Own work: `door.glb` (`tools/make-door-model.py`), the house door sounds, the procedural blocky cars and city.
 - Provided by the project owner: the UK house, helicopter, BMW / Lambo style car and garage models, the human character pack and the City sounds (`src/assets/sounds/city/`). Keep their file names.
 - Used in the city (CC0): 25 buildings of the *Low Poly City Kit* by Kayque Rotondo and Cláudia Dias Roxinol (`src/assets/city/kit/`); the whole kit (129 models, road / terrain tiles, vehicles) is collected in `collected-assets/low-poly-city-kit/`. Source and licence: its `SOURCE.md`.
-- The Minecraft assets of the old story mode live only on the `minecraft-story` branch (owner: Mojang / Microsoft). Replace or remove them there before any release.
+- No Minecraft assets are in this branch. The old story mode (with its Minecraft assets, owner Mojang / Microsoft) lives only on the `minecraft-story` branch; do not merge it back before every asset there is replaced.
+- Not yet confirmed by the owner (came from the old story mode, source unknown): the sounds `BG1`, `hit_sound`, `eating_food`, `tool-break`, `sword-swing`, `character-Taking-damage`, `Unlocked_achievement`, `walking-on-grass`, and the weapon pictures in `src/assets/weapons/`. Confirm the source or replace them before any release.

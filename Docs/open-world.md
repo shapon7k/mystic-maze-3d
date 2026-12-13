@@ -1,3 +1,5 @@
+> **Legacy design note.** This describes the Minecraft-style `realm` of the old story mode (branch `minecraft-story`). `main` has no Minecraft assets or Minecraft-themed vehicles; only the general rules (free roam, optional side activities, no gore) still apply.
+
 # Open world: The Emerald Realm (episode `realm`, scene `realm`)
 
 Minecraft-style generated terrain, still ONE bounded map (no infinite world, no block breaking).

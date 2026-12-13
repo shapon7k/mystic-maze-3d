@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 
 /**
- * Procedural Minecraft-style (blocky) full-body player character for Mystic Maze 3D.
+ * Procedural blocky full-body player character for Mystic Maze 3D.
  * Built entirely with Three.js primitives and shared PBR materials.
  * Features articulated joint hierarchy, real-time procedural animations,
  * zero per-frame allocations, and seamless 1st/3rd person view modes.
  */
-/** One Minecraft "pixel" in metres (32 px tall character ≈ 1.84 m, eyes ≈ 1.66 m). */
+/** One model "pixel" in metres (32 px tall character ≈ 1.84 m, eyes ≈ 1.66 m). */
 const PX_SIZE = 0.0575;
 /** Hip height = 12 pixels of leg. */
 const PELVIS_Y = 12 * PX_SIZE;
@@ -23,7 +23,7 @@ const EMOTE_COUNT = 3; // 0 = wave, 1 = cheer, 2 = dance
 const mix = (a: number, b: number, w: number) => a + (b - a) * w;
 
 /**
- * Minecraft-skin box: a BoxGeometry whose UVs follow the standard 64x64 skin layout.
+ * Skin box: a BoxGeometry whose UVs follow a 64x64 skin atlas layout.
  * (w, h, d) and (u, v) are in skin pixels; `slice` restricts to rows [from, to) of the part height
  * (used to split arms into upper arm + forearm); `inflate` grows the box for overlay layers.
  */
@@ -118,7 +118,7 @@ export class PlayerCharacter {
   private currentSpineLean = 0;
   private isFirstPerson = true;
 
-  /** Held diamond-style sword (child of the right hand). */
+  /** Held steel sword (child of the right hand). */
   public sword!: THREE.Group;
   private swordParts: THREE.Object3D[] = [];
   private spriteWeapon!: THREE.Group;
@@ -141,13 +141,13 @@ export class PlayerCharacter {
 
   /**
    * @param palette flat-colour fallback used when no skin texture is supplied
-   * @param skin a Minecraft 64x64 skin texture; when given the model is textured with it
+   * @param skin a 64x64 skin atlas texture; when given the model is textured with it
    */
   constructor(palette: CharacterPalette = DEFAULT_PALETTE, skin: THREE.Texture | null = null) {
     this.root = new THREE.Group();
     this.root.name = 'PlayerCharacter';
 
-    // Minecraft-style blocky proportions: 1 "pixel" = PX metres.
+    // Blocky proportions: 1 "pixel" = PX metres.
     // Head 8x8x8, torso 8x12x4, arms 4x12x4, legs 4x12x4 pixels (total 32 px).
     const PX = PX_SIZE;
     const mat = (color: number, roughness = 0.9) =>
@@ -301,22 +301,22 @@ export class PlayerCharacter {
     this.rightElbow = rArm.elbow;
     this.rightHand = rArm.hand;
 
-    // Blocky diamond-style sword held in the right hand (pixel-art look, original design)
-    const diamondMat = new THREE.MeshStandardMaterial({
+    // Blocky steel sword held in the right hand (pixel-art look, original design)
+    const steelMat = new THREE.MeshStandardMaterial({
       color: 0x3ee8d0,
       emissive: 0x14b8a6,
       emissiveIntensity: 0.25,
       roughness: 0.35,
       metalness: 0.2,
     });
-    const diamondDarkMat = new THREE.MeshStandardMaterial({
+    const steelDarkMat = new THREE.MeshStandardMaterial({
       color: 0x1ca89a,
       emissive: 0x0f766e,
       emissiveIntensity: 0.2,
       roughness: 0.4,
       metalness: 0.2,
     });
-    const diamondTipMat = new THREE.MeshStandardMaterial({
+    const steelTipMat = new THREE.MeshStandardMaterial({
       color: 0xb9fff4,
       emissive: 0x5eead4,
       emissiveIntensity: 0.3,
@@ -325,10 +325,10 @@ export class PlayerCharacter {
     });
     const gripMat = mat(0x6b4423);
     const guardMat = mat(0x4a3320);
-    this.materials.push(diamondMat, diamondDarkMat, diamondTipMat, gripMat, guardMat);
+    this.materials.push(steelMat, steelDarkMat, steelTipMat, gripMat, guardMat);
 
     this.sword = new THREE.Group();
-    this.sword.name = 'DiamondSword';
+    this.sword.name = 'SteelSword';
     this.sword.position.set(0, -0.6 * PX, 0.4 * PX);
     this.sword.rotation.x = 0.67; // blade points up and forward from the fist
     this.rightHand.add(this.sword);
@@ -336,9 +336,9 @@ export class PlayerCharacter {
     box(this.sword, PX, 5 * PX, PX, gripMat, 0, -0.5 * PX, 0); // handle
     box(this.sword, PX * 1.2, PX * 1.2, PX * 1.2, guardMat, 0, -3.4 * PX, 0); // pommel
     box(this.sword, PX * 1.2, 1.2 * PX, 4.6 * PX, guardMat, 0, 2.4 * PX, 0); // cross-guard
-    box(this.sword, PX * 1.0, 8 * PX, 2.6 * PX, diamondMat, 0, 7 * PX, 0); // blade
-    box(this.sword, PX * 1.1, 8 * PX, 0.9 * PX, diamondDarkMat, 0, 7 * PX, 0); // centre ridge
-    box(this.sword, PX * 1.0, 1.6 * PX, 1.6 * PX, diamondTipMat, 0, 11.6 * PX, 0); // tip
+    box(this.sword, PX * 1.0, 8 * PX, 2.6 * PX, steelMat, 0, 7 * PX, 0); // blade
+    box(this.sword, PX * 1.1, 8 * PX, 0.9 * PX, steelDarkMat, 0, 7 * PX, 0); // centre ridge
+    box(this.sword, PX * 1.0, 1.6 * PX, 1.6 * PX, steelTipMat, 0, 11.6 * PX, 0); // tip
     this.swordParts = [...this.sword.children];
 
     // Sprite weapons (frost sword, katana, bow): a flat textured plane whose bottom-left -> top-right
@@ -362,7 +362,7 @@ export class PlayerCharacter {
     this.spriteWeapon.visible = false;
     this.sword.add(this.spriteWeapon);
 
-    // Neck pivot at top of torso; head sits directly on it (no visible neck in Minecraft)
+    // Neck pivot at top of torso; head sits directly on it (no visible neck)
     this.neck = new THREE.Group();
     this.neck.position.y = TORSO_H;
     this.torsoGroup.add(this.neck);
@@ -562,7 +562,7 @@ export class PlayerCharacter {
   }
 
   /**
-   * Chooses the held weapon. `null` = the built-in blocky diamond sword; otherwise a sprite weapon
+   * Chooses the held weapon. `null` = the built-in blocky steel sword; otherwise a sprite weapon
    * with the given texture, edge `size` (m) and `grip` (fraction of the diagonal from the handle end).
    */
   public setWeapon(sprite: { texture: THREE.Texture; size: number; grip: number } | null) {

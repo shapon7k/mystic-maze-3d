@@ -77,7 +77,7 @@ animation (a run), and her rest pose is a stride about 10 m away from the origin
 ## Release note
 
 Check the licence of the model (and of its Jack textures) before publishing to Google Play, the same way the
-Minecraft assets are covered by the "Release replacement checklist" in `README.md`.
+There are no Minecraft assets on `main` (see the Rules section of `README.md`).
 
 ## Tests
 

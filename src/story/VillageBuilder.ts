@@ -6,28 +6,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import grassTopUrl from '../assets/blocks/grass_top.png';
-import dirtUrl from '../assets/blocks/dirt.png';
-import logSideUrl from '../assets/blocks/log_side.png';
-import planksUrl from '../assets/blocks/planks.png';
-import coalOreUrl from '../assets/blocks/coal_ore.png';
-import cobbleUrl from '../assets/blocks/cobblestone2.png';
-import brickUrl from '../assets/blocks/cobblestone_bricks.png';
-
-/** Real 16x16 tiles for some block kinds; the others (leaves, roof, wool) stay procedural. */
-const TILE_URLS: Partial<Record<string, string>> = {
-  grass: grassTopUrl,
-  dirt: dirtUrl,
-  bark: logSideUrl,
-  plank: planksUrl,
-  coal: coalOreUrl,
-  cobble: cobbleUrl,
-  stone: brickUrl,
-};
-
 /**
- * Multiplier colour for a tile. The procedural tiles are already coloured, so there is no tint any more
- * (the grey Minecraft oak-leaf PNG that needed a green tint was removed from the repo with src/assets/minecraft).
+ * Multiplier colour for a tile. The tiles are painted at runtime (`paintTile`) and already coloured, so there is no tint.
  */
 export function tileTint(_kind: TexKind): number {
   return 0xffffff;
@@ -117,7 +97,7 @@ const FALLBACK: Record<TexKind, number> = {
 };
 
 /**
- * Oak canopy made of real 1x1x1 leaf blocks (like Minecraft): two 5x5 layers with random corners missing,
+ * Tree canopy made of 1x1x1 leaf blocks: two 5x5 layers with random corners missing,
  * a 3x3 layer and a plus-shaped cap. `cube(cx, cy, cz)` receives the centre of every block; the trunk
  * (top at `hgt`) passes through the lowest layer. Place the canopy at trunk position (x, z).
  */
@@ -173,43 +153,7 @@ export function paintTile(kind: TexKind, seed: number): THREE.Texture | null {
       }
     }
     const tex = new THREE.CanvasTexture(c);
-    const url = TILE_URLS[kind];
-    if (url && typeof Image !== 'undefined') {
-      // the procedural pixels show until the real tile has loaded
-      const img = new Image();
-      img.onload = () => {
-        g.clearRect(0, 0, 16, 16);
-        g.drawImage(img, 0, 0, 16, 16);
-        tex.needsUpdate = true;
-      };
-      img.src = url;
-    }
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  } catch {
-    return null;
-  }
-}
-
-/** A single 16x16 pixel tile loaded from an image (blank until it has loaded). Null without a canvas. */
-export function imageTile(url: string): THREE.Texture | null {
-  if (typeof document === 'undefined') return null;
-  try {
-    const c = document.createElement('canvas');
-    c.width = c.height = 16;
-    const g = c.getContext('2d');
-    if (!g) return null;
-    const tex = new THREE.CanvasTexture(c);
-    const img = new Image();
-    img.onload = () => {
-      g.drawImage(img, 0, 0, 16, 16);
-      tex.needsUpdate = true;
-    };
-    img.src = url;
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;

@@ -6,7 +6,6 @@
 // ---- sounds that are still in src/assets/sounds/ (footsteps, hits, music, the house door ...) ----
 import BG1 from '../assets/sounds/BG1.mp3';
 import characterTakingDamage from '../assets/sounds/character-Taking-damage.mp3';
-import chestOpenAndClose from '../assets/sounds/chest-open-and-close.mp3';
 import houseDoorOpen from '../assets/sounds/house-door-open.wav';
 import houseDoorClose from '../assets/sounds/house-door-close.wav';
 import unlockedAchievement from '../assets/sounds/Unlocked_achievement.mp3';
@@ -14,7 +13,6 @@ import eatingFood from '../assets/sounds/eating_food.mp3';
 import hitSound from '../assets/sounds/hit_sound.mp3';
 import swordSwing from '../assets/sounds/sword-swing.mp3';
 import toolBreak from '../assets/sounds/tool-break.mp3';
-import villagerSoundEffect from '../assets/sounds/villager-sound-effect.mp3';
 import walkingOnGrass from '../assets/sounds/walking-on-grass.mp3';
 
 // ---- the City sounds: src/assets/sounds/city/ ----
@@ -75,21 +73,19 @@ export const CITY_SOUND_FILES: Record<CitySoundName, string> = {
 
 /**
  * Bundled sounds. Each key is the name used by `playSfx` / `playMusic`. Only the ones listed here are packed into the app.
- * The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors) are gone from the repo, so their imports are gone too;
- * the code still asks for some of those names, which are simply not played. See `Docs/audio.md`.
+ * No Minecraft sounds are bundled (the cave / nether / rain ambience, the villager voice, the chest, the Minecraft doors are gone); the code
+ * may still ask for a few old names (`bell`, `fire-ball`), which are simply not played. See `Docs/audio.md`.
  */
 export const SOUNDS = {
   'BG1': BG1,
   'character-Taking-damage': characterTakingDamage,
-  'chest-open-and-close': chestOpenAndClose,
-  'house-door-open': houseDoorOpen, // own synthesized sounds (City: no Minecraft assets)
+  'house-door-open': houseDoorOpen, // own synthesized sounds
   'house-door-close': houseDoorClose,
   'Unlocked_achievement': unlockedAchievement,
   'eating_food': eatingFood,
   'hit_sound': hitSound,
   'sword-swing': swordSwing,
   'tool-break': toolBreak,
-  'villager-sound-effect': villagerSoundEffect,
   'walking-on-grass': walkingOnGrass,
   ...CITY_SOUNDS,
 } as const;

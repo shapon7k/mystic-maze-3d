@@ -74,7 +74,7 @@ Nothing is removed until this is decided.
 ## 7. Rules for new work
 
 - New features are part of free roam or of a mission. No new story, chapters or cut-scene plots.
-- City map assets: no Minecraft/Mojang assets, only own or CC0/licensed ones (`AI_CONTEXT.md`).
+- Assets: no Minecraft/Mojang assets anywhere on `main`, only own or CC0/licensed ones (`AI_CONTEXT.md`, `tests/noMinecraft.test.ts`).
 - Family-friendly: "GTA style" means freedom of play and the structure (open city, wanted stars, missions), not the content. No gore, no real brands, no
   realistic weapons.
 - It has to run on a phone: cap NPCs and cars, merge meshes, keep the draw calls low.

@@ -39,7 +39,7 @@ describe('PlayerCharacter Procedural Model & Articulation', () => {
     character.root.updateMatrixWorld(true);
     const headWorldPos = new THREE.Vector3();
     character.headGroup.getWorldPosition(headWorldPos);
-    // Minecraft proportions: head joint (neck) at 24 px = ~1.38m; eyes ~1.52m
+    // Blocky proportions: head joint (neck) at 24 px = ~1.38m; eyes ~1.52m
     expect(headWorldPos.y).toBeGreaterThanOrEqual(1.30);
     expect(headWorldPos.y).toBeLessThanOrEqual(1.70);
 
@@ -138,7 +138,7 @@ describe('PlayerCharacter Procedural Model & Articulation', () => {
     character.dispose();
   });
 
-  it('builds a skin-textured Minecraft model whose UVs follow the 64x64 skin layout', () => {
+  it('builds a skin-textured blocky model whose UVs follow the 64x64 skin layout', () => {
     const tex = new THREE.Texture();
     const character = new PlayerCharacter(undefined, tex);
     character.root.updateMatrixWorld(true);

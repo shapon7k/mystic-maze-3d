@@ -1,8 +1,6 @@
 3D Models Pack (units: metres, Y up, front/nose faces +Z)
 
 uk_house/        UK style house. Use uk_house.glb, or .obj + .mtl together.
-skin_character/  Minecraft-skin character. skin_character.glb has the texture inside.
-                 For .obj keep .obj + .mtl + skin_texture.png together.
 helicopter/      helicopter.glb has rotor spin animation (clip: RotorSpin).
                  OBJ parts (body, main_rotor, tail_rotor) share helicopter.mtl and are
                  positioned in world space; main rotor spins on Y, tail rotor on X.

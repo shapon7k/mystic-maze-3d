@@ -5,8 +5,8 @@ Story beats and code use the **registry name**: `{ type: 'sfx', name: 'car-door'
 `playSfx('hit_sound')`. A name that is not registered is simply **not played** (no error), so `tests/citySounds.test.ts` checks that
 every name the episodes and the code ask for exists.
 
-The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors) are gone from the repo. `bell` (cheat blocks) and `fire-ball`
-(bow shots) are still asked for by the code and stay silent; they are listed as known silent in the test.
+No Minecraft sounds are in the repo (the cave / nether / rain / thunder ambience, the villager voice, the chest sound and the old door sounds were deleted). `bell` (cheat blocks) and `fire-ball`
+(bow shots) are still asked for by the code and stay silent; they are listed as known silent in the test. `tests/noMinecraft.test.ts` keeps the removed files from coming back.
 
 ## City sounds (`src/assets/sounds/city/`)
 
@@ -27,7 +27,7 @@ The old Minecraft sounds (bell, cave, fire-ball, mob voices, the Minecraft doors
 ## Other bundled sounds (`src/assets/sounds/`)
 
 `BG1` (music, loops), `walking-on-grass` (footsteps loop), `hit_sound`, `sword-swing`, `tool-break` (car bumps), `character-Taking-damage`,
-`Unlocked_achievement` (goals reached), `chest-open-and-close`, `eating_food`, `villager-sound-effect`, `house-door-open` / `house-door-close`
+`Unlocked_achievement` (goals reached), `eating_food`, `house-door-open` / `house-door-close`
 (the walk-in houses, `CityBuilder.ts`).
 
 ## Cars: who plays what

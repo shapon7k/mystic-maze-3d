@@ -4,8 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { imageTile, AabbCollider } from './VillageBuilder';
-import commandBlockUrl from '../assets/blocks/extra/command_block.png';
+import { AabbCollider } from './VillageBuilder';
 
 export type CheatId = 'speed' | 'skip' | 'time' | 'weapon';
 
@@ -62,15 +61,12 @@ export class CheatBlocks {
   constructor(private readonly onTrigger: (id: CheatId) => { on: boolean; status: string } | null) {
     this.group.name = 'CheatBlocks';
     this.group.visible = false;
-    const tex = imageTile(commandBlockUrl);
-    if (tex) this.disposables.push(tex);
     const geo = new THREE.BoxGeometry(BLOCK, BLOCK, BLOCK);
     this.disposables.push(geo);
 
     CHEATS.forEach((def, i) => {
       const mat = new THREE.MeshStandardMaterial({
-        map: tex ?? undefined,
-        color: tex ? 0xffffff : 0xc77a2a,
+        color: 0xc77a2a,
         roughness: 1,
         metalness: 0,
         emissive: 0x000000,

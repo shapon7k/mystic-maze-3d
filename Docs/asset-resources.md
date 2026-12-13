@@ -33,6 +33,6 @@ git clone --depth 1 https://github.com/kayquer/kit-cidade-lowpoly.git
 ## Before an asset goes into the game
 
 1. **Check the licence** of the repo and of each file (CC0 is safe; "free to use" without a licence file is not enough). Note the source and licence in `README.md` under *Credits and assets*.
-2. **No Minecraft assets** in the City map (see [AI_CONTEXT.md](../AI_CONTEXT.md)).
+2. **No Minecraft assets** anywhere in the game (see [AI_CONTEXT.md](../AI_CONTEXT.md); `tests/noMinecraft.test.ts` checks the folders and imports).
 3. Prefer **glTF / GLB**, low-poly, with embedded textures. Put city models in `src/assets/city/<name>/` and load them with `loadCityModel` (`src/story/CityModels.ts`); keep the file names the owner gives.
 4. Test the size: the Android build bundles every file, so check the APK size and the phone's frame rate.

@@ -66,11 +66,11 @@ describe('City sounds: the episodes', () => {
 describe('City sounds: the code', () => {
   const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
   const read = (rel: string) => readFileSync(srcDir + rel, 'utf8');
-  // old Minecraft sounds that are gone from the repo; the code still asks for them and they stay silent (the cheat blocks, the bow)
+  // old sound names that have no file in the repo; the code still asks for them and they stay silent (the cheat blocks, the bow)
   const KNOWN_SILENT = new Set(['bell', 'fire-ball']);
   const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityBuilder.ts', 'story/CityDirector.ts'];
 
-  it('every sound the code plays is registered (or is one of the known silent Minecraft leftovers)', () => {
+  it('every sound the code plays is registered (or is one of the known silent old names)', () => {
     for (const f of files) {
       const src = read(f);
       for (const m of src.matchAll(/(?:onSfx\??\.|sfx\??\.?)\(\s*'([^']+)'/g)) {

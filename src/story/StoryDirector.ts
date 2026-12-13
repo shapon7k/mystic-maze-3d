@@ -160,9 +160,8 @@ const PLANE_SINK = 7;
 const PLANE_CEILING = 90;
 /** Sound effects that are a mob's voice, and the body kinds that can make each one. */
 const MOB_VOICES: Record<string, string[]> = {
-  'zombie-sounds': ['zombie', 'husk', 'bogged'],
+  'zombie-sounds': ['zombie', 'dried', 'marsh'],
   'skeleton-noise': ['skeleton', 'ice_skeleton'],
-  'villager-sound-effect': ['human', 'vindicator', 'evoker', 'pillager'],
 };
 /** Sounds of the City car (registry: src/game/Sounds.ts). Free roam plays them here; the missions play their own as episode beats. */
 const CAR_SOUNDS = { door: 'car-door', start: 'car-engine-start' } as const;
@@ -311,15 +310,15 @@ export class StoryDirector {
       if (isQuadMob(kind)) {
         // the hero wears the dress made in the Lobby for the body played
         ch = createMob(kind, def.hero && def.kind === 'human_3d' ? getHeroLook(getHeroModel()) : undefined);
-      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'vindicator' || kind === 'evoker' || kind === 'pillager' || kind === 'bogged' || kind === 'husk') {
+      } else if (kind === 'zombie' || kind === 'skeleton' || kind === 'ice_skeleton' || kind === 'brute' || kind === 'mage' || kind === 'raider' || kind === 'marsh' || kind === 'dried') {
         const zt = getMobTexture(kind);
-        const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' || kind === 'husk' ? ZOMBIE : SKELETON);
-        if (kind === 'vindicator') this.applyWeapon(pc, 5);
-        else if (kind === 'pillager') this.applyWeapon(pc, 3);
-        else if (kind === 'evoker') pc.setWeapon(null);
-        else if (kind !== 'zombie' && kind !== 'husk') this.applyWeapon(pc, 3);
+        const pc = zt ? new PlayerCharacter(undefined, zt) : new PlayerCharacter(kind === 'zombie' || kind === 'dried' ? ZOMBIE : SKELETON);
+        if (kind === 'brute') this.applyWeapon(pc, 5);
+        else if (kind === 'raider') this.applyWeapon(pc, 3);
+        else if (kind === 'mage') pc.setWeapon(null);
+        else if (kind !== 'zombie' && kind !== 'dried') this.applyWeapon(pc, 3);
         else pc.setWeapon(null);
-        if (kind === 'zombie' || kind === 'husk') pc.sword.visible = false;
+        if (kind === 'zombie' || kind === 'dried') pc.sword.visible = false;
         ch = pc;
       } else {
         const skinIdx = def.skin;

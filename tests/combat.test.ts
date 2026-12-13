@@ -24,7 +24,7 @@ describe('Combat rules', () => {
     expect(Math.ceil(foeStats({ id: 'guardian', hits: 4 }).hp / d)).toBe(4);
   });
 
-  it('skeletons and pillagers are archers, zombies are not', () => {
+  it('skeletons and raiders are archers, zombies are not', () => {
     expect(foeStats({ id: 'sk1' }).ranged).toBe(true);
     expect(foeStats({ id: 'pl2' }).ranged).toBe(true);
     expect(foeStats({ id: 'z1' }).ranged).toBe(false);

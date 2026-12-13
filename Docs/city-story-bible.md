@@ -104,7 +104,7 @@ The goal is to stop the signal and make Voss take responsibility, not to defeat 
 - Keep the City map, traffic, pedestrians, minimap, vehicles, helicopter, weather, cash, wanted system and delivery job unchanged.
 - No new high-poly models, large textures, voice files or heavy effects.
 - If the player picks Lena as the hero in the Lobby, swap the two names in the dialogue: Lena plays, Jay is the voice on the phone.
-- The City mode must not import Minecraft/Mojang assets.
+- The game must not use Minecraft/Mojang assets (the whole of `main`).
 
 ## 6. Acceptance checklist
 
