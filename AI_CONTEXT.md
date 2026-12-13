@@ -17,7 +17,7 @@
 - **Guard test: `tests/noMinecraft.test.ts`** — ওই folder ফিরে এলে বা কোনো ফাইল `assets/blocks|items|minecraft|skins|mobs` থেকে import করলে বা Minecraft-only নাম ফিরে এলে CI ভাঙবে।
 - আগের Minecraft-style story mode (Map 1–6, Minecraft Basics, Open world `realm`) আছে শুধু `minecraft-story` branch এ; সেখানকার asset সেখানেই থাকবে, `main` এ ফেরত আনবে না।
 - নতুন asset এর নিয়ম: PNG হলে alpha সহ, tile হলে ছোট বর্গকার (16/32/64 px, nearest filter); ফাইলের নাম `snake_case`, ব্যবহারকারীর দেওয়া ফাইলের নাম বদলাবে না। প্রতিটা নতুন asset এর source ও license মনে রাখো; credit দরকার হলে README এর "Credits and assets" এ লেখো।
-- এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/` এর `BG1`, `hit_sound`, `eating_food`, `tool-break`, `sword-swing`, `character-Taking-damage`, `Unlocked_achievement`, `walking-on-grass` (আগের story mode থেকে এসেছে, উৎস অজানা) আর `src/assets/weapons/*.png`। মালিক নিশ্চিত করলে রাখো, না হলে বদলাও।
+- এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/` এর `BG1`, `hit_sound`, `eating_food`, `sword-swing`, `walking-on-grass` (আগের story mode থেকে এসেছে, উৎস অজানা) আর `src/assets/weapons/*.png`। মালিক নিশ্চিত করলে রাখো, না হলে বদলাও।
 
 ## প্রজেক্ট
 - নাম: **Mystic Maze 3D / Block City Rush**: React + Three.js + Vite + Tailwind, Capacitor দিয়ে Android। `main` = City open-world (আগের Minecraft-style story mode `minecraft-story` branch এ)।

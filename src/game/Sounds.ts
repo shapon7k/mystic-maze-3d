@@ -5,14 +5,11 @@
 
 // ---- sounds that are still in src/assets/sounds/ (footsteps, hits, music, the house door ...) ----
 import BG1 from '../assets/sounds/BG1.mp3';
-import characterTakingDamage from '../assets/sounds/character-Taking-damage.mp3';
 import houseDoorOpen from '../assets/sounds/house-door-open.wav';
 import houseDoorClose from '../assets/sounds/house-door-close.wav';
-import unlockedAchievement from '../assets/sounds/Unlocked_achievement.mp3';
 import eatingFood from '../assets/sounds/eating_food.mp3';
 import hitSound from '../assets/sounds/hit_sound.mp3';
 import swordSwing from '../assets/sounds/sword-swing.mp3';
-import toolBreak from '../assets/sounds/tool-break.mp3';
 import walkingOnGrass from '../assets/sounds/walking-on-grass.mp3';
 
 // ---- the City sounds: src/assets/sounds/city/ ----
@@ -78,14 +75,11 @@ export const CITY_SOUND_FILES: Record<CitySoundName, string> = {
  */
 export const SOUNDS = {
   'BG1': BG1,
-  'character-Taking-damage': characterTakingDamage,
   'house-door-open': houseDoorOpen, // own synthesized sounds
   'house-door-close': houseDoorClose,
-  'Unlocked_achievement': unlockedAchievement,
   'eating_food': eatingFood,
   'hit_sound': hitSound,
   'sword-swing': swordSwing,
-  'tool-break': toolBreak,
   'walking-on-grass': walkingOnGrass,
   ...CITY_SOUNDS,
 } as const;

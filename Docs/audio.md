@@ -16,7 +16,7 @@ No Minecraft sounds are in the repo (the cave / nether / rain / thunder ambience
 | `car-engine-start` | `car-engine-startin.mp3` | The engine starts: when the hero gets in |
 | `car-engine-speeding` | `car-engine-speeding.mp3` | The engine LOOP while driving a car: `AudioManager.setEngine(speed)`, pitch and loudness follow the speed (idle to full). Switched off when the hero gets out. Not for the helicopter / plane |
 | `fight` | `fighting-sound-effect.mp3` | Fights (reserved: the street-fight mission was removed) |
-| `mission-complete` | `gta-san-andreas-mission-complete-sound-hq.mp3` | Reserved (the missions were removed); `CITY_SFX.missionComplete` |
+| `mission-complete` | `gta-san-andreas-mission-complete-sound-hq.mp3` | A goal reached or a delivery made (`StoryDirector`, `OpenWorld`); `CITY_SFX.missionComplete` |
 | `car-starting` | `car-starting_3yX7REv.mp3` | not used yet (another start-up sound) |
 | `fight-cartoon` | `cartoon-fight-cloud.mp3` | not used yet (the cartoon fight) |
 | `wasted` | `gta-v-death-sound-effect-102.mp3` | not used yet (the hero went down) |
@@ -26,9 +26,8 @@ No Minecraft sounds are in the repo (the cave / nether / rain / thunder ambience
 
 ## Other bundled sounds (`src/assets/sounds/`)
 
-`BG1` (music, loops), `walking-on-grass` (footsteps loop), `hit_sound`, `sword-swing`, `tool-break` (car bumps), `character-Taking-damage`,
-`Unlocked_achievement` (goals reached), `eating_food`, `house-door-open` / `house-door-close`
-(the walk-in houses, `CityBuilder.ts`).
+`BG1` (music, loops), `walking-on-grass` (footsteps loop), `hit_sound`, `sword-swing`, `eating_food`, `house-door-open` / `house-door-close`
+(the walk-in houses, `CityBuilder.ts`). `hit_sound` is also the hurt sound and the car bump. The `tool-break`, `Unlocked_achievement` and `character-Taking-damage` files were deleted (Minecraft-like); a cash pickup plays `purchase`.
 
 ## Cars: who plays what
 

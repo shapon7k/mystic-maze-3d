@@ -917,7 +917,6 @@ export class StoryDirector {
               landed = true;
               if (hitsActor && target) {
                 this.cb.onSfx?.('hit_sound', 0.7);
-                this.cb.onSfx?.('character-Taking-damage', 0.5);
                 target.ch.setDefending(true); // flinch
                 arrow.position.y = 1.15;
               } else {
@@ -1592,7 +1591,7 @@ export class StoryDirector {
         if (g.done || Math.hypot(hero.x - g.at[0], hero.z - g.at[1]) > g.radius) continue;
         g.done = true;
         g.mesh.visible = false;
-        this.cb.onSfx?.('Unlocked_achievement', 0.6);
+        this.cb.onSfx?.('mission-complete', 0.6);
         this.cb.onToast?.('Discovered: ' + g.label);
         this.cb.onObjective?.(objective());
       }
@@ -1864,7 +1863,7 @@ export class StoryDirector {
       if (Math.hypot(cx - bx, cz - bz) > 0.02 && Math.abs(speed) > 2) {
         speed *= 0.55;
         if (bumpCd <= 0) {
-          this.cb.onSfx?.('tool-break', 0.5);
+          this.cb.onSfx?.('hit_sound', 0.4);
           bumpCd = 0.6;
         }
       }
@@ -1954,7 +1953,7 @@ export class StoryDirector {
         if (g.done || !g.grp.visible) continue;
         if (Math.hypot(cx - g.at[0], cz - g.at[1]) > g.radius) continue;
         g.done = true;
-        this.cb.onSfx?.('Unlocked_achievement', 0.7);
+        this.cb.onSfx?.('mission-complete', 0.7);
         this.cb.onToast?.(g.line ?? 'Reached: ' + g.label);
         showMarkers();
         this.cb.onObjective?.(objective());
@@ -2167,7 +2166,7 @@ export class StoryDirector {
       heroHp = takeDamage(heroHp, dmg);
       hurt++;
       timers.invuln = Math.max(timers.invuln, 0.5);
-      this.cb.onSfx?.('character-Taking-damage');
+      this.cb.onSfx?.('hit_sound', 0.8);
       heroFlinch = 0.3;
       heroId.ch.setDefending(true);
       const dx = heroId.x - fromX;

@@ -283,7 +283,7 @@ export class OpenWorld {
         this.cash += b.value;
         b.back = 90;
         b.mesh.visible = false;
-        this.hooks.sfx('Unlocked_achievement', 0.35);
+        this.hooks.sfx('purchase', 0.35);
         this.hooks.toast('+$' + b.value);
       }
     }
@@ -436,7 +436,7 @@ export class OpenWorld {
     if (Math.hypot(hero.x - j.x, hero.z - j.z) < 5.5) {
       const pay = Math.round(j.pay * (j.left > j.total * 0.5 ? 1.5 : 1));
       this.cash += pay;
-      this.hooks.sfx('Unlocked_achievement', 0.7);
+      this.hooks.sfx('mission-complete', 0.7);
       this.hooks.toast('Delivered! +$' + pay);
       this.job = null;
       this.depotCd = 4;
