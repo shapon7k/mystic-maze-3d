@@ -17,6 +17,7 @@ player anywhere.
 | City, chunks, traffic, pedestrians, weather, day and night | `Docs/open-world.md`, `Docs/gta-systems.md` |
 | Wanted stars, police, busted, carjack, cash | `Docs/gta-systems.md` |
 | Daily life of the citizens | `Docs/npc-life.md`, `Docs/npc-animations.md` |
+| Places that do something (Hospital, Police Station, Clothing Store, Safe House; USE button) | `Docs/city-places.md` |
 | Helicopter, plane, airport | `Docs/gta-systems.md`, `Docs/airport.md` |
 | Car Garage, walk-in houses, School | `Docs/door-model.md`, `Docs/house-camera.md`, `Docs/city-school-map.md` |
 | Lobby (character, outfit, car) | `Docs/lobby.md` |

@@ -185,6 +185,30 @@ describe('Animated human model (character_animated pack)', () => {
     expect(body.clip).toBe('Idle');
   });
 
+  it('a house door step (0.40 m) is not a jump when the director reports the height above the ground (userData.air); a real jump still is', () => {
+    run(body, 0.5);
+    expect(body.clip).toBe('Idle');
+    // walking up the door step: root.position.y rises 0.14 -> 0.54, but he is on the ground there (air = 0)
+    body.root.userData.air = 0;
+    for (let i = 0; i < 20; i++) {
+      body.root.position.y = 0.14 + Math.min(0.4, i * 0.05);
+      run(body, 1 / 60);
+    }
+    expect(body.clip).toBe('Idle');
+    // a jump from the step: `air` rises well above the ground
+    for (let i = 0; i < 30; i++) {
+      const air = Math.sin((i / 30) * Math.PI) * 0.9;
+      body.root.userData.air = air;
+      body.root.position.y = 0.54 + air;
+      run(body, 1 / 60);
+      if (i === 8) expect(body.clip).toBe('Jump');
+    }
+    delete body.root.userData.air;
+    body.root.position.y = 0;
+    run(body, 1.5);
+    expect(body.clip).toBe('Idle');
+  });
+
   it('Death lies down and stays; revive gets up', () => {
     body.play('Death');
     run(body, 3);

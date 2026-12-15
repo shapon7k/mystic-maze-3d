@@ -22,6 +22,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 | NPC life script: who is where at which hour (no random roaming) | [Docs/npc-life.md](Docs/npc-life.md) |
 | GTA-style systems: stars, police, cash, delivery, weather, helicopter | [Docs/gta-systems.md](Docs/gta-systems.md) |
 | Street race (Downtown Circuit: track, gates, rivals, prizes) | [Docs/race.md](Docs/race.md) |
+| City places (Hospital, Police Station, Clothing Store, Safe House) | [Docs/city-places.md](Docs/city-places.md) |
 | The School block | [Docs/city-school-map.md](Docs/city-school-map.md) |
 | Human character and walk / run animation clips | [Docs/human-model.md](Docs/human-model.md) |
 | Lobby: choose the character, dress it and pick the car (profile screen) | [Docs/lobby.md](Docs/lobby.md) |
