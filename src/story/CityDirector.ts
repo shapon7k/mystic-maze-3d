@@ -4,12 +4,33 @@
  */
 
 import * as THREE from 'three';
-import { StoryDirector } from './StoryDirector';
+import { StoryDirector, type StoryOptions } from './StoryDirector';
+import type { Episode } from './types';
 import { AirTraffic } from './AirTraffic';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
 import type { SavedGame } from '../game/saveGame';
-import { getCarChoice } from './profile';
+import { getCarChoice, getHeroLook, setHeroLook, TOP_COLORS } from './profile';
+import { getHeroModel } from './heroChoice';
+import { clockLabel } from './Atmosphere';
+import { HERO_MAX_HP } from './Combat';
+import { PLACE_BY_ID, nearestPlace, nextInList, placeEntry, placeOffer, usePlace as placeEffect, type PlaceCtx, type PlaceId } from './cityPlaces';
+
+/** What the USE button of a place shows (components/PlaceButton.tsx). `null` = the hero is not at a place. */
+export interface PlaceUi {
+  id: PlaceId;
+  label: string;
+  /** The button text, e.g. "Treatment $30". */
+  text: string;
+  /** False when using it now would do nothing or the hero cannot pay (`why` says why). */
+  ok: boolean;
+  why: string;
+}
+
+/** The extra callbacks of the City (on top of StoryCallbacks); App.tsx passes them to the engine. */
+export interface CityCallbacks {
+  onPlace?: (p: PlaceUi | null) => void;
+}
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
 const MAX_ROLL = 0.18;
@@ -48,6 +69,9 @@ const HOUSE_CAM_DISTANCE = 5.5;
  *     steered relative to that view; dragging to look is ignored inside. The camera blends in and out smoothly.
  *  5. GAME SAVE: `captureSave()` describes where the game stands (hero, camera heading, time of day, cash, stars, the player's own car) and
  *     `queueSave()` puts a saved game back as soon as the free-roam world exists (src/game/saveGame.ts, App.tsx: Continue).
+ *  6. PLACES: the Hospital, Police Station, Clothing Store and Safe House (cityPlaces.ts). While the hero walks in the ring in front of one, `onPlace`
+ *     tells the UI what the USE button says; `usePlace()` (the button) applies it: health, the fine, a new top, a night's sleep. A hero who was BUSTED
+ *     wakes up in front of the Police Station (not at the garage any more).
  *
  * (1) and (2) do nothing on foot and in a car. (A subclass is used because StoryDirector.ts is large; the camera is rebuilt from scratch every frame
  * in `super.update()`, so adding the effects afterwards never accumulates.)
@@ -67,6 +91,8 @@ export class CityDirector extends StoryDirector {
   private sprinting = false;
   /** A saved game waiting for the free-roam world to exist (see `queueSave`). */
   private pendingSave: SavedGame | null = null;
+  /** The last place state sent to the UI (to send only changes). */
+  private lastPlace = '';
   /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
   private garageW = 0;
   private garageIdx = -1;
@@ -79,6 +105,21 @@ export class CityDirector extends StoryDirector {
   private roomRel = false;
   private readonly tmpA = new THREE.Vector3();
   private readonly tmpB = new THREE.Vector3();
+
+  constructor(episode: Episode, opts: StoryOptions) {
+    super(episode, opts);
+    // A hero who was BUSTED wakes up in front of the Police Station (StoryDirector used to send him back to the garage). StoryDirector calls
+    // `this.afterBusted(hero, world)` after the police caught him; an own property on this object takes the place of that method.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (this as any).afterBusted = (hero: { x: number; z: number; y: number; scale: number; ch: { root: THREE.Object3D } }, world: { takeBusted(): number | null }) => {
+      if (world.takeBusted() === null) return;
+      const [ex, ez] = placeEntry(PLACE_BY_ID.police);
+      hero.x = ex + 1.5;
+      hero.z = ez + 2;
+      hero.y = 0;
+      hero.ch.root.scale.setScalar(hero.scale);
+    };
+  }
 
   /** RUN button: on = the hero sprints while he walks, off = normal speed. */
   public override setSprint(on: boolean) {
@@ -94,6 +135,76 @@ export class CityDirector extends StoryDirector {
 
   public get isSprinting(): boolean {
     return this.sprinting;
+  }
+
+  // ---------------------------------------------------------------- places (Hospital, Police Station, Clothing Store, Safe House)
+
+  /** What the hero has, as far as the places care (null when there is no free-roam world yet). */
+  private placeCtx(): PlaceCtx | null {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    if (!d.world) return null;
+    return { cash: d.world.cash, stars: d.world.stars, hp: Number(d.heroHp), maxHp: HERO_MAX_HP, hour: typeof d.hour === 'number' ? d.hour : null };
+  }
+
+  /** Tells the UI (App.tsx -> PlaceButton) which place the hero stands at and what its USE button says; only when that changes. */
+  private updatePlaces() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const hero = d.actors?.get('hero') as { x: number; z: number } | undefined;
+    const ctx = this.placeCtx();
+    let ui: PlaceUi | null = null;
+    if (hero && ctx && this.controlling && !d.driving) {
+      const p = nearestPlace(hero.x, hero.z);
+      if (p) {
+        const o = placeOffer(p.id, ctx);
+        ui = { id: p.id, label: p.label, text: o.text, ok: o.ok, why: o.why };
+      }
+    }
+    const key = ui ? `${ui.id}|${ui.text}|${ui.ok}|${ui.why}` : '';
+    if (key === this.lastPlace) return;
+    this.lastPlace = key;
+    (d.cb as CityCallbacks).onPlace?.(ui);
+  }
+
+  /** The USE button of a place: applies what the place does to the hero (cash, health, wanted stars, the time of day, his top). */
+  public usePlace() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const hero = d.actors?.get('hero') as { x: number; z: number; ch: { setLook?: (look: object) => void } } | undefined;
+    const ctx = this.placeCtx();
+    if (!hero || !ctx || !this.controlling || d.driving) return;
+    const place = nearestPlace(hero.x, hero.z);
+    if (!place) return;
+    const res = placeEffect(place.id, ctx);
+    d.cb.onToast?.(res.message);
+    if (!res.ok) return;
+    if (res.cost > 0) d.world.spend(res.cost);
+    if (res.hp !== undefined) d.heroHp = res.hp;
+    if (res.clearWanted) d.world.clearWanted();
+    if (res.sleepTo !== undefined) this.sleepUntil(res.sleepTo);
+    if (res.nextTop) {
+      const model = getHeroModel();
+      const look = { ...getHeroLook(model) };
+      look.top = nextInList(TOP_COLORS, look.top);
+      setHeroLook(model, look); // kept in the profile, so the Lobby shows it too
+      hero.ch.setLook?.(look);
+    }
+    d.cb.onSfx?.(res.cost > 0 ? 'purchase' : 'Unlocked_achievement', 0.6);
+    this.lastPlace = ''; // the button text may have changed (cash, health)
+  }
+
+  /** The Safe House: the clock jumps to `hour` (sky, clock label and the citizens' script follow). */
+  private sleepUntil(hour: number) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    d.hour = hour;
+    d.hourFrom = hour;
+    d.hourTo = hour;
+    d.hourT = 1;
+    d.applyHour?.(hour);
+    d.cb.onClock?.(clockLabel(hour));
+    d.village?.setHour?.(hour);
   }
 
   // ---------------------------------------------------------------- game save (Continue)
@@ -165,6 +276,7 @@ export class CityDirector extends StoryDirector {
     super.update(delta);
     if (d.walkMul === boosted) d.walkMul = base; // (a beat that set its own walkMul during the frame, like `roam`, keeps it)
     this.applyPendingSave();
+    this.updatePlaces();
     const aircraft = this.flyingAircraft();
     const heli = aircraft && d.roamCar.style === 'heli' ? aircraft : null;
     const dt = Math.min(delta, 0.05);

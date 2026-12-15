@@ -220,6 +220,21 @@ export class OpenWorld {
     this.evade = 0;
   }
 
+  /** Pays `n` dollars; false (and nothing is taken) when the cash is not enough. Used by the places (Hospital, Police Station, Clothing Store). */
+  spend(n: number): boolean {
+    if (n > this.cash) return false;
+    this.cash -= n;
+    return true;
+  }
+
+  /** The Police Station: the wanted stars and the police cars are gone. */
+  clearWanted() {
+    this.stars = 0;
+    this.evade = 0;
+    this.bustT = 0;
+    this.clearPolice();
+  }
+
   /** Index of the nearest live traffic car within `r` metres (or -1). */
   nearTraffic(x: number, z: number, r: number) {
     const list = this.village.traffic?.() ?? [];

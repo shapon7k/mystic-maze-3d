@@ -118,13 +118,14 @@ describe('City game mode', () => {
     expect(st.objective ?? '').not.toContain('Mission');
   });
 
-  it('marks the School and the Car Garage on the minimap while the player walks', () => {
+  it('marks the School, the Car Garage and the four places (Hospital, Police Station, Clothing Store, Safe House) on the minimap while the player walks', () => {
     const { st, untilObjective } = setup();
     expect(untilObjective('Free roam')).toBe(true);
     const m = st.map!;
     expect(m).toBeTruthy();
     expect(m.inCar).toBe(false);
-    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad', 'Plane', 'Courier Depot', 'Downtown Circuit']);
+    const labels = m.landmarks.map((l) => l.label);
+    for (const n of ['School', 'Car Garage', 'Helipad', 'Plane', 'Courier Depot', 'Downtown Circuit', 'Hospital', 'Police Station', 'Clothing Store', 'Safe House']) expect(labels, n).toContain(n);
     const school = m.landmarks.find((l) => l.id === 'school')!;
     expect(school.x).toBeGreaterThan(SCHOOL.x0);
     expect(school.x).toBeLessThan(SCHOOL.x1);

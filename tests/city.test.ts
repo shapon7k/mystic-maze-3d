@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildCity, CITY } from '../src/story/CityBuilder';
 import { AIRPORT } from '../src/story/AirportBuilder';
+import { PLACES, placeCentre } from '../src/story/cityPlaces';
 import { EPISODES } from '../src/story/episodes';
 
 /** The airport covers the roads of its area (AirportBuilder.ts): its colliders are allowed there. */
@@ -18,7 +19,9 @@ describe('City (open-world GTA-style map)', () => {
     const bx = city.map!.buildings;
     expect(bx.length).toBeGreaterThanOrEqual(4); // the tower and the airport's three
     // nothing of the start area is kept
-    expect(bx.some((b) => b[0] < -100)).toBe(false);
+    // (except the four places that do something: they are built once and always stay, cityPlaces.ts)
+    const placeBlock = (b: number[]) => PLACES.some((pl) => { const [cx, cz] = placeCentre(pl); return Math.abs((b[0] + b[2]) / 2 - cx) < 20 && Math.abs((b[1] + b[3]) / 2 - cz) < 20; });
+    expect(bx.some((b) => b[0] < -100 && !placeBlock(b))).toBe(false);
     expect(city.bounds).toBe(CITY.bounds);
   });
 
