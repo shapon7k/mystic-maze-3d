@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import { createCar, CarParts, CarStyle } from './CarModels';
 import { Village } from './VillageBuilder';
 import { CITY } from './CityBuilder';
+import { DOWNTOWN_CIRCUIT, Race } from './race';
+import { buildRaceDecor, RaceDecor } from './raceTrack';
 
-/** GTA-style systems for the free-roam City: wanted stars + police, cash, cash pickups, the Courier Depot delivery job and rain. */
+/** GTA-style systems for the free-roam City: wanted stars + police, cash, cash pickups, the Courier Depot delivery job, the Downtown Circuit street race and rain. */
 
 export const CAR_STATS: Record<CarStyle, { max: number; acc: number; label: string }> = {
   sedan: { max: 17, acc: 14, label: 'Sedan' },
@@ -28,6 +30,8 @@ export interface WorldUi {
   hot: boolean;
   /** The delivery job line, e.g. "Delivery 54 s · $180", or null. */
   job: string | null;
+  /** The street race: the HUD chip and the big centre text (3, 2, 1, GO!, the result), or null. */
+  race: { text: string; banner: string | null } | null;
   rain: boolean;
 }
 
@@ -51,7 +55,13 @@ export class OpenWorld {
   stars = 0;
   /** 0..1, how hard it rains right now (the director dims the sky with it). */
   rain = 0;
-  readonly landmarks = [{ id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' }];
+  readonly race = new Race(DOWNTOWN_CIRCUIT);
+  /** Best race time of this session (seconds), or null. */
+  bestRace: number | null = null;
+  readonly landmarks = [
+    { id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' },
+    { id: 'race', label: DOWNTOWN_CIRCUIT.title, x: DOWNTOWN_CIRCUIT.corners[0][0], z: DOWNTOWN_CIRCUIT.corners[0][1], icon: '\u{1F3C1}' },
+  ];
 
   private t = 0;
   private seed = 12345;
@@ -70,6 +80,11 @@ export class OpenWorld {
   private job: { x: number; z: number; left: number; pay: number; total: number } | null = null;
   private depot: THREE.Group;
   private dest: THREE.Group;
+  private raceStart: THREE.Group;
+  private raceBeacon: THREE.Group;
+  private raceDecor: RaceDecor;
+  private readonly rivalCars: CarParts[] = [];
+  private quietOn = false;
   private depotCd = 0;
   private uiT = 0;
   private lastUi = '';
@@ -141,6 +156,19 @@ export class OpenWorld {
     this.depot.position.set(DEPOT[0], 0, DEPOT[1]);
     this.dest = marker(0xfacc15, 5);
     this.dest.visible = false;
+    // the street race: decor on the avenues, the start ring (red), the beacon at the next gate (green) and the rival cars
+    this.raceDecor = buildRaceDecor(this.race);
+    this.root.add(this.raceDecor.group);
+    this.raceStart = marker(0xff3b3b, DOWNTOWN_CIRCUIT.ring);
+    this.raceStart.position.set(this.race.start.x, 0, this.race.start.z);
+    this.raceBeacon = marker(0x35e08a, DOWNTOWN_CIRCUIT.ring);
+    this.raceBeacon.visible = false;
+    for (const r of DOWNTOWN_CIRCUIT.rivals) {
+      const parts = createCar(r.color, r.style);
+      parts.group.visible = false;
+      this.root.add(parts.group);
+      this.rivalCars.push(parts);
+    }
     // rain: 360 streaks in a box around the hero
     this.rainDrops = new Float32Array(360 * 3);
     for (let i = 0; i < 360; i++) {
@@ -175,7 +203,11 @@ export class OpenWorld {
 
   /** The drop-off of the running delivery job (shown on the minimap), or an empty list. */
   goals() {
-    return this.job ? [{ x: this.job.x, z: this.job.z, done: false, current: true, label: 'Delivery drop-off' }] : [];
+    const out: { x: number; z: number; done: boolean; current: boolean; label: string }[] = [];
+    if (this.job) out.push({ x: this.job.x, z: this.job.z, done: false, current: true, label: 'Delivery drop-off' });
+    const g = this.race.nextGate();
+    if (g) out.push({ x: g.x, z: g.z, done: false, current: true, label: 'Checkpoint' });
+    return out;
   }
 
   /** Raises the wanted level to at least `level` (max 5). */
@@ -261,6 +293,7 @@ export class OpenWorld {
     this.updateBills(dt, hero);
     if (!airborne) this.updatePeds(hero, car);
     this.updatePolice(dt, hero, airborne ? 99 : car);
+    this.updateRace(dt, hero, car !== null && !airborne);
     this.updateJob(dt, hero);
     this.updateRain(dt, hero);
     this.uiT -= dt;
@@ -447,6 +480,67 @@ export class OpenWorld {
     }
   }
 
+  /** The Downtown Circuit: the start ring, the countdown, the gates, the rivals, the prize (race.ts has the rules). */
+  private updateRace(dt: number, hero: { x: number; z: number }, inCar: boolean) {
+    const race = this.race;
+    const events = race.update(dt, hero, inCar);
+    // busted during the race = the race is off
+    if (race.active && this.pendingFine !== null) events.push(...race.abort('busted'));
+    for (const e of events) {
+      switch (e.type) {
+        case 'needcar':
+          this.hooks.toast('Take a car to start the race.');
+          break;
+        case 'start':
+          this.hooks.toast(e.text);
+          break;
+        case 'count':
+          this.hooks.sfx('hit_sound', 0.3);
+          break;
+        case 'go':
+          this.hooks.sfx('hit_sound', 0.5);
+          break;
+        case 'gate':
+          this.hooks.sfx('purchase', 0.25);
+          break;
+        case 'lap':
+          this.hooks.toast('Lap ' + e.lap + '/' + race.def.laps + ' · last lap ' + Math.round(e.lapTime) + ' s');
+          break;
+        case 'finish':
+          this.cash += e.prize;
+          if (e.prize > 0 && (this.bestRace === null || e.time < this.bestRace)) this.bestRace = e.time;
+          this.hooks.sfx(e.prize > 0 ? 'mission-complete' : 'hit_sound', 0.7);
+          this.hooks.toast(e.text);
+          break;
+        case 'fail':
+          this.hooks.toast(e.text);
+          break;
+      }
+    }
+    // the traffic stays off the circuit while the race runs
+    if (race.active !== this.quietOn) {
+      this.quietOn = race.active;
+      const xs = race.def.corners.map((c) => c[0]);
+      const zs = race.def.corners.map((c) => c[1]);
+      const pad = CITY.roadHalf + 8;
+      this.village.setQuietZone?.(race.active ? [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad] : null);
+    }
+    // the markers and the rival cars
+    this.raceStart.visible = race.phase === 'idle';
+    const next = race.nextGate();
+    this.raceBeacon.visible = !!next;
+    if (next) this.raceBeacon.position.set(next.x, Math.sin(this.t * 2.2) * 0.15, next.z);
+    const show = race.phase !== 'idle';
+    const poses = race.rivalPoses();
+    this.rivalCars.forEach((c, i) => {
+      c.group.visible = show;
+      if (show) {
+        c.group.position.set(poses[i].x, 0, poses[i].z);
+        c.group.rotation.y = poses[i].h;
+      }
+    });
+  }
+
   private updateRain(dt: number, hero: { x: number; z: number }) {
     this.rainLeft -= dt;
     if (this.rainLeft <= 0) {
@@ -475,7 +569,8 @@ export class OpenWorld {
   private emit() {
     const job = this.job ? `Delivery ${Math.max(0, Math.ceil(this.job.left))} s · $${this.job.pay}` : null;
     const hot = this.cops.some((c) => c.on && Math.hypot(c.x - this.lastX, c.z - this.lastZ) < 45);
-    const u: WorldUi = { cash: this.cash, stars: this.stars, hot, job, rain: this.rain > 0.3 };
+    const ri = this.race.info();
+    const u: WorldUi = { cash: this.cash, stars: this.stars, hot, job, race: ri.text ? { text: ri.text, banner: ri.banner } : null, rain: this.rain > 0.3 };
     const key = JSON.stringify(u);
     if (key === this.lastUi) return;
     this.lastUi = key;
@@ -495,6 +590,13 @@ export class OpenWorld {
       c.parts.geometries.forEach((g) => g.dispose());
       c.parts.materials.forEach((m) => m.dispose());
     });
+    this.rivalCars.forEach((c) => {
+      c.geometries.forEach((g) => g.dispose());
+      c.materials.forEach((m) => m.dispose());
+    });
+    this.raceDecor.geometries.forEach((g) => g.dispose());
+    this.raceDecor.materials.forEach((m) => m.dispose());
+    this.village.setQuietZone?.(null);
     this.extraGeos.forEach((g) => g.dispose());
     this.extraMats.forEach((m) => m.dispose());
   }

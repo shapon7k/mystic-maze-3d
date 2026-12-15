@@ -124,7 +124,7 @@ describe('City game mode', () => {
     const m = st.map!;
     expect(m).toBeTruthy();
     expect(m.inCar).toBe(false);
-    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad', 'Plane', 'Courier Depot']);
+    expect(m.landmarks.map((l) => l.label)).toEqual(['School', 'Car Garage', 'Helipad', 'Plane', 'Courier Depot', 'Downtown Circuit']);
     const school = m.landmarks.find((l) => l.id === 'school')!;
     expect(school.x).toBeGreaterThan(SCHOOL.x0);
     expect(school.x).toBeLessThan(SCHOOL.x1);

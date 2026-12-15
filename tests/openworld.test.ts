@@ -105,3 +105,86 @@ describe('City car models', () => {
     expect(v.geometries.length).toBeGreaterThan(0);
   });
 });
+
+describe('Street race in the City (Downtown Circuit)', () => {
+  /** Drives a bot along the circuit at `speed` m/s on the right-hand lane for up to `maxT` seconds; returns when the race is over. */
+  function raceRun(speed: number, maxT = 330) {
+    const s = setup();
+    const { city, w, toasts } = s;
+    const path = w.race.path;
+    let t = 0;
+    let along = 0;
+    let started = false;
+    const trafficInZone: number[] = [];
+    for (; t < maxT; t += 0.05) {
+      city.update(t);
+      const p = path.pose(along, 2.5);
+      w.update(0.05, { x: p.x, z: p.z }, speed);
+      if (w.race.phase === 'racing') {
+        started = true;
+        along += speed * 0.05;
+        trafficInZone.push(city.traffic!().filter((c) => c.live && c.x > -10 && c.x < 130 && c.z > -130 && c.z < 130).length);
+      }
+      if (started && w.race.phase === 'over') break;
+    }
+    return { ...s, trafficInZone, t };
+  }
+
+  it('shows the start line as a landmark and the red ring while no race runs', () => {
+    const { w } = setup();
+    expect(w.landmarks.some((l) => l.id === 'race')).toBe(true);
+    expect(w.race.phase).toBe('idle');
+    expect(w.goals()).toEqual([]);
+  });
+
+  it('on foot in the ring only says to take a car', () => {
+    const { w, toasts, run } = setup();
+    run(1, w.race.start, null);
+    expect(toasts).toContain('Take a car to start the race.');
+    expect(w.race.phase).toBe('idle');
+  });
+
+  it('a driver who wins gets $500, the traffic stays off the circuit and comes back after', () => {
+    const { w, city, toasts, ui, trafficInZone, t } = raceRun(21);
+    expect(w.race.phase).toBe('over');
+    expect(w.cash).toBe(500);
+    expect(toasts.some((x) => /1st place/.test(x))).toBe(true);
+    expect(w.bestRace).not.toBeNull();
+    expect(Math.max(...trafficInZone)).toBe(0);
+    expect(t).toBeLessThan(200);
+    expect(ui()!.race).not.toBeNull();
+    // after the race is over the traffic may drive there again
+    for (let k = 0; k < 8; k += 0.1) {
+      city.update(t + k);
+      w.update(0.1, { x: -200, z: 200 }, null);
+    }
+    expect(w.race.phase).toBe('idle');
+    let seen = 0;
+    for (let k = 0; k < 120; k += 0.5) {
+      city.update(t + 10 + k);
+      seen = Math.max(seen, city.traffic!().filter((c) => c.live && c.x > -10 && c.x < 130 && c.z > -130 && c.z < 130).length);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('the minimap shows the next checkpoint while the race runs', () => {
+    const { w, run } = setup();
+    run(5, w.race.start, 10);
+    expect(w.race.phase).toBe('racing');
+    const g = w.goals();
+    expect(g).toHaveLength(1);
+    expect(g[0].label).toBe('Checkpoint');
+  });
+
+  it('getting busted during the race calls it off', () => {
+    const { w, toasts, run } = setup();
+    w.cash = 400;
+    run(5, w.race.start, 10);
+    expect(w.race.phase).toBe('racing');
+    w.crime(2);
+    // the cops reach the hero, who stands still in a car at 3 m/s
+    run(60, w.race.start, 3);
+    expect(w.race.phase === 'over' || w.race.phase === 'idle').toBe(true);
+    expect(toasts.some((x) => /BUSTED|Busted|race is over/.test(x))).toBe(true);
+  });
+});

@@ -616,6 +616,8 @@ export function buildCity(): Village {
       sl.car = np.group;
     });
   });
+  let quiet: [number, number, number, number] | null = null; // no traffic inside this rectangle (a street race)
+  const inQuiet = (x: number, z: number) => !!quiet && x >= quiet[0] && x <= quiet[2] && z >= quiet[1] && z <= quiet[3];
   const takenUntil: number[] = slots.map(() => 0); // a car that was carjacked stays away until this time
   const heads: number[] = slots.map(() => 0);
   const P = 260; // traffic window along the avenue
@@ -679,7 +681,7 @@ export function buildCity(): Village {
       if (live && waited[n] < 5) {
         for (let m = 0; m < slots.length; m++) {
           // (a car that is hidden inside the airport does not count: nobody queues behind a car they cannot see)
-          if (m === n || t < takenUntil[m] || inAirport(trafficPos[m].x, trafficPos[m].z, 4) || outsideMap(trafficPos[m].x, trafficPos[m].z, 4)) continue;
+          if (m === n || t < takenUntil[m] || inAirport(trafficPos[m].x, trafficPos[m].z, 4) || outsideMap(trafficPos[m].x, trafficPos[m].z, 4) || inQuiet(trafficPos[m].x, trafficPos[m].z)) continue;
           const rx = trafficPos[m].x - px;
           const rz = trafficPos[m].z - pz;
           const mfx = -Math.sin(heads[m]);
@@ -709,7 +711,7 @@ export function buildCity(): Village {
       ease[n] += Math.max(-4 * dt, Math.min(1.2 * dt, want - ease[n]));
       delay[n] += (1 - ease[n]) * dt;
       waited[n] = ease[n] < 0.05 ? waited[n] + dt : Math.max(0, waited[n] - dt * 2);
-      const gone = !live || inAirport(px, pz, 4) || outsideMap(px, pz, 4); // inside the airport the avenues are under its ground: the car is not shown (and is no obstacle)
+      const gone = !live || inAirport(px, pz, 4) || outsideMap(px, pz, 4) || inQuiet(px, pz); // inside the airport the avenues are under its ground: the car is not shown (and is no obstacle)
       s.car.visible = !gone;
       movers[n].x = gone ? 1e6 : px;
       movers[n].z = gone ? 1e6 : pz;
@@ -987,12 +989,15 @@ export function buildCity(): Village {
     setRain: (r: number) => {
       rainNow = r;
     },
+    setQuietZone: (rect: [number, number, number, number] | null) => {
+      quiet = rect;
+    },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       chunks.forEach((c) => c.lamps.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
       return out;
     },
-    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) && !outsideMap(p.x, p.z, 4) })),
+    traffic: () => trafficPos.map((p, i) => ({ x: p.x, z: p.z, h: heads[i], color: slots[i].color, style: slots[i].style, live: nowT >= takenUntil[i] && !inAirport(p.x, p.z, 4) && !outsideMap(p.x, p.z, 4) && !inQuiet(p.x, p.z) })),
     jackCar(i: number) {
       takenUntil[i] = nowT + 40;
       scareNear(trafficPos[i].x, trafficPos[i].z);

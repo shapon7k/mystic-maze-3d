@@ -70,6 +70,8 @@ export interface Village {
   setRain?(rain: number): void;
   /** City: street-lamp positions within `r` metres of (x, z) (for the night lights). */
   lamps?(x: number, z: number, r: number): [number, number][];
+  /** City: an empty zone [minX, minZ, maxX, maxZ] where the scripted traffic is hidden (a street race), or null for none. */
+  setQuietZone?(rect: [number, number, number, number] | null): void;
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
   focus?(x: number, z: number): void;
   /** Set by the director: world sounds (door creak ...). */

@@ -37,8 +37,8 @@ Defaults for new missions (change them here first, then in the code):
 5. **Fail:** caught, busted, out of time, or the mission car destroyed. The mission ends with a short message and can be started again from its
    marker. No other punishment than the existing busted fine.
 6. **Ends in free roam:** the player is never stuck in a mission and nothing is locked behind a mission.
-7. **Mission types** (reuse what exists): delivery, drive to a place, chase (cars follow you), street fight, helicopter or plane flight; planned: race
-   checkpoints, collect items, escort.
+7. **Mission types** (reuse what exists): delivery, drive to a place, chase (cars follow you), street fight, helicopter or plane flight; race
+   checkpoints (done: `Docs/race.md`); planned: collect items, escort.
 8. **Data first:** a mission is data (id, title, start spot, objectives, reward, fail rules) built from the existing beats (`drive`, `battle`, `roam`,
    `control`, `checkpoint`). Every mission needs a headless play test (see `tests/deadDropPlay.test.ts`, `tests/missions.test.ts`): reachable, completable,
    fails and retries correctly.
@@ -52,7 +52,8 @@ Defaults for new missions (change them here first, then in the code):
 | Chase, ledger visit and street fight jobs (code of Dead Drop jobs 1 to 4) | in the code (see section 6) |
 | Save and Continue, Lobby | done |
 | Missions on the map (markers, one active mission, reward, fail and retry) as a general system | planned |
-| More mission types (race, collect, escort), shops / ATM, bikes, districts | planned |
+| Race mission: Downtown Circuit (start ring, countdown, gates, laps, 3 rivals, prizes, fail and retry) | done (`Docs/race.md`) |
+| More mission types (collect, escort), more circuits, shops / ATM, bikes, districts | planned |
 
 ## 5. Cancelled
 

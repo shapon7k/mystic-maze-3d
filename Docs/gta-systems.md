@@ -8,6 +8,7 @@
 | Police | One cop car per star (max 5) spawns about 75 m away on a street and chases. 10 s out of reach = one star less. A cop next to a slow or standing hero for 1.3 s = BUSTED: fine of $100 + $50 per star, back to the start. |
 | Carjack | Walk next to a moving traffic car and tap Get in car. Traffic has 4 body styles (sedan, SUV, sports, pickup) with different top speed and acceleration (`CAR_STATS`). Every car the hero leaves stays parked and can be entered again. |
 | Cash | Green bills on the corner sidewalks (+$50 / +$100, back after 90 s), pedestrian hits +$20, delivery pay. |
+| Street race | Drive a car into the red ring at (60, 120): the Downtown Circuit, 2 laps, 11 gates a lap, 3 rival cars, $500 / $250 / $100 for the first three places. Details: `Docs/race.md`. |
 | Delivery job | Drive or walk into the orange ring at the Courier Depot (0, 0), then reach the yellow marker in time. Pay by distance, +50% if more than half the time is left. |
 | Day and night | A full day is 15 minutes in free roam. |
 | Rain | Dry 2-4 min, rain 1-2 min; fog thickens and the light dims. |

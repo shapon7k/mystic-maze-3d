@@ -440,7 +440,15 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
             ))}
           </div>
           {ui.world.job && <div className="px-2 py-0.5 rounded bg-amber-500/90 text-slate-900 font-bold text-xs sm:text-sm">{ui.world.job}</div>}
+          {ui.world.race && <div className="px-2 py-0.5 rounded bg-red-600/90 text-white font-bold text-xs sm:text-sm">{'\u{1F3C1}'} {ui.world.race.text}</div>}
           {ui.world.rain && <div className="px-2 py-0.5 rounded bg-slate-900/70 text-sky-200 text-xs">{'\u{1F327}'} Rain</div>}
+        </div>
+      )}
+
+      {/* Street race: the countdown, GO!, lap and the result in the middle of the screen */}
+      {ui.world?.race?.banner && (
+        <div className="absolute top-1/4 left-0 right-0 flex justify-center pointer-events-none select-none">
+          <div className="px-6 py-2 rounded-lg bg-slate-900/70 text-white font-black tracking-widest text-4xl sm:text-6xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">{ui.world.race.banner}</div>
         </div>
       )}
 
