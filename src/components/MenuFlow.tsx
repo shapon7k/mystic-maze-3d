@@ -22,8 +22,6 @@ interface MenuFlowProps {
   onNewGame: () => void;
   onOpenSettings: () => void;
   onOpenLobby: () => void;
-  /** Story: Dead Drop, Act 1 (episode 'dead-drop-1'). */
-  onStory?: () => void;
 }
 
 // The splash screen is shown once per app launch, not every time the player returns to the menu
@@ -95,8 +93,7 @@ const MainMenuScreen: React.FC<{
   onLobby: () => void;
   onSettings: () => void;
   onAbout: () => void;
-  onStory?: () => void;
-}> = ({ hasSave, onPlay, onContinue, onNewGame, onLobby, onSettings, onAbout, onStory }) => (
+}> = ({ hasSave, onPlay, onContinue, onNewGame, onLobby, onSettings, onAbout }) => (
   <div className="mm-screen" style={{ alignItems: 'center', gap: '5cqw' }}>
     <div style={{ flex: 1.15 }}>
       <Emblem small />
@@ -123,12 +120,6 @@ const MainMenuScreen: React.FC<{
         <button type="button" className="mm-btn mm-primary" onClick={onPlay}>
           <Car />
           <span>Play</span>
-        </button>
-      )}
-      {onStory && (
-        <button type="button" className="mm-btn" onClick={onStory}>
-          <Play />
-          <span>Story: Dead Drop</span>
         </button>
       )}
       <button type="button" className="mm-btn" onClick={onLobby}>
@@ -161,20 +152,20 @@ const AboutPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         </button>
       </div>
       <p>
-        An open-world city. Walk, jump, fight and drive anywhere; take the helicopter or the plane; or tap Missions at the top of the
-        screen to choose a mission any time.
+        An open-world city. Walk, jump, fight and drive anywhere; take the helicopter or the plane; earn cash, dodge the police and visit the
+        places of the city.
       </p>
       <ul>
         <li>Left thumb: joystick to move. Drag the right side of the screen to look around.</li>
         <li>Desktop: WASD to move, mouse drag to look, Space to jump, R to run.</li>
-        <li>The game saves itself. Close the app any time: Continue puts you back where you stopped (your place, car, cash, wanted stars and the time of day). A mission starts again when you choose it.</li>
+        <li>The game saves itself. Close the app any time: Continue puts you back where you stopped (your place, car, cash, wanted stars and the time of day).</li>
         <li>Lobby: choose your character, dress it and pick your car. New Game deletes the saved game and starts again. The game works fully offline.</li>
       </ul>
     </div>
   </div>
 );
 
-export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue, onNewGame, onOpenSettings, onOpenLobby, onStory }) => {
+export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue, onNewGame, onOpenSettings, onOpenLobby }) => {
   const [screen, setScreen] = useState<MenuScreen>(splashAlreadyShown ? 'menu' : 'splash');
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -198,7 +189,6 @@ export const MenuFlow: React.FC<MenuFlowProps> = ({ hasSave, onPlay, onContinue,
             onLobby={onOpenLobby}
             onSettings={onOpenSettings}
             onAbout={() => setAboutOpen(true)}
-            onStory={onStory}
           />
         )}
         {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}

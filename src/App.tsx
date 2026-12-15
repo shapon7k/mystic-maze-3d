@@ -20,7 +20,6 @@ import type { StoryCallbacks } from './story/StoryDirector';
 import type { CityCallbacks, PlaceUi } from './story/CityDirector';
 import { getEpisode } from './story/episodes';
 import { CITY_ROAM_ID } from './story/episodeCityFree';
-import { DEAD_DROP_ID } from './story/episodeDeadDrop';
 import type { Episode } from './story/types';
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -57,9 +56,8 @@ export default function App() {
   const [storyUi, setStoryUi] = useState<StoryUiState>(EMPTY_UI);
   /** The place (Hospital, Police Station, Clothing Store, Safe House) the hero stands at, with its USE button; null elsewhere. */
   const [place, setPlace] = useState<PlaceUi | null>(null);
-  /** True while a City episode is played (the optional mission panel is shown). */
+  /** True while a City episode is played. */
   const [cityMode, setCityMode] = useState(false);
-  /** Episode id of the mission the player picked (null in free roam). */
   /** A saved game exists: the menu offers Continue. */
   const [hasSave, setHasSave] = useState<boolean>(() => loadSave() !== null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -256,7 +254,6 @@ export default function App() {
           onNewGame={handleNewGame}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenLobby={handleOpenLobby}
-          onStory={() => handleStartStory(DEAD_DROP_ID)}
         />
       )}
 
