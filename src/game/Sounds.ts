@@ -7,10 +7,6 @@
 import BG1 from '../assets/sounds/BG1.mp3';
 import houseDoorOpen from '../assets/sounds/house-door-open.wav';
 import houseDoorClose from '../assets/sounds/house-door-close.wav';
-import eatingFood from '../assets/sounds/eating_food.mp3';
-import hitSound from '../assets/sounds/hit_sound.mp3';
-import swordSwing from '../assets/sounds/sword-swing.mp3';
-import walkingOnGrass from '../assets/sounds/walking-on-grass.mp3';
 
 // ---- the City sounds: src/assets/sounds/city/ ----
 import carDoor from '../assets/sounds/city/car-door-opening-walking-on-leaves.mp3';
@@ -77,10 +73,6 @@ export const SOUNDS = {
   'BG1': BG1,
   'house-door-open': houseDoorOpen, // own synthesized sounds
   'house-door-close': houseDoorClose,
-  'eating_food': eatingFood,
-  'hit_sound': hitSound,
-  'sword-swing': swordSwing,
-  'walking-on-grass': walkingOnGrass,
   ...CITY_SOUNDS,
 } as const;
 

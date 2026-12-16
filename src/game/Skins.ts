@@ -4,12 +4,6 @@
  */
 
 import * as THREE from 'three';
-import frostSwordUrl from '../assets/weapons/frost_sword.png';
-import katanaUrl from '../assets/weapons/katana.png';
-import bowUrl from '../assets/weapons/bow.png';
-import masterSwordUrl from '../assets/weapons/master_sword.png';
-import darkBladeUrl from '../assets/weapons/dark_blade.png';
-import iceBowUrl from '../assets/weapons/ice_bow.png';
 
 /**
  * Character skins and mob skins used to live in src/assets/skins and src/assets/mobs. Those folders were deleted from the repo
@@ -102,12 +96,12 @@ export interface WeaponDef {
 
 export const WEAPONS: WeaponDef[] = [
   { name: 'Steel Sword', url: null, size: 0, grip: 0 },
-  { name: 'Frost Sword', url: frostSwordUrl, size: 0.55, grip: 0.16 },
-  { name: 'Katana', url: katanaUrl, size: 0.66, grip: 0.14 },
-  { name: 'Bow', url: bowUrl, size: 0.55, grip: 0.5 },
-  { name: 'Master Sword', url: masterSwordUrl, size: 0.72, grip: 0.16 },
-  { name: 'Dark Blade', url: darkBladeUrl, size: 0.72, grip: 0.14 },
-  { name: 'Ice Bow', url: iceBowUrl, size: 0.6, grip: 0.5 },
+  { name: 'Frost Sword', url: null, size: 0.55, grip: 0.16 },
+  { name: 'Katana', url: null, size: 0.66, grip: 0.14 },
+  { name: 'Bow', url: null, size: 0.55, grip: 0.5 },
+  { name: 'Master Sword', url: null, size: 0.72, grip: 0.16 },
+  { name: 'Dark Blade', url: null, size: 0.72, grip: 0.14 },
+  { name: 'Ice Bow', url: null, size: 0.6, grip: 0.5 },
 ];
 export const WEAPON_COUNT = WEAPONS.length;
 

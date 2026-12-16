@@ -156,7 +156,8 @@ export class AudioManager {
     }
     if (this.steps) return;
     const out = this.sfxGain!;
-    void this.load('walking-on-grass').then((buf) => {
+    // (the footsteps file was deleted: an unregistered name loads nothing, so walking is silent until a new file is added in Sounds.ts)
+    void this.load('walking-on-grass' as Parameters<AudioManager['load']>[0]).then((buf) => {
       if (!buf || !this.stepsWanted || this.steps) return;
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
