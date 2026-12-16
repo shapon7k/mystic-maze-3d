@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { KIT_FOOTPRINTS } from './kitFootprints';
 
 const FILES = import.meta.glob('../assets/city/kit/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const urlOf = (key: string): string | undefined => FILES[`../assets/city/kit/${key}.glb`];
@@ -65,12 +66,36 @@ export function kitBlockPlan(i: number, j: number, cx: number, cz: number, downt
   });
 }
 
-/** Colliders (world AABBs) of a plan. */
+/**
+ * Colliders (world AABBs) of a plan. Each building is solid where its model really is (`KIT_FOOTPRINTS`, made by tools/kit-footprints.mjs from
+ * the walls, counters and pillars between 0.9 m and 2 m above the ground), NOT the whole lot: the hero can walk into an open shed or market, across
+ * a plaza and under a roof, and there is no invisible wall around the free ground of a lot. A model without a footprint is the whole lot (the
+ * old behaviour). The footprint is turned by the building's yaw (a multiple of 90 degrees), scaled by KIT_SCALE and moved to the building.
+ */
 export function kitColliders(plan: KitPlacement[]) {
-  return plan.map((p) => {
+  const out: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  for (const p of plan) {
     const h = p.big ? KIT_HALF.big : KIT_HALF.small;
-    return { minX: p.x - h, maxX: p.x + h, minZ: p.z - h, maxZ: p.z + h };
-  });
+    const fp = KIT_FOOTPRINTS[p.key];
+    if (!fp || !fp.length) {
+      out.push({ minX: p.x - h, maxX: p.x + h, minZ: p.z - h, maxZ: p.z + h });
+      continue;
+    }
+    const c = Math.round(Math.cos(p.yaw));
+    const sn = Math.round(Math.sin(p.yaw));
+    for (const [x0, x1, z0, z1] of fp) {
+      // three.js: a rotation of `yaw` about +Y maps (x, z) to (x cos + z sin, -x sin + z cos)
+      const xs = [x0 * c + z0 * sn, x1 * c + z1 * sn, x0 * c + z1 * sn, x1 * c + z0 * sn];
+      const zs = [-x0 * sn + z0 * c, -x1 * sn + z1 * c, -x0 * sn + z1 * c, -x1 * sn + z0 * c];
+      out.push({
+        minX: p.x + Math.max(-h / KIT_SCALE, Math.min(...xs)) * KIT_SCALE,
+        maxX: p.x + Math.min(h / KIT_SCALE, Math.max(...xs)) * KIT_SCALE,
+        minZ: p.z + Math.max(-h / KIT_SCALE, Math.min(...zs)) * KIT_SCALE,
+        maxZ: p.z + Math.min(h / KIT_SCALE, Math.max(...zs)) * KIT_SCALE,
+      });
+    }
+  }
+  return out.filter((c) => c.maxX - c.minX > 0.05 && c.maxZ - c.minZ > 0.05);
 }
 
 // ---------------------------------------------------------------- models

@@ -69,7 +69,88 @@ describe('Low Poly City Kit in the City', () => {
   it('free blocks of the city have kit colliders, the runway row and the special blocks do not', () => {
     const city = buildCity();
     for (let n = 0; n < 60; n++) city.focus!(0, 0);
-    const big = city.colliders.filter((c) => c.maxX - c.minX > 9 && c.maxX - c.minX < 22 && c.maxZ - c.minZ > 9);
-    expect(big.length).toBeGreaterThan(10);
+    // the buildings are solid where their walls are (several rectangles each), so there are many walls, and long ones
+    const walls = city.colliders.filter((c) => (c.maxX - c.minX > 6 && c.maxX - c.minX < 24) || (c.maxZ - c.minZ > 6 && c.maxZ - c.minZ < 24));
+    expect(walls.length).toBeGreaterThan(20);
+  });
+});
+
+describe('Kit city: the real solid footprint (no invisible walls)', () => {
+  const at = (key: string, big: boolean, yaw = 0) => kitColliders([{ key, x: 100, z: 200, yaw, big }]);
+  const inside = (cols: { minX: number; maxX: number; minZ: number; maxZ: number }[], x: number, z: number) => cols.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ);
+
+  it('every model has a footprint inside its own lot', async () => {
+    const { KIT_FOOTPRINTS } = await import('../src/story/kitFootprints');
+    for (const k of KIT_KEYS) {
+      const fp = KIT_FOOTPRINTS[k];
+      expect(fp?.length, k).toBeGreaterThan(0);
+      const big = ['fabrica', 'cooperativa_reciclagem', 'monumento', 'shopping', 'hospital', 'prefeitura', 'centro_pesquisa'].includes(k);
+      const h = (big ? 2 : 1) + 0.2;
+      for (const [x0, x1, z0, z1] of fp) {
+        expect(x0).toBeGreaterThanOrEqual(-h - 0.01);
+        expect(x1).toBeLessThanOrEqual(h + 0.01);
+        expect(z0).toBeGreaterThanOrEqual(-h - 0.01);
+        expect(z1).toBeLessThanOrEqual(h + 0.01);
+      }
+    }
+  });
+
+  it('the open ground of a lot is walkable: the middle-front of the market and the plaza edge of the monument are free', () => {
+    const market = at('mercado', false);
+    expect(market.length).toBeGreaterThan(1);
+    expect(inside(market, 100, 200 + 3.2)).toBe(false); // open floor of the stall
+    const monument = at('monumento', true);
+    expect(inside(monument, 100, 200)).toBe(true); // the monument itself is solid
+    expect(inside(monument, 100 + 10, 200 + 3)).toBe(false); // the plaza beside it is open
+  });
+
+  it('a building is turned with its yaw (the colliders follow the walls)', () => {
+    const a = at('casa_simples', false, 0);
+    const b = at('casa_simples', false, Math.PI);
+    const area = (cols: typeof a) => cols.reduce((s, c) => s + (c.maxX - c.minX) * (c.maxZ - c.minZ), 0);
+    expect(area(a)).toBeCloseTo(area(b), 3);
+    const bb = (cols: typeof a) => [Math.min(...cols.map((c) => c.minX)), Math.max(...cols.map((c) => c.maxX))];
+    // turned by 180 degrees: the box is mirrored around the building's middle
+    expect(bb(a)[0] - 100).toBeCloseTo(-(bb(b)[1] - 100), 2);
+  });
+});
+
+describe('Kit city: you can walk into the open buildings', () => {
+  /** Cells (0.5 m) a hero of radius `r` can stand on, reachable from the lot's edge; returns how many cells inside the lot's middle area are reachable. */
+  function reachableInside(key: string, big: boolean, yaw: number) {
+    const h = big ? 11 : 5.5;
+    const cols = kitColliders([{ key, x: 0, z: 0, yaw, big }]);
+    const r = 0.45;
+    const step = 0.5;
+    const n = Math.round((h * 2 + 6) / step);
+    const lo = -h - 3;
+    const free = (x: number, z: number) => !cols.some((c) => x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r);
+    const seen = new Set<number>();
+    const queue: [number, number][] = [[0, 0]]; // the corner outside the lot
+    seen.add(0);
+    let inner = 0;
+    while (queue.length) {
+      const [i, j] = queue.pop()!;
+      const x = lo + i * step;
+      const z = lo + j * step;
+      if (Math.abs(x) < h * 0.6 && Math.abs(z) < h * 0.6) inner++;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di;
+        const b = j + dj;
+        if (a < 0 || b < 0 || a > n || b > n) continue;
+        const id = a * 1000 + b;
+        if (seen.has(id) || !free(lo + a * step, lo + b * step)) continue;
+        seen.add(id);
+        queue.push([a, b]);
+      }
+    }
+    return inner;
+  }
+
+  it('the recycling shed, the market and the monument plaza can be entered from the street', () => {
+    for (const [key, big] of [['cooperativa_reciclagem', true], ['mercado', false], ['monumento', true]] as [string, boolean][]) {
+      const best = Math.max(...[0, 1, 2, 3].map((q) => reachableInside(key, big, (q * Math.PI) / 2)));
+      expect(best, `${key}: an open way in from the street`).toBeGreaterThan(20);
+    }
   });
 });
