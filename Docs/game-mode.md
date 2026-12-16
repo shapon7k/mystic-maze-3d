@@ -8,8 +8,12 @@ The old Story mode (episode list, "Next episode") is gone. Internally the script
 ## Menu
 - first time: **Play**
 - when a saved game exists: **Continue** (puts the player back where he stopped) and **New Game** (asks twice, because it deletes the save)
-- **Lobby** (character, outfit, car: `Docs/lobby.md`), Settings, About
-- the Lobby's **Play** works like the menu: it continues the saved game, with the character, outfit and car just chosen, or starts a new one
+- Story: Dead Drop, Settings, About
+- the **Lobby** (character, outfit, car: `Docs/lobby.md`) is not in the menu: it opens from the building **My Apartment** inside the City, and the game goes on when it is closed
+
+The menu (`MenuFlow.tsx`, `mm2-*` in `index.css`) is laid out like the title screen of an open-world game: logo top left, a list of big rows
+(hover / tap, or arrow keys + Enter, selects; the selected row shows its small hint), a tip card, and behind it a live skyline at dusk that the
+camera slowly circles (`src/game/TitleBackdrop.ts`, all made in code, one merged mesh).
 
 ## The game keeps itself (`src/game/saveGame.ts`, `App.tsx`, `CityDirector.captureSave`)
 Wherever the game stops (Exit button, home button, phone call, the app is closed or killed) **Continue** brings the player back there.

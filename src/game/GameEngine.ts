@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { StoryDirector, StoryCallbacks } from '../story/StoryDirector';
 import { CityDirector } from '../story/CityDirector';
+import { TitleBackdrop } from './TitleBackdrop';
 import { LobbyStage } from '../story/LobbyStage';
 import { Episode } from '../story/types';
 import { GameState, GameSettings } from '../types/game';
@@ -20,8 +21,9 @@ import { GfxBugLogger } from '../debug/GfxBugLogger';
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
-  private titleScene = new THREE.Scene();
-  private titleCamera = new THREE.PerspectiveCamera(60, 1.7, 0.1, 50);
+  /** The live skyline behind the main menu (TitleBackdrop.ts). */
+  private backdrop: TitleBackdrop | null = null;
+  private titleCamera = new THREE.PerspectiveCamera(55, 1.7, 0.5, 700);
   private clock = new THREE.Clock();
   private audioManager: AudioManager;
   private story: StoryDirector | null = null;
@@ -70,7 +72,12 @@ export class GameEngine {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
-    this.titleScene.background = new THREE.Color(0x0b1226);
+    try {
+      this.backdrop = new TitleBackdrop();
+    } catch {
+      this.backdrop = null; // (no canvas, e.g. in a test): the menu then sits on a plain dark screen
+    }
+    this.renderer.setClearColor(0x0b1226);
 
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('orientationchange', this.handleOrientationChange);
@@ -105,9 +112,13 @@ export class GameEngine {
     return this.story;
   }
 
-  /** Opens the Lobby (the profile screen): a podium with the chosen character and car. Returns the stage the Lobby UI controls. */
-  public startLobby(): LobbyStage {
-    this.endStory();
+  /**
+   * Opens the Lobby (the profile screen): a podium with the chosen character and car. Returns the stage the Lobby UI controls.
+   * `keepGame`: the Lobby was opened from a building of the City (My Apartment), so the running game is only PAUSED (it is not updated or
+   * drawn while the Lobby is up) and `endLobby()` puts the player back in it, exactly where he stood.
+   */
+  public startLobby(keepGame = false): LobbyStage {
+    if (!keepGame || !this.story) this.endStory();
     this.endLobby();
     const size = this.renderer.getSize(new THREE.Vector2());
     this.lobby = new LobbyStage(size.y > 0 ? size.x / size.y : 1.7);
@@ -121,7 +132,10 @@ export class GameEngine {
       this.lobby.dispose();
       this.lobby = null;
     }
-    if (this.gameState === 'LOBBY') this.gameState = 'TITLE';
+    if (this.gameState === 'LOBBY') {
+      this.gameState = this.story ? 'GAME' : 'TITLE'; // a paused game goes on
+      this.clock.getDelta(); // (the time in the Lobby is not game time)
+    }
   }
 
   public endStory() {
@@ -212,7 +226,12 @@ export class GameEngine {
         this.lobby.update(delta);
         this.lobby.render(this.renderer);
       } else {
-        this.renderer.render(this.titleScene, this.titleCamera);
+        if (this.backdrop) {
+          this.backdrop.update(delta, this.titleCamera);
+          this.renderer.render(this.backdrop.scene, this.titleCamera);
+        } else {
+          this.renderer.clear();
+        }
       }
       if (this.isSoftwareGl) afterDraw(tick);
       else this.animFrameId = requestAnimationFrame(tick);
@@ -234,6 +253,7 @@ export class GameEngine {
     else cancelAnimationFrame(this.animFrameId);
     this.endStory();
     this.endLobby();
+    this.backdrop?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

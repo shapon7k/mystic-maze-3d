@@ -55,7 +55,7 @@ function building(p: Place, curb: number): THREE.BufferGeometry[] {
   const b = placeBuilding(p);
   const fz = b.z + d / 2; // the front face
   const parts: THREE.BufferGeometry[] = [];
-  const wall = p.id === 'hospital' ? WHITE : p.id === 'police' ? 0x2f4f9e : p.id === 'clothes' ? 0xf3b6d2 : 0xb98c62;
+  const wall = p.id === 'hospital' ? WHITE : p.id === 'police' ? 0x2f4f9e : p.id === 'clothes' ? 0xf3b6d2 : p.id === 'lobby' ? 0xcfc4ec : 0xb98c62;
   parts.push(box(w, h, d, b.x, curb + h / 2, b.z, wall));
   // flat roof (a safe house gets a darker, wider roof)
   const roof = p.id === 'safehouse' ? 0x8e3b2f : 0x6b7078;
@@ -78,6 +78,11 @@ function building(p: Place, curb: number): THREE.BufferGeometry[] {
     // a striped awning over the door and a sign band
     for (let i = 0; i < 6; i++) parts.push(box(w / 6, 0.3, 1.8, b.x - w / 2 + (i + 0.5) * (w / 6), curb + 3.9, fz + 0.9, i % 2 ? WHITE : 0xe0559c));
     parts.push(box(w * 0.7, 0.9, 0.2, b.x, curb + h - 0.7, fz + 0.06, 0xe0559c));
+  } else if (p.id === 'lobby') {
+    // a violet sign band, a balcony over the door and a penthouse on the roof (a flat in a block of flats)
+    parts.push(box(w * 0.6, 0.9, 0.2, b.x, curb + h - 0.8, fz + 0.06, 0x8e6bd8));
+    parts.push(box(5, 0.25, 1.6, b.x, curb + 4.6, fz + 0.8, 0x5b3fa8), box(5, 0.9, 0.12, b.x, curb + 5.1, fz + 1.55, 0x8e6bd8));
+    parts.push(box(w * 0.45, 2.2, d * 0.5, b.x - w * 0.12, curb + h + 1.6, b.z, 0xb3a4e0));
   } else {
     // a chimney
     parts.push(box(1.2, 2, 1.2, b.x + w / 2 - 1.8, curb + h + 1.4, b.z - 1, 0x6e4a3a));

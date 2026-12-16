@@ -1,8 +1,11 @@
 # Lobby (profile screen)
 
-Main menu > **Lobby** opens a profile screen like the one of a battle-royale game: the player's character stands on a lit podium
-(3D, live) and the panel on the right changes it. Every change is shown at once and saved in the browser; **PLAY** starts the City
-(`city-free`) with it. Drag on the podium side to turn the model; left alone the character turns back to face the camera and the car
+The Lobby opens from a **building in the City**, the way a wardrobe / safehouse works in GTA: walk into the glowing ring in front of
+**My Apartment** (the violet building, one block from the start: block -1, -1) and tap **Open Lobby**. It is no longer in the main menu.
+It is a profile screen like the one of a battle-royale game: the player's character stands on a lit podium (3D, live) and the panel on
+the right changes it. Every change is shown at once and saved in the browser. The game is only **paused** while the Lobby is open (the
+City is kept, saved first, and not drawn); **BACK TO THE CITY** (or CITY, top left) puts the player back exactly where he stood, with the
+chosen character, outfit and car (`CityDirector.refreshProfile()`: new body and look, and the garage car gets the new style and paint). Drag on the podium side to turn the model; left alone the character turns back to face the camera and the car
 keeps turning like in a showroom.
 
 | Tab | What it does |
@@ -18,8 +21,8 @@ keeps turning like in a showroom.
 - `src/story/LobbyStage.ts`: the podium scene (lights, rings, `setCharacter`, `setLook`, `setCar`, `setView`, `drag`). Pure three.js, no DOM.
   The glTF car replaces the blocky one as soon as it has loaded.
 - `src/components/Lobby.tsx`: the screen (React + Tailwind, compact on phones in landscape).
-- `GameEngine.startLobby()` / `endLobby()`: the LOBBY game state renders the stage instead of the title scene; `startStory` closes it.
-- `MenuFlow.tsx` (Lobby button), `App.tsx` (opens / closes the Lobby, PLAY).
+- `GameEngine.startLobby(keepGame)` / `endLobby()`: the LOBBY game state renders the stage instead of the game. With `keepGame` the running City is kept (paused) and `endLobby()` returns to GAME; `startStory` closes it.
+- `cityPlaces.ts` (`lobby` place, `openLobby` result), `CityDirector` (`onOpenLobby` callback, `onPause()`, `refreshProfile()`), `App.tsx` (`handleOpenLobby` / `handleCloseLobby`).
 
 ## How the profile is used in the game
 

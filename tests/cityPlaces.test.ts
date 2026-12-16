@@ -21,13 +21,15 @@ import { GARAGE } from '../src/story/garageLayout';
 import { CityDirector, type CityCallbacks, type PlaceUi } from '../src/story/CityDirector';
 import { getEpisode } from '../src/story/episodes';
 import { HERO_MAX_HP } from '../src/story/Combat';
+import { saveHeroModel } from '../src/story/heroChoice';
+import { setCarChoice } from '../src/story/profile';
 import type { StoryCallbacks } from '../src/story/StoryDirector';
 
 const ctx = (o: Partial<PlaceCtx> = {}): PlaceCtx => ({ cash: 100, stars: 0, hp: HERO_MAX_HP, maxHp: HERO_MAX_HP, hour: 22, ...o });
 
 describe('City places: the data', () => {
-  it('has the Hospital, the Police Station, the Clothing Store and the Safe House', () => {
-    expect(PLACES.map((p) => p.id).sort()).toEqual(['clothes', 'hospital', 'police', 'safehouse']);
+  it('has the Hospital, the Police Station, the Clothing Store, the Safe House and My Apartment (the Lobby)', () => {
+    expect(PLACES.map((p) => p.id).sort()).toEqual(['clothes', 'hospital', 'lobby', 'police', 'safehouse']);
     for (const p of PLACES) expect(PLACE_BY_ID[p.id]).toBe(p);
   });
 
@@ -106,6 +108,24 @@ describe('City places: what they do', () => {
     expect(r.sleepTo).toBe(WAKE_HOUR);
   });
 
+  it('My Apartment: free, always open, and it asks for the Lobby', () => {
+    const o = placeOffer('lobby', ctx({ cash: 0, hp: 1 }));
+    expect(o.ok).toBe(true);
+    expect(o.text).toMatch(/lobby/i);
+    const r = usePlace('lobby', ctx({ cash: 0, stars: 3 }));
+    expect(r.ok).toBe(true);
+    expect(r.cost).toBe(0);
+    expect(r.openLobby).toBe(true);
+    // no other place opens it
+    for (const id of ['hospital', 'police', 'clothes', 'safehouse'] as const) expect(usePlace(id, ctx()).openLobby).toBeUndefined();
+  });
+
+  it('My Apartment is one block from where the game starts', () => {
+    const p = PLACE_BY_ID.lobby;
+    const [ex, ez] = placeEntry(p);
+    expect(Math.hypot(ex, ez)).toBeLessThan(40);
+  });
+
   it('the next colour of a list wraps around', () => {
     const list = [1, 2, 3];
     expect(nextInList(list, undefined)).toBe(1);
@@ -149,9 +169,11 @@ describe('City places: the director', () => {
   function setup() {
     const placeLog: (PlaceUi | null)[] = [];
     const toasts: string[] = [];
+    const lobbyCalls = { n: 0 };
     const callbacks: StoryCallbacks & CityCallbacks = {
       onToast: (t) => toasts.push(t),
       onPlace: (p) => placeLog.push(p),
+      onOpenLobby: () => lobbyCalls.n++,
     };
     const dir = new CityDirector(getEpisode('city-free')!, { aspect: 1.7, callbacks });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,14 +188,14 @@ describe('City places: the director', () => {
       dir.update(0.033);
       dir.advance();
     }
-    const goTo = (id: 'hospital' | 'police' | 'clothes' | 'safehouse') => {
+    const goTo = (id: 'hospital' | 'police' | 'clothes' | 'safehouse' | 'lobby') => {
       const [x, z] = placeEntry(PLACE_BY_ID[id]);
       const hero = d.actors.get('hero');
       hero.x = x;
       hero.z = z;
       tick(0.3);
     };
-    return { dir, d, tick, goTo, placeLog, toasts };
+    return { dir, d, tick, goTo, placeLog, toasts, lobbyCalls };
   }
 
   it('the USE button state is sent when the hero walks into a ring, and cleared when he leaves it', () => {
@@ -231,6 +253,40 @@ describe('City places: the director', () => {
     dir.usePlace();
     expect(Math.round(d.hour)).toBe(WAKE_HOUR);
     expect(d.heroHp).toBe(HERO_MAX_HP);
+  });
+
+  it('My Apartment: the USE button asks App.tsx to open the Lobby (once), at no cost', () => {
+    const { dir, d, goTo, lobbyCalls, placeLog } = setup();
+    d.world.cash = 40;
+    goTo('lobby');
+    expect(placeLog[placeLog.length - 1]?.id).toBe('lobby');
+    dir.usePlace();
+    expect(lobbyCalls.n).toBe(1);
+    expect(d.world.cash).toBe(40);
+  });
+
+  it('while the Lobby is open: onPause stops the stick; refreshProfile puts the new look, body and car on the running game', () => {
+    const { dir, d, tick } = setup();
+    dir.setMove(1, 1);
+    dir.setSprint(true);
+    dir.onPause();
+    expect(d.moveX).toBe(0);
+    expect(d.moveY).toBe(0);
+    expect(d.sprinting).toBe(false);
+    const own = d.village.props.garageCar as import('three').Object3D;
+    const before = own.userData.carStyle;
+    const next = before === 'pickup' ? 'suv' : 'pickup';
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }, configurable: true });
+    saveHeroModel('female');
+    setCarChoice({ style: next, color: 0xd93025 });
+    dir.refreshProfile();
+    tick(0.1);
+    expect(dir.heroModel()).toBe('female');
+    expect(own.userData.carStyle).toBe(next);
+    expect(own.userData.carColor).toBe(0xd93025);
+    expect(own.children.length).toBeGreaterThan(0);
+    Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true });
   });
 
   it('a hero who was busted wakes up in front of the Police Station', () => {

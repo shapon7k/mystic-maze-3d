@@ -39,6 +39,8 @@ type SaveApi = { captureSave?: () => SavedGame | null; queueSave?: (s: SavedGame
 
 /** What the City director offers for the places (Hospital, Police Station ...; CityDirector.ts); optional so a plain director has none. */
 type PlaceApi = { usePlace?: () => void };
+/** What the City offers for the Lobby (CityDirector.onPause / refreshProfile). */
+type LobbyApi = { onPause?: () => void; refreshProfile?: () => void };
 
 /** How often the running game is saved (ms). It is also saved when the page is hidden or closed and when the player leaves to the menu. */
 const AUTOSAVE_MS = 2000;
@@ -150,6 +152,32 @@ export default function App() {
     engineRef.current?.applySettings(next);
   }, []);
 
+  /**
+   * The Lobby (character, outfit, animations, car) opens from the door of My Apartment inside the City, like a wardrobe building in GTA.
+   * The game is only PAUSED (the City stays as it is, saved first) and handleCloseLobby puts the player back where he stood.
+   */
+  const handleOpenLobby = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !audioManagerRef.current || !engine.storyDirector) return;
+    audioManagerRef.current.ensureContext();
+    audioManagerRef.current.playUIClick();
+    saveNow();
+    (engine.storyDirector as unknown as LobbyApi).onPause?.();
+    setLobbyStage(engine.startLobby(true));
+    setGameState('LOBBY');
+  }, [saveNow]);
+
+  /** Back to the City: what was chosen in the Lobby (character, outfit, car) is put on the running game. */
+  const handleCloseLobby = useCallback(() => {
+    const engine = engineRef.current;
+    audioManagerRef.current?.playUIClick();
+    engine?.endLobby();
+    setLobbyStage(null);
+    const dir = engine?.storyDirector as unknown as LobbyApi | null | undefined;
+    dir?.refreshProfile?.();
+    setGameState(dir ? 'GAME' : 'TITLE');
+  }, []);
+
   /** Starts an episode by id; `override` plays that episode object instead (the free-roam episode that starts where the hero stood). */
   const handleStartStory = useCallback((episodeId: string, override?: Episode) => {
     const episode = override ?? getEpisode(episodeId);
@@ -184,10 +212,11 @@ export default function App() {
       onRoam: (roam) => setStoryUi((u) => ({ ...u, roam })),
       onWorld: (world) => setStoryUi((u) => ({ ...u, world })),
       onPlace: (p) => setPlace(p),
+      onOpenLobby: handleOpenLobby,
     };
     engineRef.current.startStory(episode, callbacks);
     setGameState('GAME');
-  }, []);
+  }, [handleOpenLobby]);
 
   /** "Play" / "New Game": a new game from the start (the saved game, if any, is deleted). */
   const handleNewGame = useCallback(() => {
@@ -206,28 +235,6 @@ export default function App() {
     handleStartStory(CITY_ROAM_ID, resumeEpisode(saved));
     (engineRef.current?.storyDirector as unknown as SaveApi | null | undefined)?.queueSave?.(saved);
   }, [handleStartStory]);
-
-  /** The Lobby: the profile screen (character, outfit, car). */
-  const handleOpenLobby = useCallback(() => {
-    if (!engineRef.current || !audioManagerRef.current) return;
-    audioManagerRef.current.ensureContext();
-    audioManagerRef.current.playUIClick();
-    setLobbyStage(engineRef.current.startLobby());
-    setGameState('LOBBY');
-  }, []);
-
-  const handleCloseLobby = useCallback(() => {
-    audioManagerRef.current?.playUIClick();
-    engineRef.current?.endLobby();
-    setLobbyStage(null);
-    setGameState('TITLE');
-  }, []);
-
-  /** The Lobby's Play button works like the menu: it continues the saved game (with the character, outfit and car just chosen) or starts a new one. */
-  const handleLobbyPlay = useCallback(() => {
-    if (loadSave()) handleContinue();
-    else handleNewGame();
-  }, [handleContinue, handleNewGame]);
 
   const handleExitStory = useCallback(() => {
     audioManagerRef.current?.playUIClick();
@@ -255,12 +262,11 @@ export default function App() {
           onContinue={handleContinue}
           onNewGame={handleNewGame}
           onOpenSettings={() => setIsSettingsOpen(true)}
-          onOpenLobby={handleOpenLobby}
           onStory={() => handleStartStory(DEAD_DROP_ID)}
         />
       )}
 
-      {gameState === 'LOBBY' && lobbyStage && <Lobby stage={lobbyStage} onBack={handleCloseLobby} onPlay={handleLobbyPlay} />}
+      {gameState === 'LOBBY' && lobbyStage && <Lobby stage={lobbyStage} onBack={handleCloseLobby} onPlay={handleCloseLobby} />}
 
       {gameState === 'GAME' && (
         <StoryHUD

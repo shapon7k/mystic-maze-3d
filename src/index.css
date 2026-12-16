@@ -27,7 +27,10 @@ html, body, #root {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  background: radial-gradient(ellipse at 30% 40%, rgba(30, 27, 75, 0.35), rgba(2, 6, 23, 0.82) 70%);
+  /* the live skyline shows through: a dark shade on the left (for the text) that fades out to the right, and a vignette at the bottom */
+  background:
+    linear-gradient(180deg, rgba(3, 5, 18, 0.35) 0%, rgba(3, 5, 18, 0) 22%, rgba(3, 5, 18, 0) 70%, rgba(3, 5, 18, 0.7) 100%),
+    linear-gradient(90deg, rgba(4, 6, 20, 0.88) 0%, rgba(4, 6, 20, 0.62) 34%, rgba(4, 6, 20, 0.08) 68%, rgba(4, 6, 20, 0) 100%);
 }
 .mm-stage {
   position: relative;
@@ -140,3 +143,56 @@ html, body, #root {
 .mm-panel h2 { margin: 0 0 1.4cqw; font-size: 2.8cqw; letter-spacing: 0.14em; text-transform: uppercase; color: #67e8f9; }
 .mm-panel p, .mm-panel li { font-size: 1.85cqw; line-height: 1.5; color: #cbd5e1; }
 .mm-panel ul { margin: 0.8cqw 0 0; padding-left: 2.4cqw; }
+
+
+/* ------------------------------------------------------------------
+   Main menu (MenuFlow.tsx MainMenuScreen): logo top left, a list of big
+   rows under it, a tip card on the right, version line at the bottom.
+------------------------------------------------------------------- */
+.mm2-screen { flex-direction: column; padding: 3.6cqw 5cqw 3cqw; }
+.mm2-top { display: flex; align-items: center; gap: 1.4cqw; }
+.mm2-top .mm-emblem.mm-emblem-sm { width: 4.4cqw; height: 4.4cqw; }
+.mm2-edition { font-size: 1.45cqw; font-weight: 800; letter-spacing: 0.42em; text-transform: uppercase; color: #fbbf77; }
+
+.mm2-logo { margin-top: 1.2cqw; width: 38cqw; }
+.mm2-big {
+  margin: 0; font-size: 10cqw; line-height: 0.9; font-weight: 900; font-style: italic; letter-spacing: 0.02em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffb454 45%, #ff5e8a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0.5cqw 0 rgba(120, 20, 70, 0.55)) drop-shadow(0 0 2.2cqw rgba(255, 120, 90, 0.45));
+}
+.mm2-small { display: flex; align-items: center; gap: 1.2cqw; margin-top: 1.1cqw; }
+.mm2-small span { font-size: 1.9cqw; font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: #f1f5f9; white-space: nowrap; }
+.mm2-small i { height: 0.25cqw; flex: 1; background: linear-gradient(90deg, rgba(255, 180, 84, 0.9), rgba(255, 180, 84, 0)); }
+.mm2-small i:first-child { flex: 0 0 3cqw; background: #ffb454; }
+
+.mm2-list { margin-top: 2.4cqw; width: 36cqw; display: flex; flex-direction: column; gap: 0.6cqw; }
+.mm2-row {
+  position: relative; display: flex; align-items: center; gap: 1.5cqw; width: 100%; padding: 0.95cqw 1.8cqw 0.95cqw 1.4cqw;
+  border: none; border-left: 0.45cqw solid transparent; background: rgba(8, 12, 30, 0.38); color: #cbd5e1; text-align: left; cursor: pointer;
+  transform: skewX(-8deg); transition: background 0.14s, border-color 0.14s, color 0.14s, padding 0.14s;
+}
+.mm2-row > * { transform: skewX(8deg); }
+.mm2-row.mm2-on { background: linear-gradient(90deg, rgba(255, 180, 84, 0.95), rgba(255, 110, 120, 0.85)); border-left-color: #fff; color: #1b0f1f; padding-left: 2.2cqw; }
+.mm2-row.mm2-primary:not(.mm2-on) { border-left-color: #ffb454; color: #fff; }
+.mm2-row.mm2-warn.mm2-on { background: linear-gradient(90deg, #ef4444, #be123c); color: #fff; }
+.mm2-row:active { filter: brightness(0.92); }
+.mm2-ico svg { width: 2.4cqw; height: 2.4cqw; display: block; }
+.mm2-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.mm2-text b { white-space: nowrap; font-size: 2.1cqw; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.1; }
+.mm2-text small { font-size: 1.3cqw; letter-spacing: 0.08em; opacity: 0.75; max-height: 0; overflow: hidden; transition: max-height 0.14s, margin 0.14s; }
+.mm2-row.mm2-on .mm2-text small { max-height: 2cqw; margin-top: 0.25cqw; }
+.mm2-go { width: 2.2cqw; height: 2.2cqw; opacity: 0; transition: opacity 0.14s; }
+.mm2-row.mm2-on .mm2-go { opacity: 1; }
+
+.mm2-tip {
+  position: absolute; right: 5cqw; bottom: 8cqw; width: 26cqw; padding: 1.5cqw 1.8cqw;
+  border-radius: 0.8cqw; border: 1px solid rgba(255, 190, 120, 0.4); border-top: 0.35cqw solid #ffb454;
+  background: rgba(8, 12, 30, 0.66); backdrop-filter: blur(4px);
+}
+.mm2-tip-h { display: flex; align-items: center; gap: 0.8cqw; font-size: 1.4cqw; font-weight: 900; letter-spacing: 0.3em; text-transform: uppercase; color: #ffb454; }
+.mm2-tip-h svg { width: 1.8cqw; height: 1.8cqw; }
+.mm2-tip p { margin: 0.8cqw 0 0; font-size: 1.5cqw; line-height: 1.45; color: #dbe3f0; }
+.mm2-tip b { color: #fff; }
+.mm2-foot { position: absolute; left: 5cqw; bottom: 2.2cqw; display: flex; align-items: center; gap: 0.8cqw; font-size: 1.4cqw; letter-spacing: 0.1em; color: rgba(203, 213, 225, 0.75); font-family: ui-monospace, monospace; }
+.mm2-foot svg { width: 1.7cqw; height: 1.7cqw; }

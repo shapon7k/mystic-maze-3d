@@ -145,9 +145,9 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
 
       <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-3 lg:left-5 lg:top-5">
         <button type="button" onClick={onBack} className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-slate-500/60 bg-slate-900/70 px-3 py-1.5 text-xs font-extrabold tracking-widest lg:text-sm">
-          <ArrowLeft className="h-4 w-4" /> BACK
+          <ArrowLeft className="h-4 w-4" /> CITY
         </button>
-        <h2 className="bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-xl font-black tracking-[0.25em] text-transparent lg:text-3xl">LOBBY</h2>
+        <h2 className="bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-xl font-black tracking-[0.25em] text-transparent lg:text-3xl">MY APARTMENT</h2>
       </div>
 
       {/* the profile card (and the name of the animation that plays) */}
@@ -287,7 +287,7 @@ export const Lobby: React.FC<{ stage: LobbyStage; onBack: () => void; onPlay: ()
           }}
           className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 py-2.5 text-base font-black tracking-[0.2em] shadow-lg active:scale-95 lg:text-lg"
         >
-          <Play className="h-5 w-5" fill="currentColor" /> PLAY
+          <Play className="h-5 w-5" fill="currentColor" /> BACK TO THE CITY
         </button>
       </div>
     </div>

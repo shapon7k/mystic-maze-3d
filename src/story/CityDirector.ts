@@ -14,6 +14,8 @@ import { getCarChoice, getHeroLook, setHeroLook, TOP_COLORS } from './profile';
 import { getHeroModel } from './heroChoice';
 import { clockLabel } from './Atmosphere';
 import { HERO_MAX_HP } from './Combat';
+import { createVehicle } from './CityModels';
+import type { CarParts } from './CarModels';
 import { PLACE_BY_ID, nearestPlace, nextInList, placeEntry, placeOffer, usePlace as placeEffect, type PlaceCtx, type PlaceId } from './cityPlaces';
 
 /** What the USE button of a place shows (components/PlaceButton.tsx). `null` = the hero is not at a place. */
@@ -30,6 +32,8 @@ export interface PlaceUi {
 /** The extra callbacks of the City (on top of StoryCallbacks); App.tsx passes them to the engine. */
 export interface CityCallbacks {
   onPlace?: (p: PlaceUi | null) => void;
+  /** The hero used the door of My Apartment: App.tsx pauses the game and opens the Lobby. */
+  onOpenLobby?: () => void;
 }
 
 /** Biggest sideways camera tilt (radians, about 10 degrees) while the helicopter turns at full stick. */
@@ -96,6 +100,8 @@ export class CityDirector extends StoryDirector {
   private pendingSave: SavedGame | null = null;
   /** The last place state sent to the UI (to send only changes). */
   private lastPlace = '';
+  /** Cars made by `refreshProfile` (the garage car in a new style / paint); disposed with the director. */
+  private extraCars: CarParts[] = [];
   /** Indoor camera: 0 = normal camera, 1 = fixed point; the point in use (-1 none); its smoothed position and look target. */
   private garageW = 0;
   private garageIdx = -1;
@@ -193,8 +199,50 @@ export class CityDirector extends StoryDirector {
       setHeroLook(model, look); // kept in the profile, so the Lobby shows it too
       hero.ch.setLook?.(look);
     }
+    if (res.openLobby) {
+      d.cb.onOpenLobby?.(); // the door of My Apartment: App.tsx pauses the game and opens the Lobby
+      return;
+    }
     d.cb.onSfx?.(res.cost > 0 ? 'purchase' : 'Unlocked_achievement', 0.6);
     this.lastPlace = ''; // the button text may have changed (cash, health)
+  }
+
+  /** The game is paused (the Lobby is open): the stick, the run button and the walking / engine sounds stop, so nothing keeps going. */
+  public onPause() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    this.setMove(0, 0);
+    this.setSprint(false);
+    d.cb.onFootsteps?.(false);
+    d.cb.onEngine?.(0);
+  }
+
+  /**
+   * The Lobby was closed: what was chosen there (character, outfit, car style and paint) is put on the running game. The hero keeps his
+   * place; the car in the garage gets the new style and paint (the glTF model when it has loaded, else the blocky one).
+   */
+  public refreshProfile() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = this as any;
+    const model = getHeroModel();
+    this.setHeroModel(model);
+    const hero = d.actors?.get('hero') as { ch: { setLook?: (look: object) => void } } | undefined;
+    hero?.ch.setLook?.(getHeroLook(model));
+    const own = d.village?.props?.garageCar as THREE.Group | undefined;
+    const car = getCarChoice();
+    if (own && (own.userData.carStyle !== car.style || own.userData.carColor !== car.color)) {
+      const parts = createVehicle(car.color, car.style);
+      this.extraCars.push(parts);
+      own.clear();
+      own.add(...parts.group.children);
+      own.userData.wheels = parts.group.userData.wheels;
+      own.userData.carStyle = car.style;
+      own.userData.carColor = car.color;
+      for (const c of (d.parkedCars ?? []) as { group: THREE.Object3D; style?: string }[]) if (c.group === own) c.style = car.style;
+      const rc = d.roamCar as { group?: THREE.Object3D; style?: string } | null | undefined;
+      if (rc?.group === own) rc.style = car.style;
+    }
+    this.lastPlace = '';
   }
 
   /** The Safe House: the clock jumps to `hour` (sky, clock label and the citizens' script follow). */
@@ -333,6 +381,11 @@ export class CityDirector extends StoryDirector {
 
   public override dispose() {
     this.airTraffic?.dispose();
+    for (const c of this.extraCars) {
+      c.geometries.forEach((g) => g.dispose());
+      c.materials.forEach((m) => m.dispose());
+    }
+    this.extraCars = [];
     super.dispose();
   }
 
