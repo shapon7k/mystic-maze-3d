@@ -33,6 +33,7 @@
 - **City places:** Hospital, Police Station, Clothing Store, Safe House, My Apartment (`Docs/city-places.md`); **Race:** Downtown Circuit (`Docs/race.md`); **NPC life:** বেঞ্চে বসা, জোড়ায় কথা, বৃষ্টিতে ঘরে (`Docs/npc-life.md`)।
 - **Kit building collision:** পুরো প্লট নয়, মডেলের আসল দেয়াল (`src/story/kitFootprints.ts`, generated: `node tools/kit-footprints.mjs`; `Docs/kit-city.md`)। মডেল বদলালে tool আবার চালাও।
 - **বড় map পরিকল্পনা:** branch `docs/city-map-plan`, ফাইল `Docs/city-map-plan.md` (১০টা work session এ ভাগ করা)। সেই plan এর session ক্রম মেনে কাজ করো, আগের session এর "Handoff" অংশ পড়ে শুরু করো।
+- **Island data (S1 শেষ):** `src/world/` (`worldPlan.ts`, `terrain.ts`, `mapCoords.ts`, `flag.ts`): pure data, 3D নয়; `?world=island` flag আছে কিন্তু এখনও কিছু করে না (S2 জুড়বে)। north = -z। `npx tsx tools/plot-world.ts` দিয়ে `Docs/images/world-plot.svg` আঁকা যায়। বিস্তারিত ও পরের session: `Docs/city-map-plan.md` section 9 ও শেষের Handoff।
 - সাউন্ড: `hit_sound`, `sword-swing`, পায়ের শব্দ ইত্যাদি মুছে ফেলা, তাই নীরব; নতুন শব্দ `Sounds.ts` এ যোগ করলেই বাজবে।
 
 ## প্রজেক্ট

@@ -6,7 +6,9 @@
 
 > **১০টা session এ ভাগ (নতুন, section 9):** একটা Claude session এ পুরো কাজ হবে না, তাই কাজটা ১০টা আলাদা session (S1 থেকে S10) এ ভাগ করা হয়েছে। প্রতিটা session: নিজের branch, নিজের ফাইল, শেষ হওয়ার শর্ত, আর পরের session এর জন্য "Handoff" নোট। আগে **data** (S1, S3, S7: কোনো ছবি ছাড়া, পুরো test করা যায়), তারপর **আঁকা** (S2, S4, S5, S6, S8, S9), সবশেষে **2D map ও শেষ জোড়া** (S10)। কয়েকটা session একসঙ্গে চালানো যায় (S2 ও S3; S4 ও S7; তারপর S5, S6, S8, S9)। শুরুর prompt, ফাইলের মালিকানা, progress table সব section 9 এ।
 
-Reference: the GTA-style island map (island, sea, beaches, mountains and forest, a river, a lake, downtown grid, industrial area, port, airport, military base, ring roads, bridges, a small lighthouse island).
+Reference: the GTA-style island map, saved in the repo as **`Docs/images/city-map-reference.png`** (supplied by the owner as a layout reference only; it is NOT used in the game and none of its art or labels are copied: the game draws its own map from data). ![reference map](images/city-map-reference.png)
+
+The map shows (island, sea, beaches, mountains and forest, a river, a lake, downtown grid, industrial area, port, airport, military base, ring roads, bridges, a small lighthouse island).
 
 This file is a PLAN. Nothing in it is built yet. Each phase ends with something you can run and look at. **Section 9 splits the work into 10 sessions** (one Claude chat each) with a progress table.
 
@@ -61,6 +63,8 @@ The old square city keeps working until the island is ready: the new world is a 
 
 ## 3. Size and layout (decision needed, recommended values)
 
+> **Names:** the reference labels two districts "Richman" and "Vinewood". In the game and in the code they are called **Villa District** (zone id `villas`) and **Hilltop** (zone id `hills`), because the project uses original names only. The table below keeps the reference names in brackets.
+
 The reference is far too large for a phone at real scale (its scale bar means about 15 km across). Plan: **keep the 40 m cell and make the island 1600 x 1120 m (40 x 28 cells)**, about 3 times the current city. The same 7 x 7 streaming window keeps the cost per frame the same.
 
 Rough district positions taken from the reference image (x right, y down, 0..1) and the world position they give for 1600 x 1120 (centre of the map = 0, 0; `x = (nx - 0.5) * 1600`, `z = (ny - 0.5) * 1120`):
@@ -72,8 +76,8 @@ Rough district positions taken from the reference image (x right, y down, 0..1) 
 | Port | 0.25, 0.55 | -400, +56 | peninsula, containers |
 | Airport | 0.27, 0.78 | -370, +314 | reserved, flat |
 | Military Base | 0.60, 0.80 | +160, +336 | reserved, fenced |
-| Richman | 0.33, 0.26 | -270, -270 | villas, curving streets |
-| Vinewood | 0.65, 0.20 | +240, -336 | hills, villas |
+| Villa District (Richman) | 0.33, 0.26 | -270, -270 | villas, curving streets |
+| Hilltop (Vinewood) | 0.65, 0.20 | +240, -336 | hills, villas |
 | Mountains | 0.52, 0.13 | +30, -414 | not drivable |
 | Forest | north and west edge | ring around the hills | not drivable |
 | Beach | 0.82, 0.78 | +510, +314 | sand, low |
@@ -90,7 +94,7 @@ Existing places move by changing their config only (`GARAGE`, `PLACES`, `HELI`, 
 Every phase: its own branch (`feature/island-phase-N-...`), its own tests, the old city still playable, a screenshot for the PR.
 
 ### Phase 0: Foundations (small, 1 day)
-- Create `src/world/` with the types and `mapCoords.ts` (the world-to-map formula from the 2D map task: `mapX = (x - minX) / (maxX - minX) * W`, `mapY = (maxZ - z) / (maxZ - minZ) * H`, plus rotation and zoom) and its tests (round trip, corners, rotation).
+- Create `src/world/` with the types and `mapCoords.ts` (the world-to-map formula: `mapX = (x - minX) / (maxX - minX) * W`, `mapY = (z - minZ) / (maxZ - minZ) * H`, plus rotation and zoom. **Convention decided in S1: north is -z** (as in the reference picture and the old city, where the airport is at the south edge, +z), so `mapY` grows with z. The formula in the original 2D-map task text used `maxZ - z`; that would put north at +z and is NOT used) and its tests (round trip, corners, rotation).
 - Add `WorldPlan` with the island size only.
 - A `?world=island` flag (default off).
 - Test: the old city is untouched (all current tests pass).
@@ -108,7 +112,7 @@ Goal: you can walk on a big flat island with a sea around it.
 ### Phase 2: Roads
 Goal: the ring roads and avenues of the reference, and traffic that uses them.
 - **Road graph:** nodes (intersections) and edges with a class: `avenue` (10 m, the downtown grid), `highway` (14 m, the ring road around Downtown and the coastal road), `street` (8 m, villas), `service` (6 m, port, airport, base). Each edge is a polyline with a few control points (curves are sampled every 4 m).
-- **Hand layout, in this order:** (1) the Downtown grid, which is today's grid in the middle (kept on the 40 m cell so every existing site stays valid); (2) the Industrial grid (a smaller 40 m grid); (3) the big ring road around both; (4) the coastal road; (5) roads to the Port, Airport and Military Base; (6) winding streets for Richman and Vinewood; (7) mountain pass road.
+- **Hand layout, in this order:** (1) the Downtown grid, which is today's grid in the middle (kept on the 40 m cell so every existing site stays valid); (2) the Industrial grid (a smaller 40 m grid); (3) the big ring road around both; (4) the coastal road; (5) roads to the Port, Airport and Military Base; (6) winding streets for the Villa District and Hilltop; (7) mountain pass road.
 - **Mesh:** one ribbon per edge, a lane marking strip, intersection patches, crosswalks at grid intersections only (as now). Merged per cell for streaming.
 - **Traffic:** the pool of cars follows the road graph (random walk at intersections) instead of the "nearest avenue" trick; the braking rules for the hero and for other cars stay as they are.
 - **Citizens:** their script positions (`npcLife.ts`) stay on sidewalks along the graph (offset from the edge); homes and workplaces get new coordinates from the lots (Phase 4).
@@ -129,7 +133,7 @@ Goal: every place a building may stand is reserved BEFORE any building is placed
 - **Blocks:** the area between roads, minus a setback (sidewalk 5 m from the road edge). `lots.ts` cuts each block into lots by zone rules:
   - Downtown: 1 to 4 lots per block, high-rise.
   - Industrial: large lots, warehouses and a yard.
-  - Richman / Vinewood: small lots with a garden, facing the street.
+  - Villa District / Hilltop: small lots with a garden, facing the street.
   - Port: container yard and crane lots.
   - Airport and Military Base: ONE reserved lot each (their own builders fill it).
   - Parks, plazas and the school: named lots.
@@ -144,7 +148,7 @@ Goal: every place a building may stand is reserved BEFORE any building is placed
 - **Tests:** no collider outside its lot; every lot is either filled or marked "park / empty"; per-cell triangle count under the budget (see section 5).
 
 ### Phase 6: Nature and set pieces
-- **Hills and mountains:** a height function with a smooth blend from the flat plains; the hero and camera follow it (they already can); the zone is non-drivable (the road to Vinewood stays flat or has a graded ramp).
+- **Hills and mountains:** a height function with a smooth blend from the flat plains; the hero and camera follow it (they already can); the zone is non-drivable (the road to Hilltop stays flat or has a graded ramp).
 - **Forest:** instanced trees (one `InstancedMesh` per cell), thinned by distance; trunks have small colliders only near the player.
 - **Beach, lighthouse island, port cranes, military fence, airport:** each is a small builder using the data from Phase 1 to 4.
 - **Weather and sky:** already exist (rain, day and night).
@@ -187,7 +191,7 @@ This is the task text you pasted, done after Phase 2 (roads exist) and updated w
 ## 7. Decisions needed (recommended in bold)
 
 1. **World size:** **1600 x 1120 m (40 x 28 cells)**, or 1000 x 700 (smaller, faster to finish), or 2400 x 1600 (bigger, heavier).
-2. **Downtown stays on the 40 m grid:** **yes** (all current sites, traffic and tests stay valid); the curved roads only appear in Richman, Vinewood and the ring roads.
+2. **Downtown stays on the 40 m grid:** **yes** (all current sites, traffic and tests stay valid); the curved roads only appear in the Villa District, Hilltop and the ring roads.
 3. **Mountains:** **walk and fly only, not drivable** (cars stay on flat land); or full drivable hills (needs more engine work).
 4. **Water:** **no swimming in version 1** (a splash and a teleport to the shore); swimming later.
 5. **Port and military base:** **decoration plus the two big lots first**, gameplay later.
@@ -264,13 +268,13 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 
 #### S1: Contracts + island data (pure, no renderer)
 - **Goal:** every later session can import typed, tested, pure data: the world size, the island shape, the zones, the world-to-map formula.
-- **Owns:** `src/world/worldPlan.ts`, `src/world/terrain.ts`, `src/world/mapCoords.ts`, `src/world/index.ts`, `tests/world*.test.ts`, `tools/plot-world.mjs`, the `?world=island` flag in `App.tsx` (default off, does nothing yet).
+- **Owns:** `src/world/worldPlan.ts`, `src/world/terrain.ts`, `src/world/mapCoords.ts`, `src/world/index.ts`, `tests/world*.test.ts`, `tools/plot-world.ts`, the `?world=island` flag (`src/world/flag.ts`, `islandRequested()`; default off; **S2 wires it into the app**, S1 only provides and tests it), `tools/plot-world.ts` (was `.mjs`; run with `npx tsx`).
 - **Tasks:**
-  - [ ] `worldPlan.ts`: ALL shared types of 9.8 (`Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `Lot`, `WaterBody`, `WORLD`), with `WORLD` = 1600 x 1120 m, 40 m cell, 40 x 28 cells, centre (0, 0).
-  - [ ] `terrain.ts`: island polygon (about 40 points from the reference, section 3 table), plus the lighthouse island polygon; `isLand`, `coastDistance` (positive on land, negative in the sea, in metres), `zoneAt`, `heightAt` (flat = 0 for now; the Beach band slopes gently into the sea), `districtCentre(zone)`.
-  - [ ] `mapCoords.ts`: `worldToMap`, `mapToWorld`, rotation and zoom (section Phase 0 formula) + round-trip tests.
-  - [ ] Zone layout: Downtown, Industrial, Port, Airport, Military, Richman, Vinewood, Mountains, Forest, Beach, Lighthouse, Lake, River (rectangles/polygons from section 3), no overlaps, each district centre on land.
-  - [ ] `tools/plot-world.mjs`: writes `world-plot.svg` (mask, zones, grid) so the shape can be judged by eye with no game running.
+  - [x] `worldPlan.ts`: ALL shared types of 9.8 (`Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `Lot`, `WaterBody`, `WORLD`), with `WORLD` = 1600 x 1120 m, 40 m cell, 40 x 28 cells, centre (0, 0).
+  - [x] `terrain.ts`: island polygon (about 40 points from the reference, section 3 table), plus the lighthouse island polygon; `isLand`, `coastDistance` (positive on land, negative in the sea, in metres), `zoneAt`, `heightAt` (flat = 0 for now; the Beach band slopes gently into the sea), `districtCentre(zone)`.
+  - [x] `mapCoords.ts`: `worldToMap`, `mapToWorld`, rotation and zoom (section Phase 0 formula) + round-trip tests.
+  - [x] Zone layout: Downtown, Industrial, Port, Airport, Military, Villa District, Hilltop, Mountains, Forest, Beach, Lighthouse, Lake, River (rectangles/polygons from section 3), no overlaps, each district centre on land.
+  - [x] `tools/plot-world.ts`: writes `world-plot.svg` (mask, zones, grid) so the shape can be judged by eye with no game running.
 - **Done when:** tests prove: the start position (Player Home, Downtown) is on land; `coastDistance` is continuous across the shore (sample lines); every zone centre is on land (Lighthouse on its own islet); zones do not overlap; `worldToMap(mapToWorld(p)) = p`; the old city tests are untouched and green. The SVG is attached to the PR.
 - **Cut list if short:** skip the lighthouse islet, skip rotation in `mapCoords`.
 - **Handoff:** the exact exports of `src/world` and the zone table with numbers.
@@ -290,13 +294,13 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 
 #### S3: Road graph (pure data)
 - **Goal:** all roads as one connected graph with classes and curves, and the helpers every other session needs. No drawing.
-- **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.mjs` (roads in the SVG).
+- **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.ts` (roads in the SVG).
 - **Tasks:**
   - [ ] Types are in S1; here: `buildRoadGraph()`, `nearestRoad(x, z)`, `edgePolyline(edge, step)`, `roadsInCell(cx, cz)`, `neighbours(node)`, `randomWalkNext(node, from, rnd)`.
-  - [ ] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for Richman and Vinewood, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
+  - [ ] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for the Villa District and Hilltop, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
   - [ ] Intersections: nodes where roads meet; no crossing without a node or a bridge.
 - **Done when:** the graph is connected; no road point is in the sea (use `terrain`); no unmarked crossing; every place/site entry (old `PLACES`, `GARAGE`, `HELI`, `AIRPORT`, school) is within 20 m of a road; the road length per class is in a sane range; the SVG shows the ring road, avenues, bridges.
-- **Cut list:** Vinewood and the mountain pass can be a single curved street each.
+- **Cut list:** Hilltop and the mountain pass can be a single curved street each.
 - **Handoff:** the API list and the edge ids of the bridges (S6 needs them).
 
 #### S4: Roads in 3D + minimap
@@ -340,22 +344,22 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 - **Goal:** every place a building may stand is reserved before any building is placed.
 - **Owns:** `src/world/lots.ts`, `tests/lots.test.ts`, a debug overlay (`?debug=lots`, drawn on the ground and written into the SVG tool).
 - **Tasks:**
-  - [ ] `buildLots()`: blocks between roads minus a 5 m setback; zone rules of Phase 4 (Downtown 1 to 4 lots, Industrial big lots, Richman and Vinewood small lots with a garden facing the street, Port yards, one reserved lot each for Airport and Military Base, named lots for park, plaza, school).
+  - [ ] `buildLots()`: blocks between roads minus a 5 m setback; zone rules of Phase 4 (Downtown 1 to 4 lots, Industrial big lots, Villa District and Hilltop small lots with a garden facing the street, Port yards, one reserved lot each for Airport and Military Base, named lots for park, plaza, school).
   - [ ] Lot data: rectangle, facing (0/90/180/270), zone, optional `site`, height range; named lots for every old place (`PLACES`, garage, house, school, helipad, race track area).
   - [ ] `lotsInCell(cx, cz)` for streaming.
 - **Done when:** lots do not overlap each other, roads, bridges, water or the sea; every site and place has its lot; the counts and areas per zone are inside ranges written in the test; the SVG shows coloured lots.
-- **Cut list:** Richman/Vinewood can use one simple lot pattern.
+- **Cut list:** Villa District/Hilltop can use one simple lot pattern.
 - **Handoff:** the `Lot` API and the lot ids of all named sites.
 
 #### S8: Buildings in lots + special buildings moved
 - **Goal:** the city looks full: kit buildings in the lots, special buildings on their named lots.
 - **Owns:** `src/story/IslandBuildings.ts` (planner taking lots instead of cells; reuse `KitCity.ts`: `kitBlockPlan` logic, `kitColliders`, `KIT_FOOTPRINTS`), changes to `PlacesBuilder.ts` / the school / garage / house builders only to take a position from a lot, tests.
 - **Tasks:**
-  - [ ] Planner: for each lot choose a model by zone and size (tall in Downtown, warehouses in Industrial, houses in Richman), `yaw` in 90 degree steps facing the street; deterministic from the seed.
+  - [ ] Planner: for each lot choose a model by zone and size (tall in Downtown, warehouses in Industrial, houses in the Villa District), `yaw` in 90 degree steps facing the street; deterministic from the seed.
   - [ ] Colliders from `kitColliders`; minimap rectangles from the lots; one merged mesh per cell.
   - [ ] Move the special buildings: the school, the 5 places of `cityPlaces.ts` (config only), garage, walk-in house, helipad.
   - [ ] Update the citizen home/work coordinates (from S5) to real lots.
-- **Done when:** no collider outside its lot; every lot is filled or marked park/empty; triangle count per streamed cell is under the budget (test); a screenshot of Downtown and of Richman; all place tests (`tests/cityPlaces.test.ts`) pass for the island too.
+- **Done when:** no collider outside its lot; every lot is filled or marked park/empty; triangle count per streamed cell is under the budget (test); a screenshot of Downtown and of the Villa District; all place tests (`tests/cityPlaces.test.ts`) pass for the island too.
 - **Cut list:** Industrial uses the same models as Downtown low-rise.
 - **Handoff:** which lot ids hold which special buildings; the model-by-zone table.
 
@@ -363,8 +367,8 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 - **Goal:** the reference's mountains, forest, beach, port, airport, military base and lighthouse island.
 - **Owns:** `src/story/IslandNature.ts` (hills, forest), `src/story/IslandPort.ts`, `src/story/IslandBase.ts`, `AirportBuilder.ts` config move, `src/world/terrain.ts` (`heightAt` for hills only; flat everywhere drivable), tests.
 - **Tasks:**
-  - [ ] Hills and mountains: `heightAt` with a smooth blend from the plains; hero and camera follow it; zone not drivable; the Vinewood road stays flat or graded.
-  - [ ] Forest: one `InstancedMesh` per cell, thinned by distance, trunk colliders only near the player; the Vinewood landmark (a radio tower).
+  - [ ] Hills and mountains: `heightAt` with a smooth blend from the plains; hero and camera follow it; zone not drivable; the Hilltop road stays flat or graded.
+  - [ ] Forest: one `InstancedMesh` per cell, thinned by distance, trunk colliders only near the player; the Hilltop landmark (a radio tower).
   - [ ] Beach props, the lighthouse island (reach by helicopter), a sea buoy or two.
   - [ ] Port: container stacks and cranes in the Port lots; Military Base: fence and a few low buildings in its reserved lot.
   - [ ] Airport moved to its place (config of `AIRPORT`), flat and reserved.
@@ -429,7 +433,7 @@ Start prompt for a session (the owner pastes this, with the number):
 
 | # | Session | State | Branch / PR | Handoff written |
 | --- | --- | --- | --- | --- |
-| S1 | Contracts + island data | not started | | no |
+| S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
 | S2 | Island surface (3D) | not started | | no |
 | S3 | Road graph | not started | | no |
 | S4 | Roads in 3D + minimap | not started | | no |
@@ -447,7 +451,7 @@ Units are metres; x right, z down on the map (north is -z); the centre of the is
 ```ts
 export const WORLD = { width: 1600, depth: 1120, cell: 40, cellsX: 40, cellsZ: 28, minX: -800, maxX: 800, minZ: -560, maxZ: 560 };
 export type Zone =
-  | 'downtown' | 'industrial' | 'port' | 'airport' | 'military' | 'richman' | 'vinewood'
+  | 'downtown' | 'industrial' | 'port' | 'airport' | 'military' | 'villas' | 'hills'
   | 'mountain' | 'forest' | 'beach' | 'lighthouse' | 'sea';
 export type RoadClass = 'avenue' | 'highway' | 'street' | 'service';          // widths 10 / 14 / 8 / 6 m
 export interface RoadNode { id: number; x: number; z: number }
@@ -465,3 +469,27 @@ export interface Lot { id: string; x0: number; z0: number; x1: number; z1: numbe
 
 Decisions of section 7 are taken as the recommended values unless the owner changes them before S1 starts (size 1600 x 1120, Downtown on the 40 m grid, mountains not
 drivable, no swimming, Port and Base as decoration first).
+
+---
+
+## Handoffs
+
+#### Handoff S1 (2026-12-17, branch `feature/island-s1-data`, based on `docs/city-map-plan`)
+- **Done:** all five S1 tasks. `src/world/` = `worldPlan.ts` (types and data), `terrain.ts`, `mapCoords.ts`, `flag.ts`, `index.ts` (import everything from `'../world'`); `tests/worldTerrain.test.ts` (20 tests), `tests/worldMapCoords.test.ts` (7 tests); `tools/plot-world.ts` writes `Docs/images/world-plot.svg` (`npx tsx tools/plot-world.ts`). Nothing in the old city was touched.
+- **Left:** nothing of S1. The flag is only a helper: **S2 must call `islandRequested()` and start `buildIsland`**.
+- **API you can rely on** (all pure, metres, north is -z):
+  - `WORLD` (1600 x 1120, cell 40, 40 x 28 cells, min/max -800/800 and -560/560), `START` = (0, 0) (Player Home, in Downtown), `BEACH_BAND` = 14.
+  - Types: `Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `WaterBody`, `Lot`, `Rect`; `ZONES`, `ZONE_NAMES`, `ROAD_WIDTH` (avenue 10, highway 14, street 8, service 6).
+  - Data: `ISLAND` and `LIGHTHOUSE_ISLET` (polygons, 45 m sides with seeded bumps), `ZONE_RECTS` (9 district rectangles), `DISTRICT_CENTRE`.
+  - Functions: `isLand(x,z)`, `coastDistance(x,z)` (+land / -sea, exact, about 300 segment tests per call), `coastField(step=8)` (baked grid, `.at(x,z)`, error under 2 m; **use this for any per-vertex or per-frame work**), `zoneAt(x,z)`, `heightAt(x,z)`, `districtCentre(zone)`.
+  - Map: `MapView`, `fitView(w,h)`, `worldToMap`, `mapToWorld`, `mapScale`, `worldToUnit`, `unitToWorld`, `clampView`.
+  - Helpers: `seeded(seed)` (random numbers), `fromPicture(px,py)` (reference picture pixels to metres).
+- **Numbers fixed in this session:** the island is about 66 % of the world rectangle; Downtown = x -230..330, z -170..190 (560 x 360 m = 14 x 9 cells; **not** the old 15 x 15 grid: places far from the centre, such as the old Safe House cell [-6,-7], the garage and the depot, get new positions in S8); Port x -455..-285; Airport x -600..-155, z 200..385; Military x 0..330, z 205..380; Industrial x 400..650; Villa District x -420..-135, z -385..-195; Hilltop x 160..440, z -400..-200; Mountains x -130..155, z -520..-300; Beach rectangle x 335..560, z 150..370 plus a 14 m sand band along the whole coast (not in the port and the airport); the sea inlet between the port and the airport reaches x about -250; the lighthouse islet is at about (705, 288). Default land is `forest`. `heightAt` is 0 on land >= 14 m from the sea, -0.4 at the shore, down to -8 in the sea (hills: S9).
+- **Tests added:** the two files above; full suite and `tsc`, `vite build` green (see the commit). A fingerprint test pins the coast; if a later session changes the island on purpose, update `FINGERPRINT` in `tests/worldTerrain.test.ts` in the same commit.
+- **Checked by eye:** `Docs/images/world-plot.svg` (island, districts, start, 200 m grid) against the reference picture. NOT checked: anything in the game (S1 has no 3D part), a real phone.
+- **Traps for the next session:**
+  1. Coast distance is signed and exact only up to the polygon: the lighthouse islet is a second polygon, `coastDistance` already handles both.
+  2. `coastDistance` is slow per call; bake with `coastField()` once (about 40 ms) and read it.
+  3. The map convention is **north = -z** (the formula in the original 2D-map task text, `maxZ - z`, is NOT used).
+  4. The old city is a 600 m square around (0, 0) and the island's Downtown is smaller; S2 does not need the old sites, S8 moves them.
+  5. S3: a road must stay >= 14 m inland (`coastDistance >= BEACH_BAND`) so it is on flat ground; the coastal road needs that margin.
