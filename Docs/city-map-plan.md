@@ -4,9 +4,11 @@
 > **১. সমতল ভূমি (দ্বীপ, সমুদ্র, সৈকত) → ২. রাস্তা → ৩. সেতু → ৪. ভবনের জন্য জায়গা (lot) রাখা → ৫. ভবন বসানো →** ৬. প্রকৃতি ও বিশেষ এলাকা (পাহাড়, বন, বিমানবন্দর, বন্দর) → ৭. পুরো পর্দার 2D মানচিত্র।
 > মূল নিয়ম: **একটাই "WorldPlan" তথ্য-ফাইল** থেকে 3D শহর, মিনিম্যাপ আর বড় মানচিত্র তিনটাই আঁকা হবে। তাহলে মানচিত্র আর শহর কখনো আলাদা হয়ে যাবে না। প্রতিটা ধাপ আলাদা branch ও আলাদা test সহ, আর আগের শহর প্রতি ধাপে চালু থাকবে।
 
+> **১০টা session এ ভাগ (নতুন, section 9):** একটা Claude session এ পুরো কাজ হবে না, তাই কাজটা ১০টা আলাদা session (S1 থেকে S10) এ ভাগ করা হয়েছে। প্রতিটা session: নিজের branch, নিজের ফাইল, শেষ হওয়ার শর্ত, আর পরের session এর জন্য "Handoff" নোট। আগে **data** (S1, S3, S7: কোনো ছবি ছাড়া, পুরো test করা যায়), তারপর **আঁকা** (S2, S4, S5, S6, S8, S9), সবশেষে **2D map ও শেষ জোড়া** (S10)। কয়েকটা session একসঙ্গে চালানো যায় (S2 ও S3; S4 ও S7; তারপর S5, S6, S8, S9)। শুরুর prompt, ফাইলের মালিকানা, progress table সব section 9 এ।
+
 Reference: the GTA-style island map (island, sea, beaches, mountains and forest, a river, a lake, downtown grid, industrial area, port, airport, military base, ring roads, bridges, a small lighthouse island).
 
-This file is a PLAN. Nothing in it is built yet. Each phase ends with something you can run and look at.
+This file is a PLAN. Nothing in it is built yet. Each phase ends with something you can run and look at. **Section 9 splits the work into 10 sessions** (one Claude chat each) with a progress table.
 
 ---
 
@@ -206,3 +208,260 @@ This is the task text you pasted, done after Phase 2 (roads exist) and updated w
 | 7 | `feature/threejs-gta-2d-world-map` | The full-screen map from the reference |
 
 Each branch: tests first for the data, then the builder, then a short doc update (`README.md`, `AI_CONTEXT.md`, this file ticked off). Nothing is pushed to `main` without your OK.
+
+(The seven phases above are re-cut into 10 sessions in section 9; the branch names there replace this table.)
+
+---
+
+## 9. Work split: 10 sessions (Claude "seasons")
+
+One Claude session cannot finish the whole island, so the plan above is cut into **10 sessions**. Each session is a separate chat that starts with an empty
+head: it reads this file and `AI_CONTEXT.md`, does ONE job, leaves the game green (old city still playable, `tsc`, `vitest`, `vite build` pass), and writes a
+"Handoff" note for the next one. The cuts follow one rule: **data first, drawing second.** Pure-data sessions (S1, S3, S7) need no renderer, so they are cheap,
+fully testable and can run in parallel with drawing sessions.
+
+### 9.1 The 10 sessions at a glance
+
+| # | Session | Phase | Size | Needs | Branch | You can see / run |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 | Contracts + island data (pure) | 0 + 1a | M | none | `feature/island-s1-data` | A text/SVG plot of the island mask, zones, coast; all contracts typed |
+| S2 | The island you can stand on (3D) | 1b | L | S1 | `feature/island-s2-surface` | `?world=island`: flat island, sea, beach; walk; cars stop at the coast |
+| S3 | Road graph (pure data) | 2a | M | S1 | `feature/island-s3-roadgraph` | An SVG plot of every road; connectivity tests green |
+| S4 | Roads in 3D + minimap | 2b | L | S2, S3 | `feature/island-s4-roads` | Ring road, avenues, curves, markings; minimap shows roads |
+| S5 | Traffic and citizens on the graph | 2c | M | S4 | `feature/island-s5-traffic` | Cars follow the graph; cars follow height and respect the coast |
+| S6 | River, lake, bridges | 3 | L | S4 | `feature/island-s6-bridges` | Water ribbon, a bridge you can walk and drive over |
+| S7 | Building lots (pure data + debug view) | 4 | M | S3 (S1) | `feature/island-s7-lots` | Debug view of empty coloured lots; overlap tests green |
+| S8 | Buildings in lots + special buildings moved | 5 | L | S4, S7 | `feature/island-s8-buildings` | The city looks full; school, places, garage, house on their lots |
+| S9 | Nature and set pieces | 6 | L | S2, S4, S7 | `feature/island-s9-nature` | Mountains, forest, beach, port, airport, base, lighthouse island |
+| S10 | Full-screen 2D map + final integration | 7 + end | L | S1, S3 (final: all) | `feature/threejs-gta-2d-world-map` | The map from the reference; old grid city removed; perf pass |
+
+Size: S = under half a session, M = about one session, L = a full session that may need its "cut list" (9.4). Wave order and what may run in parallel:
+
+```
+wave A:  S1
+wave B:  S2   S3                (parallel: S2 draws the ground, S3 only data)
+wave C:  S4   S7                (parallel: S4 needs S2+S3, S7 needs S3 only)
+wave D:  S5   S6   S8   S9      (parallel after S4 (+S7 for S8/S9); they touch different files, see 9.5)
+wave E:  S10                    (can START after S4 with roads only, and adds layers as S6/S8/S9 land; finishes last)
+```
+
+### 9.2 Rules for EVERY session (copy into the start prompt)
+
+1. Read `AI_CONTEXT.md`, this file (sections 1 to 8 and your session in 9.3), the Handoff notes of the sessions you depend on (9.6), and the latest `main`
+   (`git fetch`; branch from `origin/main`, or from the branch of the session you depend on if it is not merged yet; say which in your Handoff).
+2. Work only on your session's files (the "Owns" list). A change outside it needs a one-line reason in your Handoff.
+3. **Leave it green:** `npx tsc --noEmit`, `npx vitest run`, `npx vite build` pass; with the flag off the old city plays exactly as before (all old tests unchanged).
+4. **Write the data tests first** (pure functions need no renderer). A drawing session also takes one headless screenshot and looks at it.
+5. Commit in checkpoints (a green commit after each task), so a session that runs out of room still leaves something usable. Tick the tasks in 9.3 and fill the
+   progress table 9.7 in the same commit.
+6. Obey the standing rules: no Minecraft assets (`tests/noMinecraft.test.ts`), family-friendly, original names, no new story. Phone budget: section 5.
+7. Finish with a **Handoff note** (template in 9.6) appended at the end of this file. Do not push to `main` unless the owner says so; push your branch.
+8. Reply to the owner in Bangla, short; say what was NOT checked (for example "not run on a real phone").
+
+### 9.3 The sessions
+
+Shared names used below are fixed by the contracts in 9.8, so parallel sessions agree without talking to each other.
+
+#### S1: Contracts + island data (pure, no renderer)
+- **Goal:** every later session can import typed, tested, pure data: the world size, the island shape, the zones, the world-to-map formula.
+- **Owns:** `src/world/worldPlan.ts`, `src/world/terrain.ts`, `src/world/mapCoords.ts`, `src/world/index.ts`, `tests/world*.test.ts`, `tools/plot-world.mjs`, the `?world=island` flag in `App.tsx` (default off, does nothing yet).
+- **Tasks:**
+  - [ ] `worldPlan.ts`: ALL shared types of 9.8 (`Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `Lot`, `WaterBody`, `WORLD`), with `WORLD` = 1600 x 1120 m, 40 m cell, 40 x 28 cells, centre (0, 0).
+  - [ ] `terrain.ts`: island polygon (about 40 points from the reference, section 3 table), plus the lighthouse island polygon; `isLand`, `coastDistance` (positive on land, negative in the sea, in metres), `zoneAt`, `heightAt` (flat = 0 for now; the Beach band slopes gently into the sea), `districtCentre(zone)`.
+  - [ ] `mapCoords.ts`: `worldToMap`, `mapToWorld`, rotation and zoom (section Phase 0 formula) + round-trip tests.
+  - [ ] Zone layout: Downtown, Industrial, Port, Airport, Military, Richman, Vinewood, Mountains, Forest, Beach, Lighthouse, Lake, River (rectangles/polygons from section 3), no overlaps, each district centre on land.
+  - [ ] `tools/plot-world.mjs`: writes `world-plot.svg` (mask, zones, grid) so the shape can be judged by eye with no game running.
+- **Done when:** tests prove: the start position (Player Home, Downtown) is on land; `coastDistance` is continuous across the shore (sample lines); every zone centre is on land (Lighthouse on its own islet); zones do not overlap; `worldToMap(mapToWorld(p)) = p`; the old city tests are untouched and green. The SVG is attached to the PR.
+- **Cut list if short:** skip the lighthouse islet, skip rotation in `mapCoords`.
+- **Handoff:** the exact exports of `src/world` and the zone table with numbers.
+
+#### S2: The island you can stand on (3D surface)
+- **Goal:** `?world=island` starts a second `Village` (`buildIsland`) with flat ground, a sea, a beach, fog and sky; the hero walks, nothing else is there yet.
+- **Owns:** `src/story/IslandBuilder.ts` (new `Village` with the same interface as `CityBuilder`), `src/story/islandGround.ts`, `src/story/seaPlane.ts`, small edits in `GameEngine.ts` / `CityDirector.ts` (choose the builder by the flag), tests `tests/island*.test.ts`.
+- **Tasks:**
+  - [ ] `buildIsland()`: same streaming idea as `CityBuilder.focus` (7 x 7 cells, at most 2 cells per frame), ground per cell by zone colour (grass, sand, concrete, dark grass), merged vertex-colour geometry.
+  - [ ] Sea plane following the camera, shallow-water colour near the coast, horizon fog.
+  - [ ] Coast rules: `Village.blockedAt` from `coastDistance`; "You fell in" and teleport to the nearest land; engine change 2 of section 6 (cars respect `blockedAt`).
+  - [ ] Start the hero at Player Home; keep the HUD, time of day, rain and the sky working.
+  - [ ] Minimap: draw land and sea from `terrain.isLand` (a simple version; S4 adds roads).
+- **Done when:** a headless run of the island: the hero walks 200 m in each direction and is stopped at the coast; a car (spawned by a test) cannot enter the sea; `isLand` and `blockedAt` agree on 1000 random points; with the flag off nothing changed; one screenshot of the coast attached.
+- **Cut list:** no minimap island (S4 does it), no "fell in" teleport (just block).
+- **Handoff:** how `buildIsland` is chosen, how a new builder part hooks into a cell, the ground heights policy.
+
+#### S3: Road graph (pure data)
+- **Goal:** all roads as one connected graph with classes and curves, and the helpers every other session needs. No drawing.
+- **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.mjs` (roads in the SVG).
+- **Tasks:**
+  - [ ] Types are in S1; here: `buildRoadGraph()`, `nearestRoad(x, z)`, `edgePolyline(edge, step)`, `roadsInCell(cx, cz)`, `neighbours(node)`, `randomWalkNext(node, from, rnd)`.
+  - [ ] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for Richman and Vinewood, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
+  - [ ] Intersections: nodes where roads meet; no crossing without a node or a bridge.
+- **Done when:** the graph is connected; no road point is in the sea (use `terrain`); no unmarked crossing; every place/site entry (old `PLACES`, `GARAGE`, `HELI`, `AIRPORT`, school) is within 20 m of a road; the road length per class is in a sane range; the SVG shows the ring road, avenues, bridges.
+- **Cut list:** Vinewood and the mountain pass can be a single curved street each.
+- **Handoff:** the API list and the edge ids of the bridges (S6 needs them).
+
+#### S4: Roads in 3D + minimap
+- **Goal:** the roads of S3 exist as meshes, streamed per cell, and the minimap draws them.
+- **Owns:** `src/story/IslandRoads.ts` (ribbons, intersection patches, lane markings, crosswalks at grid intersections, kerbs), the minimap drawing function in `StoryHUD.tsx` (draw from the graph; keep the old city path), tests.
+- **Tasks:**
+  - [ ] One ribbon mesh per edge per cell (merged), widths by class (10 / 14 / 8 / 6 m), curves sampled every 4 m, drawn 0.02 m above ground (no z-fighting; polygonOffset).
+  - [ ] Intersection patches, dashed centre lines, crosswalks only at grid intersections, kerbs/sidewalk strips next to avenues.
+  - [ ] Lamps along avenues using the existing lamp system (`village.lamps`).
+  - [ ] Minimap: roads by class (width and colour) + island shape.
+- **Done when:** a screenshot of Downtown, a curve of the ring road and an intersection; draw calls stay under the budget (count them in a test with a fake renderer or a counter); every road point of the graph is covered by a ribbon in the cell tests; the old city is unchanged.
+- **Cut list:** crosswalks and kerbs.
+- **Handoff:** the road surface height constant, how bridges are skipped (S6 draws them), the ribbon API.
+
+#### S5: Traffic and citizens on the graph
+- **Goal:** cars and people use the graph, not the grid; cars follow the ground height.
+- **Owns:** changes in `CityBuilder`-style traffic code copied into `src/story/IslandTraffic.ts`, `StoryDirector.beginDrive` (ground follow, engine change 1), `npcLife.ts` coordinates for the island (a second table, `PLACES_ISLAND`), tests.
+- **Tasks:**
+  - [ ] Car pool: spawn on edges near the player, random walk at nodes, lane offset, braking rules as now, despawn far away; never leaves the graph.
+  - [ ] Cars follow `groundAt` (engine change 1); keep the old city identical (`groundAt` = 0 there).
+  - [ ] Citizens: sidewalks along edges (offset from the edge), the daily script re-targeted to the island's homes/work places (temporary coordinates are fine until S8 gives real lots; S8 updates them).
+  - [ ] Race track `DOWNTOWN_CIRCUIT` moved onto the new Downtown roads (check `Docs/race.md` quiet zone).
+- **Done when:** a 10-minute simulated run (fast ticks) has no car outside the graph, none in the sea, no pile-up on one node; all old traffic tests pass with the flag off; the race still starts and finishes in a headless test.
+- **Cut list:** citizens on the island can stay few (6).
+- **Handoff:** the traffic API, where NPC coordinates for the island live.
+
+#### S6: River, lake, bridges
+- **Goal:** water you cannot cross except on bridges, and bridges you can walk and drive over.
+- **Owns:** `src/world/water.ts` (river polyline + width, lake polygon, pure), `src/story/IslandWater.ts` (water ribbon below ground), `src/story/IslandBridges.ts` (deck, rails, ramps), tests.
+- **Tasks:**
+  - [ ] River (north to south near x = +350) and lake (+540, -246) as data; the ground is lowered under the water; `blockedAt` for water (walk and cars).
+  - [ ] Bridge edges from S3: deck box with side rails, ramps rising over 24 m; the road ribbon of S4 is skipped under the deck.
+  - [ ] Height: walkers use the `floors` mechanism of the walk-in houses (rectangles with a height), cars use the ground follow from S5 (if S5 is not merged yet, add the same one-line change and say so in the Handoff); under a bridge the ground stays at 0.
+  - [ ] Port causeway and the ring-road overpass.
+  - [ ] Minimap: bridges drawn lighter with an outline; water in blue.
+- **Done when:** a path exists across every river using only roads; deck height at both ends equals the ground; walking and driving across keeps y continuous (no step above 0.3 m per metre); the hero cannot enter deep water from the side; a screenshot from the bridge.
+- **Cut list:** the overpass; the lake can be decoration only.
+- **Handoff:** the water and bridge data API (S10 draws them, S9 places the beach next to the river mouth).
+
+#### S7: Building lots (pure data + debug view)
+- **Goal:** every place a building may stand is reserved before any building is placed.
+- **Owns:** `src/world/lots.ts`, `tests/lots.test.ts`, a debug overlay (`?debug=lots`, drawn on the ground and written into the SVG tool).
+- **Tasks:**
+  - [ ] `buildLots()`: blocks between roads minus a 5 m setback; zone rules of Phase 4 (Downtown 1 to 4 lots, Industrial big lots, Richman and Vinewood small lots with a garden facing the street, Port yards, one reserved lot each for Airport and Military Base, named lots for park, plaza, school).
+  - [ ] Lot data: rectangle, facing (0/90/180/270), zone, optional `site`, height range; named lots for every old place (`PLACES`, garage, house, school, helipad, race track area).
+  - [ ] `lotsInCell(cx, cz)` for streaming.
+- **Done when:** lots do not overlap each other, roads, bridges, water or the sea; every site and place has its lot; the counts and areas per zone are inside ranges written in the test; the SVG shows coloured lots.
+- **Cut list:** Richman/Vinewood can use one simple lot pattern.
+- **Handoff:** the `Lot` API and the lot ids of all named sites.
+
+#### S8: Buildings in lots + special buildings moved
+- **Goal:** the city looks full: kit buildings in the lots, special buildings on their named lots.
+- **Owns:** `src/story/IslandBuildings.ts` (planner taking lots instead of cells; reuse `KitCity.ts`: `kitBlockPlan` logic, `kitColliders`, `KIT_FOOTPRINTS`), changes to `PlacesBuilder.ts` / the school / garage / house builders only to take a position from a lot, tests.
+- **Tasks:**
+  - [ ] Planner: for each lot choose a model by zone and size (tall in Downtown, warehouses in Industrial, houses in Richman), `yaw` in 90 degree steps facing the street; deterministic from the seed.
+  - [ ] Colliders from `kitColliders`; minimap rectangles from the lots; one merged mesh per cell.
+  - [ ] Move the special buildings: the school, the 5 places of `cityPlaces.ts` (config only), garage, walk-in house, helipad.
+  - [ ] Update the citizen home/work coordinates (from S5) to real lots.
+- **Done when:** no collider outside its lot; every lot is filled or marked park/empty; triangle count per streamed cell is under the budget (test); a screenshot of Downtown and of Richman; all place tests (`tests/cityPlaces.test.ts`) pass for the island too.
+- **Cut list:** Industrial uses the same models as Downtown low-rise.
+- **Handoff:** which lot ids hold which special buildings; the model-by-zone table.
+
+#### S9: Nature and set pieces
+- **Goal:** the reference's mountains, forest, beach, port, airport, military base and lighthouse island.
+- **Owns:** `src/story/IslandNature.ts` (hills, forest), `src/story/IslandPort.ts`, `src/story/IslandBase.ts`, `AirportBuilder.ts` config move, `src/world/terrain.ts` (`heightAt` for hills only; flat everywhere drivable), tests.
+- **Tasks:**
+  - [ ] Hills and mountains: `heightAt` with a smooth blend from the plains; hero and camera follow it; zone not drivable; the Vinewood road stays flat or graded.
+  - [ ] Forest: one `InstancedMesh` per cell, thinned by distance, trunk colliders only near the player; the Vinewood landmark (a radio tower).
+  - [ ] Beach props, the lighthouse island (reach by helicopter), a sea buoy or two.
+  - [ ] Port: container stacks and cranes in the Port lots; Military Base: fence and a few low buildings in its reserved lot.
+  - [ ] Airport moved to its place (config of `AIRPORT`), flat and reserved.
+- **Done when:** height tests (continuous, 0 on every road and lot, hills only in the mountain zone); trees within the instance budget; the hero can climb and descend a hill; the airport planes and the helicopter still work (old airport tests pass); screenshots of mountains, port and airport.
+- **Cut list:** military base = fence + 3 boxes; Port cranes = static.
+- **Handoff:** the hill height function, instancing counts, set-piece ids.
+
+#### S10: Full-screen 2D map + final integration
+- **Goal:** the reference map in the game, drawn from the data; then switch the island on and remove the old grid city.
+- **Owns:** `src/map/` (`WorldMap.tsx`, `mapController.ts`, `mapMarkers.ts`, `mapRender.ts`), the HUD map button, `MiniMap` made a thin user of `mapRender.ts`, final flag switch, delete of the old square city builder, old-save reset, docs.
+- **Tasks (two halves; half A can start right after S4):**
+  - [ ] A1. `mapRender.ts`: sea, land, zone colours, roads by class (from S3), later bridges and water (S6), buildings from lots (S7/S8), zone labels, drawn once into an offscreen canvas (at most 2048 x 1434) and reused while panning.
+  - [ ] A2. UI: dark overlay, pan (mouse, touch), zoom (wheel, pinch), compass N, legend, scale bar, close button and ESC, selected-place panel, waypoint set/remove, live player arrow; markers for places, landmarks, missions, helipad, waypoint (legend of the reference).
+  - [ ] A3. Waypoint on the minimap and a beam in the world; opens from the HUD button.
+  - [ ] B1. Integration: `?world=island` becomes the default; old save positions reset to the start (section 6, point 5); the old `CityBuilder` grid world and its tests removed or moved behind a legacy flag.
+  - [ ] B2. Performance pass against section 5 on the island (draw calls, triangles, memory); fix the worst offenders.
+  - [ ] B3. Docs: README, `AI_CONTEXT.md`, `Docs/game-plan.md`, this file ticked, a new `Docs/island.md` describing the final world.
+- **Done when:** map tests (coordinate round trip, marker placement, waypoint toggle, pan and zoom limits); a screenshot of the map matching the reference layout; the full test suite, `tsc` and `vite build` green with the island as the default; the owner has tried it on the phone (say clearly if not).
+- **Cut list:** pinch zoom (buttons instead), selected-place panel.
+- **Handoff:** the final state and the list of known gaps.
+
+### 9.4 If a session runs out of room
+
+1. Stop at the last green commit. Do not start a half task.
+2. In the Handoff say exactly: what is done, what is left (the tasks still unticked), and what the next session would hit.
+3. The leftover goes to the **top of the next session of the same kind**, or into a short "S-extra" session at the end (add it to 9.7). The cut lists above say what may be dropped without hurting later sessions.
+
+### 9.5 Who may touch which file (to keep parallel sessions from colliding)
+
+| File | Owner session | Others |
+| --- | --- | --- |
+| `src/world/worldPlan.ts`, `mapCoords.ts` | S1 | read only; add a field only with a note in your Handoff |
+| `src/world/terrain.ts` | S1 | S9 adds hills in `heightAt` (own function `hillHeight`), S6 adds water bodies via `water.ts` |
+| `src/world/roadGraph.ts`, `roadLayout.ts` | S3 | read only |
+| `src/world/lots.ts` | S7 | read only |
+| `src/story/IslandBuilder.ts` (`buildIsland`) | S2 | S4, S6, S8, S9 each add ONE line (a hook call for their builder part) |
+| `src/story/StoryDirector.ts` | nobody by default | S5 only for ground follow / `blockedAt` for cars; keep it small |
+| `StoryHUD.tsx` minimap | S2 (island), S4 (roads), S10 (final) | one drawing function each, in order |
+| `tests/` | each session adds its own files | never edit another session's test to make it pass |
+
+Merge order when sessions run in parallel: S1, S2, S3, S4, S7, then S5, S6, S8, S9 in any order (rebase on the latest, rerun the tests), S10 last.
+
+### 9.6 Handoff note template (append to the end of this file, one block per session)
+
+```
+#### Handoff S<n> (<date>, branch <name>, based on <branch/commit>)
+- Done: <tasks ticked>
+- Left: <tasks not done, and why>
+- API you can rely on: <exports with signatures>
+- Numbers fixed in this session: <sizes, heights, ids>
+- Tests added: <files> ; full suite: <n> passed ; tsc and build: OK/not run
+- Checked by eye: <screenshots>; NOT checked: <real phone, ...>
+- Traps for the next session: <1 to 3 lines>
+```
+
+Start prompt for a session (the owner pastes this, with the number):
+
+> Work on **S<n>** of `Docs/city-map-plan.md` section 9 in the repo `shapon7k/mystic-maze-3d`. Read `AI_CONTEXT.md`, the plan (sections 1 to 8 and your session in 9.3), the
+> Handoff notes of the sessions you need, and the latest code. Follow the rules in 9.2. Branch: `<branch from the table>`. Reply in Bangla.
+
+### 9.7 Progress table (update in every session's commit)
+
+| # | Session | State | Branch / PR | Handoff written |
+| --- | --- | --- | --- | --- |
+| S1 | Contracts + island data | not started | | no |
+| S2 | Island surface (3D) | not started | | no |
+| S3 | Road graph | not started | | no |
+| S4 | Roads in 3D + minimap | not started | | no |
+| S5 | Traffic and citizens | not started | | no |
+| S6 | River, lake, bridges | not started | | no |
+| S7 | Building lots | not started | | no |
+| S8 | Buildings in lots | not started | | no |
+| S9 | Nature and set pieces | not started | | no |
+| S10 | 2D map + integration | not started | | no |
+
+### 9.8 Shared contracts (fixed now, so parallel sessions agree)
+
+Units are metres; x right, z down on the map (north is -z); the centre of the island is (0, 0). Created in S1 (`src/world/worldPlan.ts`); change a name only with a note in a Handoff.
+
+```ts
+export const WORLD = { width: 1600, depth: 1120, cell: 40, cellsX: 40, cellsZ: 28, minX: -800, maxX: 800, minZ: -560, maxZ: 560 };
+export type Zone =
+  | 'downtown' | 'industrial' | 'port' | 'airport' | 'military' | 'richman' | 'vinewood'
+  | 'mountain' | 'forest' | 'beach' | 'lighthouse' | 'sea';
+export type RoadClass = 'avenue' | 'highway' | 'street' | 'service';          // widths 10 / 14 / 8 / 6 m
+export interface RoadNode { id: number; x: number; z: number }
+export interface RoadEdge { id: number; a: number; b: number; cls: RoadClass; points: [number, number][];   // polyline between the nodes, curves included
+                            bridge?: { height: number; rampLength: number } }
+export interface WaterBody { id: string; kind: 'river' | 'lake' | 'sea'; polygon: [number, number][]; depth: number }
+export interface Lot { id: string; x0: number; z0: number; x1: number; z1: number; facing: 0 | 90 | 180 | 270;
+                       zone: Zone; site?: string; minH: number; maxH: number }
+// terrain.ts (pure):  isLand(x,z): boolean   coastDistance(x,z): number (+land / -sea)   zoneAt(x,z): Zone   heightAt(x,z): number
+// mapCoords.ts (pure): worldToMap(x,z,view): [mx,my]   mapToWorld(mx,my,view): [x,z]   (view = size, zoom, centre, rotation)
+// roadGraph.ts (pure): nearestRoad(x,z): {edge, t, dist}   roadsInCell(cx,cz): RoadEdge[]   randomWalkNext(...)
+// lots.ts (pure):      lotsInCell(cx,cz): Lot[]   lotById(id): Lot | undefined
+// Village (existing interface) gets ONE optional new member in S2: groundAt?(x,z): number  (vehicles follow it; default 0)
+```
+
+Decisions of section 7 are taken as the recommended values unless the owner changes them before S1 starts (size 1600 x 1120, Downtown on the 40 m grid, mountains not
+drivable, no swimming, Port and Base as decoration first).
