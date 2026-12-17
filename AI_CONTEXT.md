@@ -19,6 +19,13 @@
 - নতুন asset এর নিয়ম: PNG হলে alpha সহ, tile হলে ছোট বর্গকার (16/32/64 px, nearest filter); ফাইলের নাম `snake_case`, ব্যবহারকারীর দেওয়া ফাইলের নাম বদলাবে না। প্রতিটা নতুন asset এর source ও license মনে রাখো; credit দরকার হলে README এর "Credits and assets" এ লেখো।
 - এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/BG1` (আগের story mode থেকে এসেছে, উৎস অজানা)। `hit_sound`, `eating_food`, `sword-swing`, `walking-on-grass` আর `src/assets/weapons/*.png` মুছে ফেলা হয়েছে; তাই আঘাত, তলোয়ার ও পায়ের শব্দ নতুন শব্দ যোগ না করা পর্যন্ত নীরব।
 
+## এখন কী আছে (ডিসেম্বর ২০২৬, সর্বশেষ)
+- **Main menu:** GTA-style title screen, পেছনে জীবন্ত skyline (`src/game/TitleBackdrop.ts`), Lobby বাটন নেই। **Lobby** খোলে শহরের ভেতরের **My Apartment** বিল্ডিং থেকে (`cityPlaces.ts` এর `lobby` place); গেম শুধু pause হয়, `GameEngine.startLobby(true)` / `endLobby()` (`Docs/lobby.md`)।
+- **City places:** Hospital, Police Station, Clothing Store, Safe House, My Apartment (`Docs/city-places.md`); **Race:** Downtown Circuit (`Docs/race.md`); **NPC life:** বেঞ্চে বসা, জোড়ায় কথা, বৃষ্টিতে ঘরে (`Docs/npc-life.md`)।
+- **Kit building collision:** পুরো প্লট নয়, মডেলের আসল দেয়াল (`src/story/kitFootprints.ts`, generated: `node tools/kit-footprints.mjs`; `Docs/kit-city.md`)। মডেল বদলালে tool আবার চালাও।
+- **বড় map পরিকল্পনা:** branch `docs/city-map-plan`, ফাইল `Docs/city-map-plan.md` (১০টা work session এ ভাগ করা)। সেই plan এর session ক্রম মেনে কাজ করো, আগের session এর "Handoff" অংশ পড়ে শুরু করো।
+- সাউন্ড: `hit_sound`, `sword-swing`, পায়ের শব্দ ইত্যাদি মুছে ফেলা, তাই নীরব; নতুন শব্দ `Sounds.ts` এ যোগ করলেই বাজবে।
+
 ## প্রজেক্ট
 - নাম: **Mystic Maze 3D / Block City Rush**: React + Three.js + Vite + Tailwind, Capacitor দিয়ে Android। `main` = City open-world (আগের Minecraft-style story mode `minecraft-story` branch এ)।
 - Episode data-driven (`src/story/*.ts`), City scene: `CityBuilder.ts`, কিছু helper `VillageBuilder.ts` এ।

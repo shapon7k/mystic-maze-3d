@@ -17,10 +17,14 @@ player anywhere.
 | City, chunks, traffic, pedestrians, weather, day and night | `Docs/open-world.md`, `Docs/gta-systems.md` |
 | Wanted stars, police, busted, carjack, cash | `Docs/gta-systems.md` |
 | Daily life of the citizens | `Docs/npc-life.md`, `Docs/npc-animations.md` |
-| Places that do something (Hospital, Police Station, Clothing Store, Safe House; USE button) | `Docs/city-places.md` |
+| Places that do something (Hospital, Police Station, Clothing Store, Safe House, My Apartment; USE button) | `Docs/city-places.md` |
 | Helicopter, plane, airport | `Docs/gta-systems.md`, `Docs/airport.md` |
 | Car Garage, walk-in houses, School | `Docs/door-model.md`, `Docs/house-camera.md`, `Docs/city-school-map.md` |
-| Lobby (character, outfit, car) | `Docs/lobby.md` |
+| Lobby (character, outfit, car): opens from the My Apartment building, the game is only paused | `Docs/lobby.md` |
+| Main menu (title screen with a live skyline) | `Docs/game-mode.md` |
+| Buildings of the Low Poly City Kit, solid only where the model is (no invisible walls) | `Docs/kit-city.md` |
+| Car race (Downtown Circuit) | `Docs/race.md` |
+| The big map plan (island, districts, roads, bridges; split into 10 work sessions) | `Docs/city-map-plan.md` (branch `docs/city-map-plan`) |
 | Save and Continue | `Docs/game-mode.md` |
 
 Rules for free roam: go anywhere from the first second, no invisible walls, death or being busted is never a hard fail (fine and back to
@@ -51,7 +55,10 @@ Defaults for new missions (change them here first, then in the code):
 | Free roam, wanted, police, cash, vehicles, weather, NPC life | done |
 | Delivery job (Courier Depot ring, yellow marker, timer, pay by distance) | done |
 | Chase, ledger visit and street fight jobs (code of Dead Drop jobs 1 to 4) | in the code (see section 6) |
-| Save and Continue, Lobby | done |
+| Save and Continue | done |
+| Lobby from the My Apartment building (game paused, then goes on), pro main menu with live skyline | done |
+| Kit building colliders from the real model footprint (`tools/kit-footprints.mjs`) | done |
+| Big map (GTA-style island, 10 work sessions) | planned: `Docs/city-map-plan.md` |
 | Missions on the map (markers, one active mission, reward, fail and retry) as a general system | planned |
 | Race mission: Downtown Circuit (start ring, countdown, gates, laps, 3 rivals, prizes, fail and retry) | done (`Docs/race.md`) |
 | More mission types (collect, escort), more circuits, shops / ATM, bikes, districts | planned |
