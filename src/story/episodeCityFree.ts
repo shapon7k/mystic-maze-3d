@@ -5,6 +5,8 @@
 
 import { ActorDef, Beat, Episode, Vec2 } from './types';
 import { GARAGE } from './garageLayout';
+import { START } from '../world/worldPlan';
+import { ISLAND_CAR } from './islandPlan';
 
 /**
  * CITY GAME MODE (open world, `standalone`: the Play / Continue button on the main menu).
@@ -62,4 +64,21 @@ export const episodeCityFree: Episode = cityEpisode(
 /** The same game starting at `at` (default: by the Car Garage): used by Continue (resumeEpisode). */
 export function cityRoamEpisode(at: Vec2 = GARAGE_START): Episode {
   return cityEpisode(CITY_ROAM_ID, 22, 'CITY · GAME', 'City', 'The open-world city.', at, [...SETUP, { type: 'cam', shot: { kind: 'follow', on: 'hero' } }, ROAM, { type: 'end', text: 'See you!', sub: '' }]);
+}
+
+/** Episode id of the island game (the flag `?world=island`, src/world/flag.ts): free roam on the new island, nothing is saved. */
+export const ISLAND_EPISODE_ID = 'city-island';
+
+/** The island game (session S2: only the surface; places, roads and people come in the next sessions). The hero starts at the Player Home spot. */
+export function islandEpisode(): Episode {
+  const ep = cityEpisode(
+    ISLAND_EPISODE_ID,
+    23,
+    'ISLAND · GAME',
+    'Island',
+    'The new island: free roam on the ground, with the sea all around.',
+    [START.x, START.z],
+    [...SETUP, { type: 'cam', shot: { kind: 'follow', on: 'hero' } }, { type: 'roam', objective: 'Free roam: explore the island', car: { at: ISLAND_CAR.at, yaw: ISLAND_CAR.yaw, color: 0x2f6fe0, prop: 'garageCar' } }, { type: 'end', text: 'See you!', sub: '' }]
+  );
+  return { ...ep, world: 'island' };
 }

@@ -10,6 +10,8 @@ import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
 import { clearSave, loadSave, resumeEpisode, SavedGame, writeSave } from './game/saveGame';
 import { MenuFlow } from './components/MenuFlow';
+import { islandRequested } from './world';
+import { ISLAND_EPISODE_ID } from './story/episodeCityFree';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { PlaceButton } from './components/PlaceButton';
 import { SettingsModal } from './components/SettingsModal';
@@ -119,6 +121,7 @@ export default function App() {
 
   /** Writes the running game to the save (nothing happens during a cut-scene or when the director has nothing to save). */
   const saveNow = useCallback(() => {
+    if (lastEpisodeRef.current === ISLAND_EPISODE_ID) return; // the island (flag ?world=island) has other coordinates: it never touches the real save
     const dir = engineRef.current?.storyDirector as unknown as SaveApi | null | undefined;
     const s = dir?.captureSave?.();
     if (s) writeSave(s);
@@ -220,6 +223,10 @@ export default function App() {
 
   /** "Play" / "New Game": a new game from the start (the saved game, if any, is deleted). */
   const handleNewGame = useCallback(() => {
+    if (islandRequested()) {
+      handleStartStory(ISLAND_EPISODE_ID); // ?world=island: the new island; the saved city game is left alone
+      return;
+    }
     clearSave();
     setHasSave(false);
     handleStartStory('city-free');
@@ -227,6 +234,10 @@ export default function App() {
 
   /** "Continue": free roam standing where the player stopped, with his time of day, cash, stars and car (CityDirector.queueSave puts them back). */
   const handleContinue = useCallback(() => {
+    if (islandRequested()) {
+      handleStartStory(ISLAND_EPISODE_ID);
+      return;
+    }
     const saved = loadSave();
     if (!saved) {
       handleStartStory('city-free');

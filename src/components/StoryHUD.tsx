@@ -69,6 +69,18 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
     g.translate(S / 2, S / 2);
     g.rotate(heading);
     g.translate(-cx * k, -cz * k);
+    if (map.land) {
+      // the island: the sea around, the land in green (the same colours as the ground)
+      g.fillStyle = '#2a6f9c';
+      g.fillRect(-9999, -9999, 19998, 19998);
+      g.fillStyle = '#5c9a55';
+      for (const poly of map.land) {
+        g.beginPath();
+        poly.forEach(([wx, wz], i) => (i ? g.lineTo(wx * k, wz * k) : g.moveTo(wx * k, wz * k)));
+        g.closePath();
+        g.fill();
+      }
+    }
     g.fillStyle = '#3a4352';
     for (const r of map.roads) g.fillRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k);
     g.fillStyle = '#2b3442';
@@ -141,7 +153,7 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
       <div className="absolute inset-0 z-40 bg-black/60 flex flex-col items-center justify-center gap-2 pointer-events-auto" onPointerDown={onToggle}>
         <canvas ref={ref} width={size} height={size} className="rounded-xl border-2 border-slate-300/70 shadow-2xl" style={{ width: 'min(86vh, 86vw, 420px)', height: 'min(86vh, 86vw, 420px)' }} />
         <div className="text-xs font-bold text-white bg-black/50 rounded px-3 py-1">
-          {'\u{1F3EB}'} School · {'\u{1F697}'} Car Garage{info ? ` · ${info}` : ''} · tap to close
+          {map.land ? 'Island' : <>{'\u{1F3EB}'} School · {'\u{1F697}'} Car Garage</>}{info ? ` · ${info}` : ''} · tap to close
         </div>
       </div>
     );

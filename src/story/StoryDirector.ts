@@ -10,6 +10,7 @@ import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPe
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { Village } from './VillageBuilder';
 import { buildCity } from './CityBuilder';
+import { buildIsland } from './IslandBuilder';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { getHeroModel, HERO_MODELS } from './heroChoice';
@@ -58,6 +59,8 @@ export interface MapUi {
   bounds: number;
   roads: number[][];
   buildings: number[][];
+  /** The island: land outlines in world metres (the sea is painted around them). */
+  land?: [number, number][][];
   x: number;
   z: number;
   /** Heading as used by the scene (forward = (-sin h, -cos h)). */
@@ -289,8 +292,7 @@ export class StoryDirector {
     this.moon = new Moon(episode.moonPhase ?? 0.5);
     this.scene.add(this.moon.sprite);
 
-    this.village =
-      buildCity();
+    this.village = episode.world === 'island' ? buildIsland() : buildCity();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -1725,6 +1727,7 @@ export class StoryDirector {
         bounds: this.village.bounds,
         roads: layout.roads,
         buildings: layout.buildings,
+        land: this.village.map?.land,
         x: cx,
         z: cz,
         heading: h,
@@ -1832,6 +1835,8 @@ export class StoryDirector {
         alt = Math.max(0, Math.min(HELI_CEILING, alt + climb * dt));
         if (this.landCmd && alt <= 0) this.landCmd = false;
       }
+      const bx0 = cx;
+      const bz0 = cz;
       cx += -Math.sin(h) * speed * dt;
       cz += -Math.cos(h) * speed * dt;
       const b = this.village.bounds - 1.5;
@@ -1844,6 +1849,17 @@ export class StoryDirector {
       fake.z = cz;
       const low = !air || alt < (plane ? 14 : 8); // above the rooftops nothing blocks the helicopter / plane
       if (low) this.pushOut(fake, plane ? 2.2 : air ? 3 : 1.35);
+      // the island: a car on the ground cannot enter the sea (it stops at the shore; the helicopter and the plane fly over it)
+      const seaBlock = this.village.blockedAt;
+      if (!air && seaBlock && seaBlock.call(this.village, fake.x, fake.z, 0)) {
+        fake.x = bx0;
+        fake.z = bz0;
+        speed *= 0.4;
+        if (bumpCd <= 0) {
+          this.cb.onSfx?.('hit_sound', 0.4);
+          bumpCd = 0.6;
+        }
+      }
       cx = fake.x;
       cz = fake.z;
       for (const m of low && !air ? this.village.movers?.() ?? [] : []) {
@@ -2690,6 +2706,7 @@ export class StoryDirector {
       bounds: this.village.bounds,
       roads: this.village.map.roads,
       buildings: this.village.map.buildings,
+      land: this.village.map.land,
       x: hero.x,
       z: hero.z,
       heading: this.yaw,
