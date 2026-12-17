@@ -434,12 +434,9 @@ Start prompt for a session (the owner pastes this, with the number):
 | # | Session | State | Branch / PR | Handoff written |
 | --- | --- | --- | --- | --- |
 | S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
-| S2 | Island surface (3D) | not started | | no |
-| S3 | Road graph | **done** | `feature/island-s3-roadgraph` | yes |
-| S4 | Roads in 3D + minimap | not started | | no |
 | S2 | Island surface (3D) | **done** | `feature/island-s2-surface` | yes |
-| S3 | Road graph | not started | | no |
-| S4 | Roads in 3D + minimap | **partly done**: the pure parts (geometry, mesh per cell, lamp sites, minimap drawing) are written and tested; not connected to a builder, a graph or the HUD yet (needs S3) | `feature/island-s4-roads` (merged here with S1 + S2; its tests now run: 350 tests green) | yes |
+| S3 | Road graph | **done** | `feature/island-s3-roadgraph` | yes |
+| S4 | Roads in 3D + minimap | **partly done**: the pure parts (geometry, mesh per cell, lamp sites, minimap drawing) are written and tested; not connected to the island builder or the HUD yet; the graph of S3 is now merged, so only the hook lines are left | `feature/island-s4-roads` (merged here with S1 + S2; its tests now run: 350 tests green) | yes |
 | S5 | Traffic and citizens | not started | | no |
 | S6 | River, lake, bridges | not started | | no |
 | S7 | Building lots | not started | | no |
@@ -569,4 +566,7 @@ drivable, no swimming, Port and Base as decoration first).
 
 #### Merge note (2026-12-17, branch `docs/city-map-plan`)
 S1, S2 and S4 are merged here (S1 was already in `main`). After the merge: `tsc` clean, 45 test files / 350 tests green (S4's 26 tests ran for the first time in this merge and passed), `vite build` OK. Still open for S4: the three hook lines in `IslandBuilder.focus` (`buildRoadCell` / `disposeRoadCell` / `roadLampSites`) and the minimap call (`drawRoadsOnMap` in `StoryHUD.tsx`): both need the real graph of **S3** (`roadsInCell`), so whoever merges S3 adds them (see Handoff S4, "Left" 1 to 4). Not merged into `main` yet: the rule is one merge of everything at the end (AI_CONTEXT.md), unless the owner says otherwise.
+
+#### Merge note 2 (2026-12-17, branch `docs/city-map-plan`)
+S3 (road graph, `src/world/roadGraph.ts`, `roadLayout.ts`) is merged here too, with S1, S2 and S4. Checks after the merge: `tsc` clean, 46 test files / 380 tests green, `vite build` OK. S4 is now unblocked: what is left is only the hook lines (`buildRoadCell` / `disposeRoadCell` / `roadLampSites` in `IslandBuilder.focus`, `drawRoadsOnMap` in `StoryHUD.tsx`) using `roadsInCell` from `roadGraph.ts`. NOT checked: roads in the running game (not connected yet), a real phone.
 
