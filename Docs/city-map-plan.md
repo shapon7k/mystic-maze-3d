@@ -296,9 +296,9 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 - **Goal:** all roads as one connected graph with classes and curves, and the helpers every other session needs. No drawing.
 - **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.ts` (roads in the SVG).
 - **Tasks:**
-  - [ ] Types are in S1; here: `buildRoadGraph()`, `nearestRoad(x, z)`, `edgePolyline(edge, step)`, `roadsInCell(cx, cz)`, `neighbours(node)`, `randomWalkNext(node, from, rnd)`.
-  - [ ] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for the Villa District and Hilltop, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
-  - [ ] Intersections: nodes where roads meet; no crossing without a node or a bridge.
+  - [x] Types are in S1; here: `buildRoadGraph()`, `nearestRoad(x, z)`, `edgePolyline(edge, step)`, `roadsInCell(cx, cz)`, `neighbours(node)`, `randomWalkNext(node, from, rnd)`.
+  - [x] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for the Villa District and Hilltop, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
+  - [x] Intersections: nodes where roads meet; no crossing without a node or a bridge.
 - **Done when:** the graph is connected; no road point is in the sea (use `terrain`); no unmarked crossing; every place/site entry (old `PLACES`, `GARAGE`, `HELI`, `AIRPORT`, school) is within 20 m of a road; the road length per class is in a sane range; the SVG shows the ring road, avenues, bridges.
 - **Cut list:** Hilltop and the mountain pass can be a single curved street each.
 - **Handoff:** the API list and the edge ids of the bridges (S6 needs them).
@@ -435,7 +435,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | --- | --- | --- | --- | --- |
 | S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
 | S2 | Island surface (3D) | not started | | no |
-| S3 | Road graph | not started | | no |
+| S3 | Road graph | **done** | `feature/island-s3-roadgraph` | yes |
 | S4 | Roads in 3D + minimap | not started | | no |
 | S5 | Traffic and citizens | not started | | no |
 | S6 | River, lake, bridges | not started | | no |
@@ -493,3 +493,29 @@ drivable, no swimming, Port and Base as decoration first).
   3. The map convention is **north = -z** (the formula in the original 2D-map task text, `maxZ - z`, is NOT used).
   4. The old city is a 600 m square around (0, 0) and the island's Downtown is smaller; S2 does not need the old sites, S8 moves them.
   5. S3: a road must stay >= 14 m inland (`coastDistance >= BEACH_BAND`) so it is on flat ground; the coastal road needs that margin.
+
+#### Handoff S3 (2026-12-17, branch `feature/island-s3-roadgraph`, based on `main` fd37744)
+- **Done:** all three S3 tasks. New files: `src/world/roadLayout.ts` (the hand layout, raw polylines), `src/world/roadGraph.ts` (cuts the raw roads into nodes and edges, plus the helpers), `tests/roadGraph.test.ts` (30 tests); `tools/plot-world.ts` now also draws the river axis, the lake hint, every road by class, the bridges (yellow outline), the nodes and the gates. `src/world/index.ts` exports both new files. Nothing outside `src/world`, `tests/roadGraph.test.ts` and `tools/plot-world.ts` was touched (the old city is untouched).
+- **Left:** nothing of S3. The SVG `Docs/images/world-plot.svg` in the repo is the S1 picture until someone runs `npx tsx tools/plot-world.ts` (the S3 picture was drawn and checked by eye, but was not pushed because of its size).
+- **API you can rely on** (import from `'../world'`; all pure):
+  - `buildRoadGraph(): {nodes: RoadNode[], edges: RoadEdge[]}` (cached; do not change the arrays). Ids are the array positions. **Ids can change when the layout changes: find things by coordinates, class or `edge.bridge`, never by a hard-coded id.**
+  - `nearestRoad(x, z): {edge, t, dist}` (t = 0..1 along the edge from node a; dist = metres to the centre line; exact, ring search over the cells, also works far out at sea). `nearestNode(x, z)` (linear, for set-up only).
+  - `roadsInCell(cx, cz): RoadEdge[]`: edges whose centre line is within 8 m of the cell (so a 14 m ribbon that reaches into the cell is included). `cellOf(v)` = `Math.floor(v / 40)`; cell (i, j) covers x 40 i .. 40 i + 40, z 40 j .. 40 j + 40 (the same lattice as the old city).
+  - `edgePolyline(edge, step = 4)`: points at most `step` m apart, the original curve points kept. `edgeLength(edge)`, `pointOnEdge(edge, t): {x, z, dx, dz}` (position and unit direction from a to b), `roadLengthByClass()`.
+  - `neighbours(node): {edge, node}[]`; `randomWalkNext(node, fromEdgeId | null, rnd): {edge, to} | null` (no U-turn except at a dead end; wider roads are chosen more often).
+  - Layout data: `RAW_ROADS`, `ROAD_GATES` (port, airport, military, villas, hills, downtown: exact nodes), `RIVER_AXIS`, `RIVER_HALF_WIDTH` (10), `LAKE_HINT` {x 540, z -246, radius 36}, `BRIDGE` {height 5, rampLength 24}, and `curve(pts, step)` (Catmull-Rom that keeps the given points).
+- **Numbers fixed in this session:**
+  - 213 nodes, 360 edges, 11 dead ends (all in the port yard, the airport, the base yard and the road stubs). Length: avenue 12.3 km, highway 3.5 km, street 2.2 km, service 1.0 km.
+  - **Downtown grid:** avenues on every multiple of 40 for x -200..320 and z -160..160 (14 x 9 lines). Every old site is on it (school, hospital, police, clothes, apartment, helipad, tower, shop, house, park, plaza: each within 20 m of a road).
+  - **Industrial grid:** x 440..600, z -120..80 (40 m), its avenues run on to the ring road at x about 650..690.
+  - **Ring road** (highway, 14 m): west leg x = -258 (curving into the grid corner at (-200, 160)), north leg z = -190, east leg through (680, -190) .. (540, 195), south leg z = 195. **Coastal road:** from (540, 195) over the beach headland and along the south coast (z about 380..395) back to (-200, 195). Port spine, airport road, base road, the villa and hill streets and the mountain pass as in the plan; the old Car Garage and the old Safe House stand on the Villa main street (z about -252).
+  - **The river:** its axis is exactly x = 360 for z -230..230 and leans to x = 373 near z = 380 (`RIVER_AXIS`; the water is 20 m wide). **S6 must make the water follow `RIVER_AXIS`** (or move the bridges and the axis together; the tests tie them).
+  - **Bridge edges (5):** avenue z = -80 (x 320..400), avenue z = 80, ring north z = -190, ring south z = 195, coastal road z = 380 (x 333..413). Each is 80 m, straight (2 points), centred on the axis (40 m each side), `bridge: {height: 5, rampLength: 24}`; the deck is 20 m over the water and the ramps 24 m each, with 6 m flat at each end. A bridge meets other roads only at its two ends. Find them with `buildRoadGraph().edges.filter(e => e.bridge)`.
+  - **Minimum distance from the coast:** every road point is at least 14 m inland (the closest is the east ring, about 22 m); no road comes within 50 m of the lake hint; the sandy Beach district rectangle does have a road through it (flat and inland), the coastal road.
+- **Tests added:** `tests/roadGraph.test.ts` (30). I ran them (together with the 27 S1 tests, 57 in all) with my own small runner on the compiled code and a stand-in for `vitest`; all passed, and 4 of them fail when I break the layout on purpose (a road into the sea, a bridge without its flag). I did NOT run the real `npx vitest run`, `npx tsc --noEmit` (only the new files were type-checked, with a bare `tsc`) or `npx vite build`: GitHub Actions does that. The test imports `CITY_SITES`, `HELI` (CityBuilder) and `SCHOOL` (SchoolBuilder) like `cityPlaces.test.ts` does.
+- **Checked by eye:** the SVG (island, districts, roads, bridges, gates, river, lake). NOT checked: anything in the game (S3 has no 3D part), a real phone.
+- **Traps for the next session:**
+  1. The old city's Safe House (cell -6,-7) and Car Garage (cell -7,-7) are in the Villa District, not Downtown; S8 may move them, then the roads must follow (the test `the Villa District street passes the old Car Garage and Safe House` will say so).
+  2. `roadsInCell` and `nearestRoad` use a 40 m cell index with an 8 m reach; S4 should draw every edge of `roadsInCell` into its cell and clip the ribbon at the cell border.
+  3. The Beach district is a sandy rectangle (zone `beach`) and the ring/coastal road cross it; S4 must not tint a road ribbon by `zoneAt`.
+  4. The Airport, Port and Military Base roads end at their gates only as a simple spine (service 6 m); S9 can add roads in their lots but must keep the gates as nodes.
