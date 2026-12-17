@@ -58,10 +58,10 @@ export class OpenWorld {
   readonly race = new Race(DOWNTOWN_CIRCUIT);
   /** Best race time of this session (seconds), or null. */
   bestRace: number | null = null;
-  readonly landmarks = [
-    { id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' },
-    { id: 'race', label: DOWNTOWN_CIRCUIT.title, x: DOWNTOWN_CIRCUIT.corners[0][0], z: DOWNTOWN_CIRCUIT.corners[0][1], icon: '\u{1F3C1}' },
-  ];
+  /** Minimap landmarks of the world systems (empty on the island until its own depot and race exist). */
+  readonly landmarks: { id: string; label: string; x: number; z: number; icon: string }[];
+  /** False on the island (`Village.cityLayout === false`): the old city's corner cash, depot and race track do not exist there yet. */
+  private readonly cityLayout: boolean;
 
   private t = 0;
   private seed = 12345;
@@ -95,6 +95,13 @@ export class OpenWorld {
 
   constructor(private readonly scene: THREE.Scene, private readonly village: Village, private readonly hooks: WorldHooks) {
     scene.add(this.root);
+    this.cityLayout = village.cityLayout !== false;
+    this.landmarks = this.cityLayout
+      ? [
+          { id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' },
+          { id: 'race', label: DOWNTOWN_CIRCUIT.title, x: DOWNTOWN_CIRCUIT.corners[0][0], z: DOWNTOWN_CIRCUIT.corners[0][1], icon: '\u{1F3C1}' },
+        ]
+      : [];
     // police cars (5 in the pool, shown only while wanted)
     for (let i = 0; i < 5; i++) {
       const parts = createCar(0x1c3f95, 'sedan');
@@ -127,6 +134,7 @@ export class OpenWorld {
     this.extraMats.push(billMat);
     for (let i = -G + 1; i < G; i++) {
       for (let j = -G + 1; j < G; j++) {
+        if (!this.cityLayout) break; // (no corner cash on the island yet)
         if ((((i * 7 + j * 13) % 5) + 5) % 5 !== 0) continue;
         const mesh = new THREE.Mesh(billGeo, billMat);
         const x = S * i + H + 1.6;
@@ -163,6 +171,11 @@ export class OpenWorld {
     this.raceStart.position.set(this.race.start.x, 0, this.race.start.z);
     this.raceBeacon = marker(0x35e08a, DOWNTOWN_CIRCUIT.ring);
     this.raceBeacon.visible = false;
+    if (!this.cityLayout) {
+      this.depot.visible = false;
+      this.raceStart.visible = false;
+      this.raceDecor.group.visible = false;
+    }
     for (const r of DOWNTOWN_CIRCUIT.rivals) {
       const parts = createCar(r.color, r.style);
       parts.group.visible = false;
@@ -308,8 +321,10 @@ export class OpenWorld {
     this.updateBills(dt, hero);
     if (!airborne) this.updatePeds(hero, car);
     this.updatePolice(dt, hero, airborne ? 99 : car);
-    this.updateRace(dt, hero, car !== null && !airborne);
-    this.updateJob(dt, hero);
+    if (this.cityLayout) {
+      this.updateRace(dt, hero, car !== null && !airborne);
+      this.updateJob(dt, hero);
+    }
     this.updateRain(dt, hero);
     this.uiT -= dt;
     if (this.uiT <= 0) {

@@ -59,7 +59,7 @@ export interface Village {
   /** Terrain scenes: true when (x, y, z) is inside a tree trunk or canopy (the camera stays out of it). */
   solidAt?(x: number, y: number, z: number): boolean;
   /** City scenes: road and building rectangles [x0, z0, x1, z1] for the minimap. */
-  map?: { roads: number[][]; buildings: number[][] };
+  map?: { roads: number[][]; buildings: number[][]; /** The island: land outlines in world metres (the minimap paints the sea around them). */ land?: [number, number][][] };
   /** City scenes: named places marked on the minimap (School, Car Garage ...). `icon` is a single emoji. */
   landmarks?: { id: string; label: string; x: number; z: number; icon: string }[];
   /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */
@@ -72,6 +72,8 @@ export interface Village {
   lamps?(x: number, z: number, r: number): [number, number][];
   /** City: an empty zone [minX, minZ, maxX, maxZ] where the scripted traffic is hidden (a street race), or null for none. */
   setQuietZone?(rect: [number, number, number, number] | null): void;
+  /** False on the island: the old city's fixed places (corner cash, Courier Depot, race track) are not there yet (OpenWorld skips them). Default true. */
+  cityLayout?: boolean;
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
   focus?(x: number, z: number): void;
   /** Set by the director: world sounds (door creak ...). */

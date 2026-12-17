@@ -283,11 +283,11 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 - **Goal:** `?world=island` starts a second `Village` (`buildIsland`) with flat ground, a sea, a beach, fog and sky; the hero walks, nothing else is there yet.
 - **Owns:** `src/story/IslandBuilder.ts` (new `Village` with the same interface as `CityBuilder`), `src/story/islandGround.ts`, `src/story/seaPlane.ts`, small edits in `GameEngine.ts` / `CityDirector.ts` (choose the builder by the flag), tests `tests/island*.test.ts`.
 - **Tasks:**
-  - [ ] `buildIsland()`: same streaming idea as `CityBuilder.focus` (7 x 7 cells, at most 2 cells per frame), ground per cell by zone colour (grass, sand, concrete, dark grass), merged vertex-colour geometry.
-  - [ ] Sea plane following the camera, shallow-water colour near the coast, horizon fog.
-  - [ ] Coast rules: `Village.blockedAt` from `coastDistance`; "You fell in" and teleport to the nearest land; engine change 2 of section 6 (cars respect `blockedAt`).
-  - [ ] Start the hero at Player Home; keep the HUD, time of day, rain and the sky working.
-  - [ ] Minimap: draw land and sea from `terrain.isLand` (a simple version; S4 adds roads).
+  - [x] `buildIsland()`: same streaming idea as `CityBuilder.focus` (7 x 7 cells, at most 2 cells per frame), ground per cell by zone colour (grass, sand, concrete, dark grass), merged vertex-colour geometry.
+  - [x] Sea plane following the camera, shallow-water colour near the coast, horizon fog.
+  - [x] Coast rules ("You fell in" teleport cut: just block, see cut list): `Village.blockedAt` from `coastDistance`; "You fell in" and teleport to the nearest land; engine change 2 of section 6 (cars respect `blockedAt`).
+  - [x] Start the hero at Player Home; keep the HUD, time of day, rain and the sky working.
+  - [x] Minimap: draw land and sea from `terrain.isLand` (a simple version; S4 adds roads).
 - **Done when:** a headless run of the island: the hero walks 200 m in each direction and is stopped at the coast; a car (spawned by a test) cannot enter the sea; `isLand` and `blockedAt` agree on 1000 random points; with the flag off nothing changed; one screenshot of the coast attached.
 - **Cut list:** no minimap island (S4 does it), no "fell in" teleport (just block).
 - **Handoff:** how `buildIsland` is chosen, how a new builder part hooks into a cell, the ground heights policy.
@@ -434,7 +434,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | # | Session | State | Branch / PR | Handoff written |
 | --- | --- | --- | --- | --- |
 | S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
-| S2 | Island surface (3D) | not started | | no |
+| S2 | Island surface (3D) | **done** | `feature/island-s2-surface` | yes |
 | S3 | Road graph | not started | | no |
 | S4 | Roads in 3D + minimap | not started | | no |
 | S5 | Traffic and citizens | not started | | no |
@@ -493,3 +493,22 @@ drivable, no swimming, Port and Base as decoration first).
   3. The map convention is **north = -z** (the formula in the original 2D-map task text, `maxZ - z`, is NOT used).
   4. The old city is a 600 m square around (0, 0) and the island's Downtown is smaller; S2 does not need the old sites, S8 moves them.
   5. S3: a road must stay >= 14 m inland (`coastDistance >= BEACH_BAND`) so it is on flat ground; the coastal road needs that margin.
+
+#### Handoff S2 (2026-12-17, branch `feature/island-s2-surface`, based on `feature/island-s1-data` + latest `main`)
+- **Done:** all S2 tasks (the "You fell in" teleport is cut: the coast just blocks). `?world=island` + **Play** (or Continue) starts the island; without the flag nothing changed (the old city is the default, tested).
+- **How it is chosen:** `Episode.world?: 'island'` (types.ts); `StoryDirector` constructor does `episode.world === 'island' ? buildIsland() : buildCity()`. The island episode is `islandEpisode()` / id `ISLAND_EPISODE_ID = 'city-island'` (episodeCityFree.ts, looked up by `getEpisode`, NOT in the menu list). `App.tsx`: `handleNewGame` / `handleContinue` start it when `islandRequested()`; **autosave is off for the island** (`saveNow` returns early) and the saved city game is never cleared or overwritten.
+- **New files:** `src/story/IslandBuilder.ts` (`buildIsland()`, `ISLAND_VIEW = 3` = 7 x 7 cells, `COAST_MARGIN = 1.2`), `islandGround.ts` (`buildGroundCell(cx,cz,material)`, `ZONE_COLOUR`, `heightFromCoast(d)`, `zoneFast`, `cellOf`, `cellOrigin`, `WATER_Y = -0.5`, `landPolygons()`), `seaPlane.ts` (`createSea()`), `islandPlan.ts` (`ISLAND_CAR`, the parked car beside the start), `tests/islandSurface.test.ts` (11 tests).
+- **How a new builder part hooks in (S4, S5, S6, S8, S9):** `IslandBuilder.ts` -> `focus(x, z)` decides which 40 m cells exist (`cells` map, key `"cx,cz"`, mesh in `groundGroup`). Add ONE call there for your part, for example `roads.buildCell(cx, cz)` when the ground cell is created and `roads.freeCell(key)` where the far cells are freed; put your meshes in your own group under `group`. The cell grid is `WORLD.cell = 40`, cell (0,0) starts at (minX, minZ) = (-800, -560) (`cellOrigin`).
+- **Ground heights policy:** one ground mesh per cell, vertices every 4 m (`GROUND_STEP`), height from the baked coast grid: 0 inland, slope to -0.4 at the shore, sea floor down to -8. `Village.heightAt` is `heightFromCoast(coastField().at(x,z))`; the existing `heightAt` member is used, **no new `groundAt` member was added** (the contract in 9.8 said one would be; S5/S9 simply use `heightAt`). Hills/mountains (S9) change `heightFromCoast` into a function of (x, z) in ONE place and keep the coast slope. Water surface is `WATER_Y = -0.5` (shore line = where the ground crosses it).
+- **Sea:** two planes following the hero (`seaPlane.ts`): deep opaque at -8.2 and a 62 % turquoise one at -0.5, so the sea floor colour (sand to deep blue by depth) shows as shallows. No waves yet (only a 4 cm bob). Fog and sky are the director's own (unchanged).
+- **Coast rules:** `blockedAt(x, z)` = outside the world rectangle or `coastField.at(x,z) < 1.2`. Used by the hero (`terrainMove`) and now also by **cars on the ground** (`StoryDirector` drive loop: a step into the sea is undone and the speed drops); helicopter and plane fly over. Note: giving a village `blockedAt` also switches on `keepCameraAboveTerrain` (camera stays above `heightAt`).
+- **Other engine changes:** `Village.cityLayout?: boolean` (false on the island: OpenWorld skips corner cash, Courier Depot, race track and their landmarks / jobs); `Village.map.land` + `MapUi.land` (minimap and big map paint the sea and the island outline; legend says "Island").
+- **Screenshot:** `Docs/images/island-s2-coast.png` (hero on the beach, shallows, minimap with the coast).
+- **Checked:** `tsc`, 44 test files / 324 tests, `vite build` green. Headless Chromium (swiftshader): hero at the start on grey Downtown ground; hero walked east from x 500 and stopped at x 553 on the beach (coast block 554); the car drove east and stopped at x 725 (coast 727); coast screenshot with shallows; big map shows the island. **NOT checked:** a real phone, frame rate on a phone (swiftshader is slow), driving the car in every direction, the Lobby on the island (it works on the city path; the island episode is `standalone`), rain/night look on the island.
+- **Traps for the next session:**
+  1. `GameEngine`/`App` still show the old menu texts; the island is reachable only with `?world=island` (not from the menu).
+  2. The big map is a square of `bounds = 800` m but the island is 1120 m deep, so there is empty sea above and below; S10 makes the real 2D map.
+  3. `zoneFast` (ground colours) is a few metres off `terrain.zoneAt` at district borders because it reads the baked grid; use `zoneAt` for game logic.
+  4. Hero start (0, 0) is in Downtown on flat ground; the parked car is at (9, 2).
+  5. The old city's sites (School, Garage, Hospital ...) do not exist on the island yet; the island has no colliders, traffic or pedestrians (`traffic?`/`peds?` are absent and the director copes).
+

@@ -138,6 +138,8 @@ export interface Episode {
   label?: string;
   /** Which world to play in. Default 'village'. */
   scene?: SceneKind;
+  /** 'island': play on the new island (src/world/, IslandBuilder.ts) instead of the old city. Default: the old city. */
+  world?: 'island';
   /** Hour of day (0-24) the episode starts at; omit to keep the scene's default sky. */
   startHour?: number;
   /** Moon phase at night: 0 new, 0.25 first quarter, 0.5 full (default), 0.75 last quarter. */
