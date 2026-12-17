@@ -19,6 +19,15 @@
 - নতুন asset এর নিয়ম: PNG হলে alpha সহ, tile হলে ছোট বর্গকার (16/32/64 px, nearest filter); ফাইলের নাম `snake_case`, ব্যবহারকারীর দেওয়া ফাইলের নাম বদলাবে না। প্রতিটা নতুন asset এর source ও license মনে রাখো; credit দরকার হলে README এর "Credits and assets" এ লেখো।
 - এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/BG1` (আগের story mode থেকে এসেছে, উৎস অজানা)। `hit_sound`, `eating_food`, `sword-swing`, `walking-on-grass` আর `src/assets/weapons/*.png` মুছে ফেলা হয়েছে; তাই আঘাত, তলোয়ার ও পায়ের শব্দ নতুন শব্দ যোগ না করা পর্যন্ত নীরব।
 
+## 📌 বড় task এর নিয়ম: ছোট ভাগ, প্রতি season এ commit, শেষে merge (ব্যবহারকারীর নির্দেশ, ডিসেম্বর ২০২৬)
+ব্যবহারকারী কোনো **বড় task** দিলে (এক session এ শেষ হবে না এমন, যেমন নতুন map, বড় system, অনেক ফাইলের কাজ):
+1. **আগে ছোট ছোট ভাগে ভাগ করো:** task টাকে **১০ থেকে ১৫টা season** এ বিভক্ত করো। এক season = এক session এ শেষ করা যায় এমন একটা কাজ, যার শেষে গেম চলে আর test পাস করে।
+2. **ভাগের পরিকল্পনা আগে লেখো:** `Docs/` এ একটা plan ফাইল (প্রতি season এর লক্ষ্য, নিজের ফাইল, শেষ হওয়ার শর্ত, কার ওপর নির্ভর, progress table, Handoff এর ছক)। উদাহরণ: `Docs/city-map-plan.md` section 9। কোনগুলো একসঙ্গে চালানো যায় তা লিখে দাও।
+3. **প্রতি season এর শেষে commit করো** (সবুজ অবস্থায়: `npx tsc --noEmit`, `npx vitest run`, `npx vite build`), branch এ push করো, plan এর progress table আর "Handoff" নোট ওই commit এই হালনাগাদ করো, যাতে পরের season শুধু plan পড়েই শুরু করতে পারে। অর্ধেক কাজ commit করো না; জায়গা কমে গেলে শেষ সবুজ commit এ থামো আর বাকিটা Handoff এ লেখো।
+4. **একটা task এর জন্য একটা branch** (বা season ভিত্তিক feature branch)। `main` এ সরাসরি আধা-কাজ নয়।
+5. **সব season শেষ হলে branch `main` এ merge করো:** আগে সর্বশেষ `main` টেনে নাও, পুরো test/build চালাও, তারপর merge। merge এর পর plan এর progress table "done" করো আর `README.md`, `AI_CONTEXT.md`, `Docs/game-plan.md` হালনাগাদ করো। সব season শেষ না হওয়া পর্যন্ত merge নয়, শুধু ব্যবহারকারী আলাদা করে বললে ছাড়া।
+6. ব্যবহারকারীকে বাংলায় বলো প্রতি season এ কী হলো, কী যাচাই হয়নি (যেমন আসল ফোনে চালানো), আর পরের season কোনটা।
+
 ## এখন কী আছে (ডিসেম্বর ২০২৬, সর্বশেষ)
 - **Main menu:** GTA-style title screen, পেছনে জীবন্ত skyline (`src/game/TitleBackdrop.ts`), Lobby বাটন নেই। **Lobby** খোলে শহরের ভেতরের **My Apartment** বিল্ডিং থেকে (`cityPlaces.ts` এর `lobby` place); গেম শুধু pause হয়, `GameEngine.startLobby(true)` / `endLobby()` (`Docs/lobby.md`)।
 - **City places:** Hospital, Police Station, Clothing Store, Safe House, My Apartment (`Docs/city-places.md`); **Race:** Downtown Circuit (`Docs/race.md`); **NPC life:** বেঞ্চে বসা, জোড়ায় কথা, বৃষ্টিতে ঘরে (`Docs/npc-life.md`)।
