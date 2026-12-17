@@ -306,11 +306,11 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 #### S4: Roads in 3D + minimap
 - **Goal:** the roads of S3 exist as meshes, streamed per cell, and the minimap draws them.
 - **Owns:** `src/story/IslandRoads.ts` (ribbons, intersection patches, lane markings, crosswalks at grid intersections, kerbs), the minimap drawing function in `StoryHUD.tsx` (draw from the graph; keep the old city path), tests.
-- **Tasks:**
-  - [ ] One ribbon mesh per edge per cell (merged), widths by class (10 / 14 / 8 / 6 m), curves sampled every 4 m, drawn 0.02 m above ground (no z-fighting; polygonOffset).
-  - [ ] Intersection patches, dashed centre lines, crosswalks only at grid intersections, kerbs/sidewalk strips next to avenues.
-  - [ ] Lamps along avenues using the existing lamp system (`village.lamps`).
-  - [ ] Minimap: roads by class (width and colour) + island shape.
+- **Tasks:** (state of branch `feature/island-s4-roads`, written WITHOUT S2 and S3, against the contracts of 9.8; see Handoff S4)
+  - [x] One ribbon mesh per edge per cell (merged), widths by class (10 / 14 / 8 / 6 m), curves sampled every 4 m, drawn 0.02 m above ground (no z-fighting; polygonOffset). Pure geometry: `src/story/islandRoadGeometry.ts`; the mesh: `src/story/IslandRoads.ts` (`buildRoadCell`). NOT yet called by a builder: S2's `IslandBuilder` does not exist yet.
+  - [x] Intersection patches (round, at every road end) and dashed centre lines (white dashes on avenues and streets, a solid yellow line on highways, none on service roads). **Cut: crosswalks and kerbs.**
+  - [~] Lamps along avenues: the sites are computed (`roadLampSites`, every 24 m, alternating sides); putting them into `village.lamps` is a line in S2's builder.
+  - [~] Minimap: the drawing function is done and tested (`src/story/islandMiniMap.ts`, `drawRoadsOnMap`, roads by class, bridges lighter with an outline); it is NOT yet called from `StoryHUD.tsx` (the island minimap is S2's, the final map is S10's).
 - **Done when:** a screenshot of Downtown, a curve of the ring road and an intersection; draw calls stay under the budget (count them in a test with a fake renderer or a counter); every road point of the graph is covered by a ribbon in the cell tests; the old city is unchanged.
 - **Cut list:** crosswalks and kerbs.
 - **Handoff:** the road surface height constant, how bridges are skipped (S6 draws them), the ribbon API.
@@ -436,7 +436,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
 | S2 | Island surface (3D) | not started | | no |
 | S3 | Road graph | not started | | no |
-| S4 | Roads in 3D + minimap | not started | | no |
+| S4 | Roads in 3D + minimap | **partly done**: the pure parts (geometry, mesh per cell, lamp sites, minimap drawing) are written and tested; not connected to a builder, a graph or the HUD yet (needs S2 and S3) | `feature/island-s4-roads` (based on `feature/island-s1-data`) | yes |
 | S5 | Traffic and citizens | not started | | no |
 | S6 | River, lake, bridges | not started | | no |
 | S7 | Building lots | not started | | no |
@@ -493,3 +493,29 @@ drivable, no swimming, Port and Base as decoration first).
   3. The map convention is **north = -z** (the formula in the original 2D-map task text, `maxZ - z`, is NOT used).
   4. The old city is a 600 m square around (0, 0) and the island's Downtown is smaller; S2 does not need the old sites, S8 moves them.
   5. S3: a road must stay >= 14 m inland (`coastDistance >= BEACH_BAND`) so it is on flat ground; the coastal road needs that margin.
+
+#### Handoff S4 (2026-12-17, branch `feature/island-s4-roads`, based on `feature/island-s1-data` (S1 is not merged yet))
+- **Why only part of S4:** the plan says S4 needs S2 (the island builder) and S3 (the road graph). Neither was on GitHub when S4 was started (no `feature/island-s2-*` / `s3-*` branch). So the pure and the mesh parts were written against the contracts of 9.8 (`RoadEdge`, `ROAD_WIDTH`, `WORLD`, `roadsInCell(cx, cz)`), with hand-made edges in the tests. Nothing was connected to a builder, a graph or the HUD.
+- **Done:**
+  - `src/story/islandRoadGeometry.ts` (pure): `roadCellData(cx, cz, edges)` gives the triangles of one cell (ribbons, round patches at the road ends, lane markings; bridge edges skipped), `roadLamps(cx, cz, edges)` gives lamp sites, plus `samplePolyline`, `ribbonSides`, `cellBounds`, `inCell`, `cellOf`, the constants below.
+  - `src/story/IslandRoads.ts` (three.js): `buildRoadCell(cx, cz, source)` returns ONE merged `THREE.Mesh` per cell (or null), `disposeRoadCell(mesh)`, `roadLampSites(cx, cz, source)`, `ROAD_MATERIAL` (shared, vertex colours, polygon offset), `roadGeometry(data)`. `source` is anything with `roadsInCell(cx, cz)`.
+  - `src/story/islandMiniMap.ts` (pure canvas drawing): `drawRoadsOnMap(ctx, edges, view)`, one stroke per class (smallest first), bridges as a dark outline under a light deck, culling by `view.bounds`.
+  - `tests/islandRoads.test.ts` (geometry, mesh, minimap).
+- **Left (the unticked parts of S4):**
+  1. S2's `IslandBuilder`: when a cell is built call `buildRoadCell(cx, cz, graph)` and add the mesh to the cell; when it is freed `disposeRoadCell(mesh)`; feed `roadLampSites(cx, cz, graph)` into `village.lamps`. (ONE line each, see the comment at the top of `IslandRoads.ts`.)
+  2. S3's real graph: pass it as `source` (its `roadsInCell` must return every edge that has a point INSIDE the cell, also a long edge with only two far-apart vertices; the code resamples every edge, so it does not matter how few points an edge has).
+  3. `StoryHUD.tsx`: call `drawRoadsOnMap` from the island minimap (S2 draws land and sea, S10 replaces it by the big map).
+  4. A headless screenshot and a real draw-call count (not possible in this session: no renderer, no network). By construction it is 1 draw call per cell.
+  5. Cut (cut list of S4): kerbs / sidewalk strips and crosswalks. If they are added later they need `heightAt` of the island to return the kerb height (0.14 m) on them, which is S2's file.
+- **API / numbers you can rely on:**
+  - Cell convention: cell (cx, cz) is x in [-800 + 40 cx, +40), z in [-560 + 40 cz, +40); cx 0..39, cz 0..27 (`WORLD.cellsX/cellsZ`). **S3's `roadsInCell` and S2's streaming must use the same convention** (`cellOf(x, z)` in `islandRoadGeometry.ts`).
+  - `ROAD_Y = 0.02` (road surface above the ground), `PATCH_Y = 0.026`, `MARK_Y = 0.032`, `SAMPLE_STEP = 4`, dashes 3 m paint + 3 m gap, lamps every 24 m (avenues and highways only), 1.5 m outside the road edge.
+  - A piece of road (4 m ribbon piece, a dash, a patch) belongs to exactly ONE cell (the one with its middle / centre), so neighbouring cells never draw the same road twice.
+  - Colours: asphalt avenue 0x2b2e34, highway 0x24272c, street 0x353840, service 0x4b4e54; paint white 0xe8e8e0 and yellow 0xe3c04a (sRGB; `roadGeometry` converts them to the renderer's colour space).
+  - Bridges: any edge with `bridge` set is skipped by `roadCellData` and `roadLamps`; S6 draws the deck, and must also hide the road under the deck (nothing to do: the road is simply not drawn).
+- **Tests and what was run:** `tests/islandRoads.test.ts` was written for vitest. In the sandbox there is no npm network (no vitest, no three.js), so the full suite, `vite build` and `IslandRoads.ts` (the only file that imports three) were **NOT run**. What WAS run, with real Node (`tsx`), on copies of the pure files: every geometry and minimap assertion of the test file (ribbon width by class, all faces up in both directions, mitred curve within 0.1 m of the true width, one piece in one cell, centre line fully covered across cells, patches, dashes and the solid yellow line, lamps, a crowded cell at 418 triangles, determinism, minimap strokes and culling), and `tsc --strict` on `islandRoadGeometry.ts` and `islandMiniMap.ts` (clean). Run `npx tsc --noEmit && npx vitest run` before merging.
+- **NOT checked:** the mesh in a real scene (lighting, polygon offset against S2's ground), a real phone.
+- **Traps for the next session:**
+  1. Branch base: this branch contains S1 (it needs `src/world/worldPlan.ts`). When S1 is merged to `main`, rebase this branch on `main`.
+  2. The ground of S2 must be BELOW `ROAD_Y = 0.02` (flat 0 in drivable zones, as planned); a ground that is higher than 2 cm hides the roads.
+  3. `roadCellData` skips a patch at an end of an edge that lies outside the cell, and draws it in the cell that contains the end: the end of an edge must be at the node coordinates exactly (S3), or two roads of one junction get two patches.
