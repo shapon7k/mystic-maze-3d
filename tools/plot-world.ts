@@ -1,7 +1,9 @@
 // Draws the WorldPlan as an SVG so the island can be judged by eye with no game running.
-// Run: npx tsx tools/plot-world.ts   ->  Docs/images/world-plot.svg  (later sessions add roads, water and lots here)
+// Run: npx tsx tools/plot-world.ts   ->  Docs/images/world-plot.svg  (S3 added the roads; later sessions add water and lots here)
 import fs from 'fs';
-import { DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, START, WORLD, ZONE_NAMES, ZONE_RECTS, type Zone } from '../src/world/worldPlan';
+import { DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, ROAD_WIDTH, START, WORLD, ZONE_NAMES, ZONE_RECTS, type RoadClass, type Zone } from '../src/world/worldPlan';
+import { buildRoadGraph, edgePolyline, roadLengthByClass } from '../src/world/roadGraph';
+import { LAKE_HINT, RIVER_AXIS, RIVER_HALF_WIDTH, ROAD_GATES } from '../src/world/roadLayout';
 
 const PX = 1; // one metre = 1 px (1600 x 1120)
 const X = (x: number) => ((x - WORLD.minX) * PX).toFixed(1);
@@ -22,6 +24,23 @@ for (let z = WORLD.minZ; z <= WORLD.maxZ; z += 200) out.push(`<line x1="0" y1="$
 for (const { zone, rect } of ZONE_RECTS) {
   out.push(`<rect x="${X(rect[0])}" y="${Z(rect[2])}" width="${(rect[1] - rect[0]) * PX}" height="${(rect[3] - rect[2]) * PX}" fill="${colour[zone] ?? '#fff'}" fill-opacity="0.55" stroke="#222" stroke-opacity="0.6"/>`);
 }
+// the river axis and the lake hint (S6 draws the real water; the bridges are drawn where the roads cross the axis)
+out.push(`<polyline points="${RIVER_AXIS.map(([x, z]) => `${X(x)},${Z(z)}`).join(' ')}" fill="none" stroke="#3f8fd0" stroke-opacity="0.8" stroke-width="${RIVER_HALF_WIDTH * 2 * PX}" stroke-linejoin="round"/>`);
+out.push(`<circle cx="${X(LAKE_HINT.x)}" cy="${Z(LAKE_HINT.z)}" r="${LAKE_HINT.radius * PX}" fill="#3f8fd0" fill-opacity="0.8"/>`);
+// roads: wide to narrow so the narrow ones stay visible; bridges get a yellow outline
+const roadColour: Record<RoadClass, string> = { highway: '#e0903a', avenue: '#d8d8d8', street: '#f4efe2', service: '#b9b9b9' };
+const graph = buildRoadGraph();
+for (const cls of ['highway', 'avenue', 'street', 'service'] as RoadClass[]) {
+  for (const e of graph.edges.filter((q) => q.cls === cls)) {
+    const pts = edgePolyline(e, 4).map(([x, z]) => `${X(x)},${Z(z)}`).join(' ');
+    if (e.bridge) out.push(`<polyline points="${pts}" fill="none" stroke="#ffd400" stroke-width="${(ROAD_WIDTH[cls] + 6) * PX}" stroke-linecap="butt"/>`);
+    out.push(`<polyline points="${pts}" fill="none" stroke="${roadColour[cls]}" stroke-width="${ROAD_WIDTH[cls] * PX}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  }
+}
+for (const n of graph.nodes) out.push(`<circle cx="${X(n.x)}" cy="${Z(n.z)}" r="2" fill="#333"/>`);
+for (const [name, [x, z]] of Object.entries(ROAD_GATES)) out.push(`<rect x="${(Number(X(x)) - 5).toFixed(1)}" y="${(Number(Z(z)) - 5).toFixed(1)}" width="10" height="10" fill="#ff3b30" stroke="#fff"><title>${name} gate</title></rect>`);
+const lens = roadLengthByClass();
+out.push(`<text x="20" y="28" font-size="16" fill="#fff">Roads: ${graph.nodes.length} nodes, ${graph.edges.length} edges, ${graph.edges.filter((e) => e.bridge).length} bridges (yellow). Highway ${(lens.highway / 1000).toFixed(1)} km, avenue ${(lens.avenue / 1000).toFixed(1)} km, street ${(lens.street / 1000).toFixed(1)} km, service ${(lens.service / 1000).toFixed(1)} km</text>`);
 for (const zone of Object.keys(DISTRICT_CENTRE) as Zone[]) {
   const [x, z] = DISTRICT_CENTRE[zone];
   out.push(`<circle cx="${X(x)}" cy="${Z(z)}" r="4" fill="#fff" stroke="#000"/>`);
