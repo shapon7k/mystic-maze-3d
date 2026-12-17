@@ -268,13 +268,13 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 
 #### S1: Contracts + island data (pure, no renderer)
 - **Goal:** every later session can import typed, tested, pure data: the world size, the island shape, the zones, the world-to-map formula.
-- **Owns:** `src/world/worldPlan.ts`, `src/world/terrain.ts`, `src/world/mapCoords.ts`, `src/world/index.ts`, `tests/world*.test.ts`, `tools/plot-world.mjs`, the `?world=island` flag in `App.tsx` (default off, does nothing yet).
+- **Owns:** `src/world/worldPlan.ts`, `src/world/terrain.ts`, `src/world/mapCoords.ts`, `src/world/index.ts`, `tests/world*.test.ts`, `tools/plot-world.ts`, the `?world=island` flag (`src/world/flag.ts`, `islandRequested()`; default off; **S2 wires it into the app**, S1 only provides and tests it), `tools/plot-world.ts` (was `.mjs`; run with `npx tsx`).
 - **Tasks:**
-  - [ ] `worldPlan.ts`: ALL shared types of 9.8 (`Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `Lot`, `WaterBody`, `WORLD`), with `WORLD` = 1600 x 1120 m, 40 m cell, 40 x 28 cells, centre (0, 0).
-  - [ ] `terrain.ts`: island polygon (about 40 points from the reference, section 3 table), plus the lighthouse island polygon; `isLand`, `coastDistance` (positive on land, negative in the sea, in metres), `zoneAt`, `heightAt` (flat = 0 for now; the Beach band slopes gently into the sea), `districtCentre(zone)`.
-  - [ ] `mapCoords.ts`: `worldToMap`, `mapToWorld`, rotation and zoom (section Phase 0 formula) + round-trip tests.
-  - [ ] Zone layout: Downtown, Industrial, Port, Airport, Military, Villa District, Hilltop, Mountains, Forest, Beach, Lighthouse, Lake, River (rectangles/polygons from section 3), no overlaps, each district centre on land.
-  - [ ] `tools/plot-world.mjs`: writes `world-plot.svg` (mask, zones, grid) so the shape can be judged by eye with no game running.
+  - [x] `worldPlan.ts`: ALL shared types of 9.8 (`Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `Lot`, `WaterBody`, `WORLD`), with `WORLD` = 1600 x 1120 m, 40 m cell, 40 x 28 cells, centre (0, 0).
+  - [x] `terrain.ts`: island polygon (about 40 points from the reference, section 3 table), plus the lighthouse island polygon; `isLand`, `coastDistance` (positive on land, negative in the sea, in metres), `zoneAt`, `heightAt` (flat = 0 for now; the Beach band slopes gently into the sea), `districtCentre(zone)`.
+  - [x] `mapCoords.ts`: `worldToMap`, `mapToWorld`, rotation and zoom (section Phase 0 formula) + round-trip tests.
+  - [x] Zone layout: Downtown, Industrial, Port, Airport, Military, Villa District, Hilltop, Mountains, Forest, Beach, Lighthouse, Lake, River (rectangles/polygons from section 3), no overlaps, each district centre on land.
+  - [x] `tools/plot-world.ts`: writes `world-plot.svg` (mask, zones, grid) so the shape can be judged by eye with no game running.
 - **Done when:** tests prove: the start position (Player Home, Downtown) is on land; `coastDistance` is continuous across the shore (sample lines); every zone centre is on land (Lighthouse on its own islet); zones do not overlap; `worldToMap(mapToWorld(p)) = p`; the old city tests are untouched and green. The SVG is attached to the PR.
 - **Cut list if short:** skip the lighthouse islet, skip rotation in `mapCoords`.
 - **Handoff:** the exact exports of `src/world` and the zone table with numbers.
@@ -294,7 +294,7 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 
 #### S3: Road graph (pure data)
 - **Goal:** all roads as one connected graph with classes and curves, and the helpers every other session needs. No drawing.
-- **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.mjs` (roads in the SVG).
+- **Owns:** `src/world/roadGraph.ts`, `src/world/roadLayout.ts` (the hand layout), `tests/roadGraph.test.ts`, extends `tools/plot-world.ts` (roads in the SVG).
 - **Tasks:**
   - [ ] Types are in S1; here: `buildRoadGraph()`, `nearestRoad(x, z)`, `edgePolyline(edge, step)`, `roadsInCell(cx, cz)`, `neighbours(node)`, `randomWalkNext(node, from, rnd)`.
   - [ ] Hand layout in the order of Phase 2: Downtown grid on the 40 m cell (keep every old site valid), Industrial grid, the ring road, the coastal road, roads to Port, Airport, Military Base, winding streets for the Villa District and Hilltop, the mountain pass. Every river crossing is an edge with `bridge` set (S6 draws it).
@@ -433,7 +433,7 @@ Start prompt for a session (the owner pastes this, with the number):
 
 | # | Session | State | Branch / PR | Handoff written |
 | --- | --- | --- | --- | --- |
-| S1 | Contracts + island data | not started | | no |
+| S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
 | S2 | Island surface (3D) | not started | | no |
 | S3 | Road graph | not started | | no |
 | S4 | Roads in 3D + minimap | not started | | no |
@@ -469,3 +469,27 @@ export interface Lot { id: string; x0: number; z0: number; x1: number; z1: numbe
 
 Decisions of section 7 are taken as the recommended values unless the owner changes them before S1 starts (size 1600 x 1120, Downtown on the 40 m grid, mountains not
 drivable, no swimming, Port and Base as decoration first).
+
+---
+
+## Handoffs
+
+#### Handoff S1 (2026-12-17, branch `feature/island-s1-data`, based on `docs/city-map-plan`)
+- **Done:** all five S1 tasks. `src/world/` = `worldPlan.ts` (types and data), `terrain.ts`, `mapCoords.ts`, `flag.ts`, `index.ts` (import everything from `'../world'`); `tests/worldTerrain.test.ts` (20 tests), `tests/worldMapCoords.test.ts` (7 tests); `tools/plot-world.ts` writes `Docs/images/world-plot.svg` (`npx tsx tools/plot-world.ts`). Nothing in the old city was touched.
+- **Left:** nothing of S1. The flag is only a helper: **S2 must call `islandRequested()` and start `buildIsland`**.
+- **API you can rely on** (all pure, metres, north is -z):
+  - `WORLD` (1600 x 1120, cell 40, 40 x 28 cells, min/max -800/800 and -560/560), `START` = (0, 0) (Player Home, in Downtown), `BEACH_BAND` = 14.
+  - Types: `Zone`, `RoadClass`, `RoadNode`, `RoadEdge`, `WaterBody`, `Lot`, `Rect`; `ZONES`, `ZONE_NAMES`, `ROAD_WIDTH` (avenue 10, highway 14, street 8, service 6).
+  - Data: `ISLAND` and `LIGHTHOUSE_ISLET` (polygons, 45 m sides with seeded bumps), `ZONE_RECTS` (9 district rectangles), `DISTRICT_CENTRE`.
+  - Functions: `isLand(x,z)`, `coastDistance(x,z)` (+land / -sea, exact, about 300 segment tests per call), `coastField(step=8)` (baked grid, `.at(x,z)`, error under 2 m; **use this for any per-vertex or per-frame work**), `zoneAt(x,z)`, `heightAt(x,z)`, `districtCentre(zone)`.
+  - Map: `MapView`, `fitView(w,h)`, `worldToMap`, `mapToWorld`, `mapScale`, `worldToUnit`, `unitToWorld`, `clampView`.
+  - Helpers: `seeded(seed)` (random numbers), `fromPicture(px,py)` (reference picture pixels to metres).
+- **Numbers fixed in this session:** the island is about 66 % of the world rectangle; Downtown = x -230..330, z -170..190 (560 x 360 m = 14 x 9 cells; **not** the old 15 x 15 grid: places far from the centre, such as the old Safe House cell [-6,-7], the garage and the depot, get new positions in S8); Port x -455..-285; Airport x -600..-155, z 200..385; Military x 0..330, z 205..380; Industrial x 400..650; Villa District x -420..-135, z -385..-195; Hilltop x 160..440, z -400..-200; Mountains x -130..155, z -520..-300; Beach rectangle x 335..560, z 150..370 plus a 14 m sand band along the whole coast (not in the port and the airport); the sea inlet between the port and the airport reaches x about -250; the lighthouse islet is at about (705, 288). Default land is `forest`. `heightAt` is 0 on land >= 14 m from the sea, -0.4 at the shore, down to -8 in the sea (hills: S9).
+- **Tests added:** the two files above; full suite and `tsc`, `vite build` green (see the commit). A fingerprint test pins the coast; if a later session changes the island on purpose, update `FINGERPRINT` in `tests/worldTerrain.test.ts` in the same commit.
+- **Checked by eye:** `Docs/images/world-plot.svg` (island, districts, start, 200 m grid) against the reference picture. NOT checked: anything in the game (S1 has no 3D part), a real phone.
+- **Traps for the next session:**
+  1. Coast distance is signed and exact only up to the polygon: the lighthouse islet is a second polygon, `coastDistance` already handles both.
+  2. `coastDistance` is slow per call; bake with `coastField()` once (about 40 ms) and read it.
+  3. The map convention is **north = -z** (the formula in the original 2D-map task text, `maxZ - z`, is NOT used).
+  4. The old city is a 600 m square around (0, 0) and the island's Downtown is smaller; S2 does not need the old sites, S8 moves them.
+  5. S3: a road must stay >= 14 m inland (`coastDistance >= BEACH_BAND`) so it is on flat ground; the coastal road needs that margin.
