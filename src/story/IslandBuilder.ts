@@ -14,12 +14,14 @@ import { buildRoadGraph, roadsInCell } from '../world/roadGraph';
 import { buildRoadCell, disposeRoadCell, roadLampSites, type RoadSource } from './IslandRoads';
 import { getCarChoice } from './profile';
 import { ISLAND_CAR } from './islandPlan';
+import { createIslandBuildings } from './IslandBuildings';
+import { islandBuildingRects } from './islandBuildingPlan';
 
 /**
  * THE ISLAND (session S2 of Docs/city-map-plan.md): a `Village` for the new 1600 x 1120 m island (src/world/), used when an episode says
  * `world: 'island'` (the flag `?world=island`, see src/world/flag.ts). For now it has only the SURFACE: flat ground coloured by district, the sea
  * all around, a coast the hero and the cars cannot cross, and one parked car at the start. Roads (S3/S4), buildings (S5/S6), people, cars and
- * the real places come in the next sessions; the old city's fixed places (corner cash, Courier Depot, race track) are off (`cityLayout: false`).
+ * the real places come in the next sessions (S8 added the kit buildings on the lots and the four service places); the old city's fixed places (corner cash, Courier Depot, race track) are off (`cityLayout: false`).
  *
  * Streaming: the ground is built in 40 m cells in a 7 x 7 square around the hero (at most 2 new cells a frame after the first call) and freed
  * when he moves away, like CityBuilder does. A cell that is only open deep sea is not built at all.
@@ -51,6 +53,8 @@ export function buildIsland(): Village {
   group.add(roadGroup);
   const bridges = buildBridges(); // the bridges stay built (5 meshes); their rails are wall colliders
   group.add(bridges.group);
+  const buildings = createIslandBuildings(bridges.colliders); // S8: kit buildings on the lots + the four service places (colliders join the bridge ones)
+  group.add(buildings.group);
   const roadMeshes = new Map<string, THREE.Mesh>();
   const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -94,6 +98,7 @@ export function buildIsland(): Village {
       }
       const lamps = roadLampSites(w.cx, w.cz, ROAD_SOURCE);
       if (lamps.length) lampSites.set(w.key, lamps);
+      buildings.buildCell(w.cx, w.cz);
     }
     // free the far cells
     for (const [key, mesh] of cells) {
@@ -103,6 +108,7 @@ export function buildIsland(): Village {
         groundGroup.remove(mesh);
         mesh.geometry.dispose();
       }
+      buildings.freeCell(cx, cz);
       disposeRoadCell(roadMeshes.get(key));
       roadMeshes.delete(key);
       lampSites.delete(key);
@@ -135,7 +141,7 @@ export function buildIsland(): Village {
       return deck !== null ? deck : groundHeight(x, z, field.at(x, z));
     },
     blockedAt,
-    map: { roads: [], buildings: [], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
+    map: { roads: [], buildings: [...islandBuildingRects(), ...buildings.places.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
@@ -145,6 +151,7 @@ export function buildIsland(): Village {
     focus,
     update(t: number) {
       sea.follow(fx, fz, t);
+      buildings.update(t);
     },
     dispose() {
       cells.forEach((m) => m?.geometry.dispose());
@@ -154,6 +161,7 @@ export function buildIsland(): Village {
       cells.clear();
       material.dispose();
       sea.dispose();
+      buildings.dispose();
       bridges.dispose();
       parts.geometries.forEach((g) => g.dispose());
       parts.materials.forEach((m) => m.dispose());
