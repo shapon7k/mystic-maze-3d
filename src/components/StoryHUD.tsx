@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { drawRoadsOnMap } from '../story/islandMiniMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
@@ -79,6 +80,10 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
         poly.forEach(([wx, wz], i) => (i ? g.lineTo(wx * k, wz * k) : g.moveTo(wx * k, wz * k)));
         g.closePath();
         g.fill();
+      }
+      if (map.roadEdges) {
+        const r = view * 1.5; // metres around the centre that can be on screen (the map may be turned)
+        drawRoadsOnMap(g, map.roadEdges, { toPx: (wx, wz) => [wx * k, wz * k], scale: k, bounds: { minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r } });
       }
     }
     g.fillStyle = '#3a4352';

@@ -9,6 +9,8 @@ import type { Village } from './VillageBuilder';
 import { buildGroundCell, cellOf, heightFromCoast, landPolygons } from './islandGround';
 import { createSea } from './seaPlane';
 import { createVehicle } from './CityModels';
+import { buildRoadGraph, roadsInCell } from '../world/roadGraph';
+import { buildRoadCell, disposeRoadCell, roadLampSites, type RoadSource } from './IslandRoads';
 import { getCarChoice } from './profile';
 import { ISLAND_CAR } from './islandPlan';
 
@@ -29,12 +31,25 @@ export const COAST_MARGIN = 1.2;
 /** New ground cells built per `focus` call after the first one. */
 const CELLS_PER_FRAME = 2;
 
+/**
+ * The road graph in the island's cell numbers: the graph's cell (i, j) starts at x = 40 i, z = 40 j; the island's cell (cx, cz) starts at
+ * (minX + 40 cx, minZ + 40 cz), so the two differ by the whole number minX / 40 = -20 (x) and minZ / 40 = -14 (z).
+ */
+export const ROAD_SOURCE: RoadSource = {
+  roadsInCell: (cx, cz) => roadsInCell(cx + WORLD.minX / WORLD.cell, cz + WORLD.minZ / WORLD.cell),
+};
+
 export function buildIsland(): Village {
   const field = coastField();
   const group = new THREE.Group();
   group.name = 'Island';
   const groundGroup = new THREE.Group();
   group.add(groundGroup);
+  const roadGroup = new THREE.Group(); // the road meshes (S4), one per cell
+  roadGroup.name = 'Roads';
+  group.add(roadGroup);
+  const roadMeshes = new Map<string, THREE.Mesh>();
+  const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const sea = createSea();
   group.add(sea.group);
@@ -68,6 +83,13 @@ export function buildIsland(): Village {
       const mesh = buildGroundCell(w.cx, w.cz, material);
       cells.set(w.key, mesh);
       if (mesh) groundGroup.add(mesh);
+      const roads = buildRoadCell(w.cx, w.cz, ROAD_SOURCE);
+      if (roads) {
+        roadGroup.add(roads);
+        roadMeshes.set(w.key, roads);
+      }
+      const lamps = roadLampSites(w.cx, w.cz, ROAD_SOURCE);
+      if (lamps.length) lampSites.set(w.key, lamps);
     }
     // free the far cells
     for (const [key, mesh] of cells) {
@@ -77,6 +99,9 @@ export function buildIsland(): Village {
         groundGroup.remove(mesh);
         mesh.geometry.dispose();
       }
+      disposeRoadCell(roadMeshes.get(key));
+      roadMeshes.delete(key);
+      lampSites.delete(key);
       cells.delete(key);
     }
   };
@@ -103,7 +128,12 @@ export function buildIsland(): Village {
     cityLayout: false,
     heightAt: (x, z) => heightFromCoast(field.at(x, z)),
     blockedAt,
-    map: { roads: [], buildings: [], land: polygons },
+    map: { roads: [], buildings: [], land: polygons, roadEdges: buildRoadGraph().edges },
+    lamps: (x: number, z: number, r: number) => {
+      const out: [number, number][] = [];
+      lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
+      return out;
+    },
     landmarks: [],
     focus,
     update(t: number) {
@@ -111,6 +141,9 @@ export function buildIsland(): Village {
     },
     dispose() {
       cells.forEach((m) => m?.geometry.dispose());
+      roadMeshes.forEach((m) => m.geometry.dispose());
+      roadMeshes.clear();
+      lampSites.clear();
       cells.clear();
       material.dispose();
       sea.dispose();

@@ -436,7 +436,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | S1 | Contracts + island data | **done** | `feature/island-s1-data` | yes |
 | S2 | Island surface (3D) | **done** | `feature/island-s2-surface` | yes |
 | S3 | Road graph | **done** | `feature/island-s3-roadgraph` | yes |
-| S4 | Roads in 3D + minimap | **partly done**: the pure parts (geometry, mesh per cell, lamp sites, minimap drawing) are written and tested; not connected to the island builder or the HUD yet; the graph of S3 is now merged, so only the hook lines are left | `feature/island-s4-roads` (merged here with S1 + S2; its tests now run: 350 tests green) | yes |
+| S4 | Roads in 3D + minimap | **done** (pure parts first, wired into the island builder and the HUD 2026-12-18) | `feature/island-s4-roads`, wired on `docs/city-map-plan` | yes |
 | S5 | Traffic and citizens | not started | | no |
 | S6 | River, lake, bridges | not started | | no |
 | S7 | Building lots | not started | | no |
@@ -569,4 +569,10 @@ S1, S2 and S4 are merged here (S1 was already in `main`). After the merge: `tsc`
 
 #### Merge note 2 (2026-12-17, branch `docs/city-map-plan`)
 S3 (road graph, `src/world/roadGraph.ts`, `roadLayout.ts`) is merged here too, with S1, S2 and S4. Checks after the merge: `tsc` clean, 46 test files / 380 tests green, `vite build` OK. S4 is now unblocked: what is left is only the hook lines (`buildRoadCell` / `disposeRoadCell` / `roadLampSites` in `IslandBuilder.focus`, `drawRoadsOnMap` in `StoryHUD.tsx`) using `roadsInCell` from `roadGraph.ts`. NOT checked: roads in the running game (not connected yet), a real phone.
+
+#### Handoff S4 addendum: wired (2026-12-18, branch `docs/city-map-plan`)
+- **Done:** `IslandBuilder` builds one road mesh per streamed cell (`roadGroup` named `Roads`, mesh name `roads_<cx>_<cz>`), frees it with the ground cell, and answers `village.lamps(x, z, r)` from the lamp sites of the built cells (the night code in `StoryDirector` then puts its lights on them). The minimap and the big map draw every road edge with `drawRoadsOnMap` (`Village.map.roadEdges` -> `MapUi.roadEdges` -> `StoryHUD.tsx`).
+- **Trap (cell numbers):** the road graph numbers its cells from x = 0, z = 0 (`cellOf(v) = floor(v / 40)`), the island from (minX, minZ) = (-800, -560). `ROAD_SOURCE` in `IslandBuilder.ts` shifts by -20 (x) and -14 (z); use it, not `roadsInCell` directly, with island cell numbers. A test (`tests/islandRoadsWired.test.ts`) checks that each mesh lies in its cell.
+- **Trap (lamps):** there are lamp SITES and night light spots, but no lamp post model on the island yet (S5/S9 or a later session can add posts at `roadLampSites`).
+- **Checked:** `tsc`, 47 test files / 384 tests, `vite build` green; headless Chromium: highway with centre line at (-258, -100), avenue with dashes at (-200, -120), small map with the cross streets, big map with the ring highway, the grid, the avenue bridges and the country roads (`Docs/images/island-s4-highway.png`, `island-s4-map.png`). **NOT checked:** a real phone and frame rate, driving a car along the roads, the look at night / in rain, bridges seen from the water, whether the roads follow the terrain once S9 adds hills (they are flat at 2 cm).
 

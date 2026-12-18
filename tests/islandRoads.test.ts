@@ -336,7 +336,7 @@ describe('road minimap drawing', () => {
         lines++;
       },
       stroke() {
-        strokes.push({ color: ctx.strokeStyle, width: ctx.lineWidth, moves, lines, first });
+        strokes.push({ color: String(ctx.strokeStyle), width: ctx.lineWidth, moves, lines, first });
       },
     };
     return { ctx, strokes };

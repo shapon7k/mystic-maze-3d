@@ -11,6 +11,7 @@ import { CameraDirector, ActorPose } from './CameraDirector';
 import { Village } from './VillageBuilder';
 import { buildCity } from './CityBuilder';
 import { buildIsland } from './IslandBuilder';
+import type { RoadEdge } from '../world/worldPlan';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { getHeroModel, HERO_MODELS } from './heroChoice';
@@ -61,6 +62,8 @@ export interface MapUi {
   buildings: number[][];
   /** The island: land outlines in world metres (the sea is painted around them). */
   land?: [number, number][][];
+  /** The island: road edges for the minimap. */
+  roadEdges?: readonly RoadEdge[];
   x: number;
   z: number;
   /** Heading as used by the scene (forward = (-sin h, -cos h)). */
@@ -1728,6 +1731,7 @@ export class StoryDirector {
         roads: layout.roads,
         buildings: layout.buildings,
         land: this.village.map?.land,
+        roadEdges: this.village.map?.roadEdges,
         x: cx,
         z: cz,
         heading: h,
@@ -2707,6 +2711,7 @@ export class StoryDirector {
       roads: this.village.map.roads,
       buildings: this.village.map.buildings,
       land: this.village.map.land,
+      roadEdges: this.village.map.roadEdges,
       x: hero.x,
       z: hero.z,
       heading: this.yaw,

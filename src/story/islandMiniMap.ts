@@ -13,7 +13,7 @@ import { ROAD_WIDTH, type RoadClass, type RoadEdge } from '../world/worldPlan';
 
 /** The part of CanvasRenderingContext2D that is used here. */
 export interface MapCtx {
-  strokeStyle: string;
+  strokeStyle: string | CanvasGradient | CanvasPattern;
   lineWidth: number;
   lineCap: string;
   lineJoin: string;
