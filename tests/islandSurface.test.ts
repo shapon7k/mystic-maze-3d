@@ -43,7 +43,7 @@ describe('island surface', () => {
     expect(v.cityLayout).toBe(false);
     expect(v.bounds).toBe(WORLD.maxX);
     expect(v.map!.land!.length).toBe(2);
-    expect(v.colliders.length).toBe(10); // the rails of the 5 bridges (S6)
+    expect(v.colliders.length).toBeGreaterThanOrEqual(10); // the rails of the 5 bridges (S6), then the places and the buildings near the start (S8)
     expect(v.props.garageCar).toBeTruthy();
   });
 

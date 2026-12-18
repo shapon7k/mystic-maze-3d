@@ -124,7 +124,7 @@ describe('bridges', () => {
       }
     }
     const v = buildIsland();
-    expect(v.colliders.length).toBe(10);
+    expect(v.colliders.length).toBeGreaterThanOrEqual(10); // the 10 rails first, S8 adds the buildings after them
     v.dispose();
   });
 
