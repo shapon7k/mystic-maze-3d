@@ -5,3 +5,4 @@ export * from './flag';
 export * from './roadLayout';
 export * from './roadGraph';
 export * from './water';
+export * from './lots';
