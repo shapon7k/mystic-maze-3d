@@ -16,12 +16,15 @@ import { getCarChoice } from './profile';
 import { ISLAND_CAR } from './islandPlan';
 import { createIslandBuildings } from './IslandBuildings';
 import { islandBuildingRects } from './islandBuildingPlan';
+import { createIslandTraffic } from './IslandTraffic';
+import { createIslandLife } from './IslandLife';
 
 /**
  * THE ISLAND (session S2 of Docs/city-map-plan.md): a `Village` for the new 1600 x 1120 m island (src/world/), used when an episode says
- * `world: 'island'` (the flag `?world=island`, see src/world/flag.ts). For now it has only the SURFACE: flat ground coloured by district, the sea
- * all around, a coast the hero and the cars cannot cross, and one parked car at the start. Roads (S3/S4), buildings (S5/S6), people, cars and
- * the real places come in the next sessions (S8 added the kit buildings on the lots and the four service places); the old city's fixed places (corner cash, Courier Depot, race track) are off (`cityLayout: false`).
+ * `world: 'island'` (the flag `?world=island`, see src/world/flag.ts). Flat ground coloured by district, the sea all around, a coast the hero and
+ * the cars cannot cross, the roads and bridges (S3/S4), the kit buildings on the lots and the four service places (S8), and since S5 the TRAFFIC
+ * (14 cars on the road graph, islandTrafficSim.ts) and a few CITIZENS (6 people on the sidewalks, islandLifeSim.ts). The old city's fixed places
+ * (corner cash, Courier Depot) are off (`cityLayout: false`); the Downtown Circuit street race lies on the new Downtown avenues and is on (OpenWorld).
  *
  * Streaming: the ground is built in 40 m cells in a 7 x 7 square around the hero (at most 2 new cells a frame after the first call) and freed
  * when he moves away, like CityBuilder does. A cell that is only open deep sea is not built at all.
@@ -61,6 +64,17 @@ export function buildIsland(): Village {
   const sea = createSea();
   group.add(sea.group);
 
+  /** Ground height at (x, z): the bridge deck on a bridge, else the ground (the beach slopes into the sea). */
+  const groundAt = (x: number, z: number): number => {
+    const deck = deckHeightAt(x, z);
+    return deck !== null ? deck : groundHeight(x, z, field.at(x, z));
+  };
+  // S5: the citizens, then the traffic (a carjack frightens the people near it)
+  const life = createIslandLife({ heightAt: groundAt });
+  group.add(life.group);
+  const traffic = createIslandTraffic({ heightAt: groundAt, onJack: (x, z) => life.scareNear(x, z) });
+  group.add(traffic.group);
+
   const cells = new Map<string, THREE.Mesh | null>();
   let fx: number = START.x;
   let fz: number = START.z;
@@ -75,6 +89,8 @@ export function buildIsland(): Village {
   const focus = (x: number, z: number) => {
     fx = x;
     fz = z;
+    traffic.focus(x, z);
+    life.focus(x, z);
     const [hx, hz] = cellOf(x, z);
     const want: { key: string; cx: number; cz: number; d: number }[] = [];
     for (let cz = hz - ISLAND_VIEW; cz <= hz + ISLAND_VIEW; cz++) {
@@ -136,11 +152,16 @@ export function buildIsland(): Village {
     bounds: WORLD.maxX,
     props: { garageCar: own },
     cityLayout: false,
-    heightAt: (x, z) => {
-      const deck = deckHeightAt(x, z); // on a bridge: the deck above the ground
-      return deck !== null ? deck : groundHeight(x, z, field.at(x, z));
-    },
+    heightAt: groundAt,
     blockedAt,
+    // S5: traffic and citizens on the road graph
+    traffic: () => traffic.cars(),
+    jackCar: (i: number) => traffic.jack(i),
+    movers: () => traffic.movers(),
+    peds: () => life.peds(),
+    hitPed: (i: number) => life.hit(i),
+    setRain: (r: number) => life.setRain(r),
+    setQuietZone: (rect) => traffic.setQuiet(rect),
     map: { roads: [], buildings: [...islandBuildingRects(), ...buildings.places.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
@@ -152,6 +173,8 @@ export function buildIsland(): Village {
     update(t: number) {
       sea.follow(fx, fz, t);
       buildings.update(t);
+      life.update(t);
+      traffic.update(t);
     },
     dispose() {
       cells.forEach((m) => m?.geometry.dispose());
@@ -163,6 +186,8 @@ export function buildIsland(): Village {
       sea.dispose();
       buildings.dispose();
       bridges.dispose();
+      traffic.dispose();
+      life.dispose();
       parts.geometries.forEach((g) => g.dispose());
       parts.materials.forEach((m) => m.dispose());
     },
