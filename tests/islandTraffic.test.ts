@@ -77,7 +77,8 @@ describe('traffic on the road graph (islandTrafficSim.ts)', () => {
     const sim = new TrafficSim({ seed: 5 });
     sim.focus(...HERO);
     for (let i = 0; i < 100; i++) sim.update(i * 0.1);
-    const c = sim.cars.find((q) => q.active)!;
+    // a car in the middle of its road (not near the end, where it would turn away from the hero and drive on)
+    const c = sim.cars.find((q) => q.active && q.len - q.s > 28)!;
     const hx = c.x - Math.sin(c.h) * 12;
     const hz = c.z - Math.cos(c.h) * 12;
     sim.focus(hx, hz);
