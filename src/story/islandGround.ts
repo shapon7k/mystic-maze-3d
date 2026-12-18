@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { BEACH_BAND, DISTRICT_CENTRE, WORLD, ZONE_RECTS, ISLAND, LIGHTHOUSE_ISLET, coastField, type Zone } from '../world';
+import { BEACH_BAND, DISTRICT_CENTRE, WORLD, ZONE_RECTS, ISLAND, LIGHTHOUSE_ISLET, coastField, waterBedDepth, RIVER_DEPTH, type Zone } from '../world';
 
 /**
  * The ground of the island (session S2 of Docs/city-map-plan.md): one flat, vertex-coloured mesh per 40 m cell, built when the hero comes near
@@ -42,6 +42,11 @@ export function heightFromCoast(d: number): number {
   if (d >= BEACH_BAND) return 0;
   if (d >= 0) return -0.4 * (1 - d / BEACH_BAND);
   return Math.max(-8, -0.4 + d * 0.15);
+}
+
+/** The ground height at (x, z): the coast slope (`heightFromCoast(d)`) with the river and the lake hollowed out (src/world/water.ts). */
+export function groundHeight(x: number, z: number, d: number): number {
+  return Math.min(heightFromCoast(d), -waterBedDepth(x, z)) + 0;
 }
 
 const inRect = (r: readonly [number, number, number, number], x: number, z: number) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
@@ -109,10 +114,12 @@ export function buildGroundCell(cx: number, cz: number, material: THREE.Material
       const x = ox + i * GROUND_STEP;
       const z = oz + j * GROUND_STEP;
       const d = ds[k];
+      const bed = d > 0 ? waterBedDepth(x, z) : 0; // the river and the lake bed (sand, darker in the deep)
       pos[k * 3] = x;
-      pos[k * 3 + 1] = heightFromCoast(d);
+      pos[k * 3 + 1] = Math.min(heightFromCoast(d), -bed);
       pos[k * 3 + 2] = z;
-      if (d > 0) c.setHex(ZONE_COLOUR[zoneFast(x, z, d)]);
+      if (bed > 0.05) c.copy(SAND).lerp(DEEP, Math.min(1, bed / (RIVER_DEPTH + 1)));
+      else if (d > 0) c.setHex(ZONE_COLOUR[zoneFast(x, z, d)]);
       else c.copy(SAND).lerp(DEEP, Math.min(1, -d / 45));
       const shade = 0.94 + noise(x, z) * 0.1;
       col[k * 3] = c.r * shade;

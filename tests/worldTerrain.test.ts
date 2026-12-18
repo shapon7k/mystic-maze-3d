@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  waterBedDepth,
   BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, START, WORLD, ZONES, ZONE_RECTS, coastDistance, coastField, districtCentre, heightAt, isLand,
   seeded, zoneAt, fromPicture, islandRequested, type Zone,
 } from '../src/world';
@@ -179,7 +180,7 @@ describe('Terrain: districts', () => {
 
 describe('Terrain: height', () => {
   it('is exactly flat on land away from the coast (everything drivable)', () => {
-    for (const [x, z] of randomPoints(2000)) if (coastDistance(x, z) >= BEACH_BAND) expect(heightAt(x, z)).toBe(0);
+    for (const [x, z] of randomPoints(2000)) if (coastDistance(x, z) >= BEACH_BAND && waterBedDepth(x, z) === 0) expect(heightAt(x, z)).toBe(0); // (the river and the lake are hollows: S6)
   });
 
   it('slopes gently down through the beach band and on into the sea, continuously', () => {

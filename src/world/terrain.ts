@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { waterBedDepth } from './water';
 import { BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, WORLD, ZONE_RECTS, type Zone } from './worldPlan';
 
 /**
@@ -73,9 +74,11 @@ export function zoneAt(x: number, z: number): Zone {
  */
 export function heightAt(x: number, z: number): number {
   const d = coastDistance(x, z);
-  if (d >= BEACH_BAND) return 0;
-  if (d >= 0) return -0.4 * (1 - d / BEACH_BAND);
-  return Math.max(-8, -0.4 + d * 0.15);
+  let h: number;
+  if (d >= BEACH_BAND) h = 0;
+  else if (d >= 0) h = -0.4 * (1 - d / BEACH_BAND);
+  else h = Math.max(-8, -0.4 + d * 0.15);
+  return Math.min(h, -waterBedDepth(x, z)) + 0; // (+ 0 turns -0 into 0) S6: the river and the lake are hollows in the ground (water.ts)
 }
 
 /** The middle of a district (always on land, inside it; the sea gives a point in the open sea). */

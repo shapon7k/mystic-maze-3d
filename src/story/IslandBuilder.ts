@@ -4,9 +4,10 @@
  */
 
 import * as THREE from 'three';
-import { START, WORLD, coastField } from '../world';
+import { START, WORLD, RIVER_AXIS, RIVER_HALF_WIDTH, LAKE, coastField, blockedByWater, deckHeightAt } from '../world';
+import { buildBridges } from './IslandBridges';
 import type { Village } from './VillageBuilder';
-import { buildGroundCell, cellOf, heightFromCoast, landPolygons } from './islandGround';
+import { buildGroundCell, cellOf, groundHeight, landPolygons } from './islandGround';
 import { createSea } from './seaPlane';
 import { createVehicle } from './CityModels';
 import { buildRoadGraph, roadsInCell } from '../world/roadGraph';
@@ -48,6 +49,8 @@ export function buildIsland(): Village {
   const roadGroup = new THREE.Group(); // the road meshes (S4), one per cell
   roadGroup.name = 'Roads';
   group.add(roadGroup);
+  const bridges = buildBridges(); // the bridges stay built (5 meshes); their rails are wall colliders
+  group.add(bridges.group);
   const roadMeshes = new Map<string, THREE.Mesh>();
   const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -61,7 +64,8 @@ export function buildIsland(): Village {
   /** The coast test everything uses: true when (x, z) is in the sea or closer than COAST_MARGIN to the shore, or off the world. */
   const blockedAt = (x: number, z: number): boolean => {
     if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ) return true;
-    return field.at(x, z) < COAST_MARGIN;
+    if (field.at(x, z) < COAST_MARGIN) return true;
+    return blockedByWater(x, z); // the river and the lake (a bridge deck is fine)
   };
 
   const focus = (x: number, z: number) => {
@@ -122,13 +126,16 @@ export function buildIsland(): Village {
   const polygons = landPolygons();
   return {
     group,
-    colliders: [],
+    colliders: bridges.colliders,
     bounds: WORLD.maxX,
     props: { garageCar: own },
     cityLayout: false,
-    heightAt: (x, z) => heightFromCoast(field.at(x, z)),
+    heightAt: (x, z) => {
+      const deck = deckHeightAt(x, z); // on a bridge: the deck above the ground
+      return deck !== null ? deck : groundHeight(x, z, field.at(x, z));
+    },
     blockedAt,
-    map: { roads: [], buildings: [], land: polygons, roadEdges: buildRoadGraph().edges },
+    map: { roads: [], buildings: [], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
@@ -147,6 +154,7 @@ export function buildIsland(): Village {
       cells.clear();
       material.dispose();
       sea.dispose();
+      bridges.dispose();
       parts.geometries.forEach((g) => g.dispose());
       parts.materials.forEach((m) => m.dispose());
     },

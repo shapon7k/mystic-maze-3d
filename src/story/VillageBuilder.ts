@@ -38,6 +38,12 @@ export interface TrafficCar {
   live: boolean;
 }
 
+/** River and lakes for the minimap (world metres). */
+export interface MapWater {
+  rivers: { points: readonly [number, number][]; width: number }[];
+  lakes: { x: number; z: number; r: number }[];
+}
+
 export interface Village {
   /** City: the scripted traffic cars (index = id for `jackCar`). */
   traffic?(): TrafficCar[];
@@ -60,7 +66,7 @@ export interface Village {
   /** Terrain scenes: true when (x, y, z) is inside a tree trunk or canopy (the camera stays out of it). */
   solidAt?(x: number, y: number, z: number): boolean;
   /** City scenes: road and building rectangles [x0, z0, x1, z1] for the minimap. */
-  map?: { roads: number[][]; buildings: number[][]; /** The island: land outlines in world metres (the minimap paints the sea around them). */ land?: [number, number][][]; /** The island: every road edge of the road graph, for the minimap (islandMiniMap.ts). */ roadEdges?: readonly RoadEdge[] };
+  map?: { roads: number[][]; buildings: number[][]; /** The island: land outlines in world metres (the minimap paints the sea around them). */ land?: [number, number][][]; /** The island: every road edge of the road graph, for the minimap (islandMiniMap.ts). */ roadEdges?: readonly RoadEdge[]; /** The island: the river (polyline + width) and the lakes (circles) for the minimap. */ water?: MapWater };
   /** City scenes: named places marked on the minimap (School, Car Garage ...). `icon` is a single emoji. */
   landmarks?: { id: string; label: string; x: number; z: number; icon: string }[];
   /** City scenes: moving obstacles (traffic) as circles, used by the `drive` beat. */

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
-import { Village } from './VillageBuilder';
+import { Village, type MapWater } from './VillageBuilder';
 import { buildCity } from './CityBuilder';
 import { buildIsland } from './IslandBuilder';
 import type { RoadEdge } from '../world/worldPlan';
@@ -64,6 +64,8 @@ export interface MapUi {
   land?: [number, number][][];
   /** The island: road edges for the minimap. */
   roadEdges?: readonly RoadEdge[];
+  /** The island: river and lakes for the minimap. */
+  water?: MapWater;
   x: number;
   z: number;
   /** Heading as used by the scene (forward = (-sin h, -cos h)). */
@@ -1732,6 +1734,7 @@ export class StoryDirector {
         buildings: layout.buildings,
         land: this.village.map?.land,
         roadEdges: this.village.map?.roadEdges,
+        water: this.village.map?.water,
         x: cx,
         z: cz,
         heading: h,
@@ -1887,8 +1890,18 @@ export class StoryDirector {
           bumpCd = 0.6;
         }
       }
-      car.position.set(cx, alt, cz);
+      // a ground vehicle follows the ground of the island (bridge ramps and decks); the old city has no heightAt and stays at 0
+      const hAt = !air ? this.village.heightAt : undefined;
+      car.position.set(cx, alt + (hAt ? hAt.call(this.village, cx, cz) : 0), cz);
       car.rotation.y = h;
+      if (hAt) {
+        // the nose follows the slope (the car is 2.4 m long between the axles; its front is toward -z of the car)
+        const fx = -Math.sin(h) * 1.2;
+        const fz = -Math.cos(h) * 1.2;
+        const slope = (hAt.call(this.village, cx + fx, cz + fz) - hAt.call(this.village, cx - fx, cz - fz)) / 2.4;
+        car.rotation.order = 'YXZ';
+        car.rotation.x = Math.atan(slope);
+      }
       if (plane) {
         // the nose follows the climb, the wings bank into the turn (only in the air), the propeller spins faster with the throttle
         car.rotation.x = alt > 0.3 ? -climbRate * 0.03 : 0;
@@ -2712,6 +2725,7 @@ export class StoryDirector {
       buildings: this.village.map.buildings,
       land: this.village.map.land,
       roadEdges: this.village.map.roadEdges,
+      water: this.village.map.water,
       x: hero.x,
       z: hero.z,
       heading: this.yaw,

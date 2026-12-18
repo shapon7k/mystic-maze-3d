@@ -331,11 +331,11 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
 - **Goal:** water you cannot cross except on bridges, and bridges you can walk and drive over.
 - **Owns:** `src/world/water.ts` (river polyline + width, lake polygon, pure), `src/story/IslandWater.ts` (water ribbon below ground), `src/story/IslandBridges.ts` (deck, rails, ramps), tests.
 - **Tasks:**
-  - [ ] River (north to south near x = +350) and lake (+540, -246) as data; the ground is lowered under the water; `blockedAt` for water (walk and cars).
-  - [ ] Bridge edges from S3: deck box with side rails, ramps rising over 24 m; the road ribbon of S4 is skipped under the deck.
-  - [ ] Height: walkers use the `floors` mechanism of the walk-in houses (rectangles with a height), cars use the ground follow from S5 (if S5 is not merged yet, add the same one-line change and say so in the Handoff); under a bridge the ground stays at 0.
-  - [ ] Port causeway and the ring-road overpass.
-  - [ ] Minimap: bridges drawn lighter with an outline; water in blue.
+  - [x] River (north to south near x = +350) and lake (+540, -246) as data; the ground is lowered under the water; `blockedAt` for water (walk and cars).
+  - [x] Bridge edges from S3: deck box with side rails, ramps rising over 24 m; the road ribbon of S4 is skipped under the deck.
+  - [x] Height (walkers: `heightAt` returns the deck height on a deck, no `floors` needed; cars: the ground follow was added here, S5 not merged yet): walkers use the `floors` mechanism of the walk-in houses (rectangles with a height), cars use the ground follow from S5 (if S5 is not merged yet, add the same one-line change and say so in the Handoff); under a bridge the ground stays at 0.
+  - [ ] Port causeway and the ring-road overpass. (CUT: the plan's cut list; the ring-road bridges over the river are done)
+  - [x] Minimap: bridges drawn lighter with an outline; water in blue.
 - **Done when:** a path exists across every river using only roads; deck height at both ends equals the ground; walking and driving across keeps y continuous (no step above 0.3 m per metre); the hero cannot enter deep water from the side; a screenshot from the bridge.
 - **Cut list:** the overpass; the lake can be decoration only.
 - **Handoff:** the water and bridge data API (S10 draws them, S9 places the beach next to the river mouth).
@@ -438,7 +438,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | S3 | Road graph | **done** | `feature/island-s3-roadgraph` | yes |
 | S4 | Roads in 3D + minimap | **done** (pure parts first, wired into the island builder and the HUD 2026-12-18) | `feature/island-s4-roads`, wired on `docs/city-map-plan` | yes |
 | S5 | Traffic and citizens | not started | | no |
-| S6 | River, lake, bridges | not started | | no |
+| S6 | River, lake, bridges | **done** | `docs/city-map-plan` (merged there) | yes |
 | S7 | Building lots | not started | | no |
 | S8 | Buildings in lots | not started | | no |
 | S9 | Nature and set pieces | not started | | no |
@@ -575,4 +575,16 @@ S3 (road graph, `src/world/roadGraph.ts`, `roadLayout.ts`) is merged here too, w
 - **Trap (cell numbers):** the road graph numbers its cells from x = 0, z = 0 (`cellOf(v) = floor(v / 40)`), the island from (minX, minZ) = (-800, -560). `ROAD_SOURCE` in `IslandBuilder.ts` shifts by -20 (x) and -14 (z); use it, not `roadsInCell` directly, with island cell numbers. A test (`tests/islandRoadsWired.test.ts`) checks that each mesh lies in its cell.
 - **Trap (lamps):** there are lamp SITES and night light spots, but no lamp post model on the island yet (S5/S9 or a later session can add posts at `roadLampSites`).
 - **Checked:** `tsc`, 47 test files / 384 tests, `vite build` green; headless Chromium: highway with centre line at (-258, -100), avenue with dashes at (-200, -120), small map with the cross streets, big map with the ring highway, the grid, the avenue bridges and the country roads (`Docs/images/island-s4-highway.png`, `island-s4-map.png`). **NOT checked:** a real phone and frame rate, driving a car along the roads, the look at night / in rain, bridges seen from the water, whether the roads follow the terrain once S9 adds hills (they are flat at 2 cm).
+
+#### Handoff S6 (2026-12-18, branch `docs/city-map-plan`, on top of S1 to S4)
+- **Done:** river, lake, 5 bridges you can walk and drive over, rails, piers, minimap water. Cut: the port causeway and the ring-road overpass (cut list); the lake is a real blocked hollow (not only decoration).
+- **Pure data (`src/world/water.ts`, exported from `src/world/index.ts`):** `riverDistance`, `lakeDistance`, `waterBedDepth(x, z)` (metres the ground is hollowed: river 2.5 m bed, shore 0.5 m, bank out to 16 m from the axis; lake 3 m, circle radius 36 at (540, -246)), `waterAt`, `nearWater`, `blockedByWater` (false on a deck), `WATER_LEVEL = -0.5`, `WATER_MARGIN = 1.2`, `bridgeSpans()` (from the road graph: 5 bridges, all along x, 80 m, 5 m deck, 24 m ramps), `deckProfile`, `deckHeightAt(x, z)` (null when not on a deck), `bridgeCoords`, `bridgePoint`, `waterBodies()` (the river and the lake as `WaterBody` polygons for S7/S10).
+- **`terrain.heightAt` now includes the water hollows** (`min(coast height, -waterBedDepth)`); it does NOT include bridge decks (a deck is not ground). The island's `Village.heightAt` = deck height on a deck, else ground (`groundHeight(x, z, coastDistance)` in `islandGround.ts`).
+- **Water is the sea's shallow plane**: the one at -0.5 already covers the whole world, so the river and the lake need no mesh of their own: only the ground is hollowed (`buildGroundCell` lowers the vertices and colours the bed sand to blue). So `IslandWater.ts` from the plan does not exist.
+- **Bridges (`src/story/IslandBridges.ts`):** pure `bridgeMeshData(span)` (slab, asphalt, yellow centre line on highways / white dashes on avenues, 1 m rails, 2 piers standing in the river banks) + `buildBridges()` (a group with 5 meshes and `colliders`: 2 rail walls per bridge, 10 in all, in `village.colliders`). The S4 road meshes skip bridge edges (they were already skipped), so nothing lies in the river. Rail colliders exist only for bridges along the x axis (a test checks that all are).
+- **Coast/water rules:** `Village.blockedAt` = world rectangle or coast margin or `blockedByWater`; the hero is stopped at the river bank (checked: z = 20 walking east stops at x 348) and crosses on bridge roads; a step off a deck into the river is blocked.
+- **Engine change:** ground vehicles follow `Village.heightAt` (and pitch with the slope) in the drive loop of `StoryDirector` (the old city has no `heightAt`, so nothing changes there). **S5 note:** this is the "ground follow" that S5 was to add; S5 can reuse it and must not add a second one. Parked cars / NPC cars of S5 must set their own y from `heightAt`.
+- **Minimap:** `Village.map.water` -> `MapUi.water` -> `StoryHUD.tsx` paints the river (20 m wide line) and the lake (circle) before the roads; bridges are drawn lighter by S4's `drawRoadsOnMap`.
+- **Checked:** `tsc`, 48 test files / 398 tests (new `tests/islandWater.test.ts`, 14 tests: depth profile, 5 bridges, deck 0 at both ends, slope <= 0.3 per metre on every bridge, blocked beside the deck, rails, mesh is a valid triangle list, roads cross the river only over bridges (removing the bridge edges disconnects east from west), ground cell dips below -2.4 m), `vite build`. Headless Chromium: the hero walked over the avenue bridge at z = -80 (y 0 -> 5 -> 0), the car drove over it (y 0 -> 5 -> 0, 22 km/h on the deck), the hero stops at the bank at z = 20, big map shows river, lake and bridges. Screenshots: `Docs/images/island-s6-bridge.png`, `island-s6-bridge-car.png`, `island-s6-map.png`. **NOT checked:** a real phone, jumping onto a rail, driving a car off the ramp sideways, helicopter/plane over the river, night and rain, the river mouths at the coast (seen only on the map), whether the camera clips through the deck from below.
+- **Traps for the next sessions:** (1) S7 lots must keep out of `waterBodies()` polygons and the bridge footprints (`bridgeSpans`, half width + 0.85 m); (2) S9 changes ground heights in ONE place: `heightFromCoast`/`groundHeight` (ground) and keep `terrain.heightAt` in step; the river hollow uses `min`, so hills do not fill it; (3) a bridge not along the x axis needs a rotated collider (not implemented); (4) the lake has no road around it.
 

@@ -4,3 +4,4 @@ export * from './mapCoords';
 export * from './flag';
 export * from './roadLayout';
 export * from './roadGraph';
+export * from './water';

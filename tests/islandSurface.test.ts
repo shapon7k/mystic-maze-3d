@@ -5,7 +5,7 @@ import { OpenWorld } from '../src/story/OpenWorld';
 import { getEpisode } from '../src/story/episodes';
 import { episodeCityFree, islandEpisode, ISLAND_EPISODE_ID } from '../src/story/episodeCityFree';
 import { buildGroundCell, cellOf, heightFromCoast, SKIP_DEPTH } from '../src/story/islandGround';
-import { WORLD, START, coastDistance, coastField, heightAt, isLand, seeded, islandRequested } from '../src/world';
+import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, isLand, seeded, islandRequested } from '../src/world';
 
 /** The same rule the director's `terrainMove` follows: a step is made only when the new spot is not blocked. */
 function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: number, dz: number, metres: number) {
@@ -43,7 +43,7 @@ describe('island surface', () => {
     expect(v.cityLayout).toBe(false);
     expect(v.bounds).toBe(WORLD.maxX);
     expect(v.map!.land!.length).toBe(2);
-    expect(v.colliders).toEqual([]);
+    expect(v.colliders.length).toBe(10); // the rails of the 5 bridges (S6)
     expect(v.props.garageCar).toBeTruthy();
   });
 
@@ -83,6 +83,7 @@ describe('island surface', () => {
     for (let i = 0; i < 300; i++) {
       const x = WORLD.minX + rnd() * WORLD.width;
       const z = WORLD.minZ + rnd() * WORLD.depth;
+      if (waterBedDepth(x, z) > 0) continue; // the river and the lake are hollows (S6)
       expect(Math.abs(heightFromCoast(f.at(x, z)) - heightAt(x, z))).toBeLessThan(0.45);
     }
     expect(v.heightAt!(START.x, START.z)).toBe(0);
@@ -96,7 +97,7 @@ describe('island surface', () => {
       const x = WORLD.minX - 30 + rnd() * (WORLD.width + 60);
       const z = WORLD.minZ - 30 + rnd() * (WORLD.depth + 60);
       const d = coastDistance(x, z);
-      if (Math.abs(d) < 3.5) continue; // the baked grid and the margin differ here
+      if (Math.abs(d) < 3.5 || nearWater(x, z)) continue; // the baked grid and the margin differ here; the river and the lake block too (S6)
       const blocked = v.blockedAt!(x, z, 0);
       expect(blocked).toBe(!isLand(x, z));
       if (blocked) sea++;

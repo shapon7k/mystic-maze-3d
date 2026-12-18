@@ -81,6 +81,23 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
         g.closePath();
         g.fill();
       }
+      if (map.water) {
+        g.fillStyle = '#2a6f9c';
+        g.strokeStyle = '#2a6f9c';
+        g.lineJoin = 'round';
+        g.lineCap = 'butt';
+        for (const r of map.water.rivers) {
+          g.lineWidth = Math.max(2, r.width * k);
+          g.beginPath();
+          r.points.forEach(([wx, wz], i) => (i ? g.lineTo(wx * k, wz * k) : g.moveTo(wx * k, wz * k)));
+          g.stroke();
+        }
+        for (const l of map.water.lakes) {
+          g.beginPath();
+          g.arc(l.x * k, l.z * k, Math.max(2, l.r * k), 0, Math.PI * 2);
+          g.fill();
+        }
+      }
       if (map.roadEdges) {
         const r = view * 1.5; // metres around the centre that can be on screen (the map may be turned)
         drawRoadsOnMap(g, map.roadEdges, { toPx: (wx, wz) => [wx * k, wz * k], scale: k, bounds: { minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r } });
