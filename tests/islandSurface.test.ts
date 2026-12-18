@@ -124,12 +124,12 @@ describe('island surface', () => {
 });
 
 describe('OpenWorld on the island', () => {
-  it('has no corner cash, depot, race track or their map markers', () => {
+  it('has no corner cash or depot (the old city layout), but the Downtown Circuit street race is on the Downtown avenues (S5)', () => {
     const scene = new THREE.Scene();
     const v = buildIsland();
     scene.add(v.group);
     const w = new OpenWorld(scene, v, { toast: () => {}, sfx: () => {}, ui: () => {} });
-    expect(w.landmarks).toEqual([]);
+    expect(w.landmarks.map((l) => l.id)).toEqual(['race']);
     for (let t = 0; t < 2; t += 0.05) {
       v.update(t);
       w.update(0.05, { x: START.x, z: START.z }, null);
