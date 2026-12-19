@@ -5,7 +5,7 @@ import { OpenWorld } from '../src/story/OpenWorld';
 import { getEpisode } from '../src/story/episodes';
 import { episodeCityFree, islandEpisode, ISLAND_EPISODE_ID } from '../src/story/episodeCityFree';
 import { buildGroundCell, cellOf, heightFromCoast, SKIP_DEPTH } from '../src/story/islandGround';
-import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, isLand, seeded, islandRequested } from '../src/world';
+import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, hillHeight, isLand, seeded, islandRequested } from '../src/world';
 
 /** The same rule the director's `terrainMove` follows: a step is made only when the new spot is not blocked. */
 function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: number, dz: number, metres: number) {
@@ -77,14 +77,14 @@ describe('island surface', () => {
     expect(buildGroundCell(lx, lz, mat)).not.toBeNull();
   });
 
-  it('ground heights follow terrain.heightAt (flat inland, the beach slopes to -0.4 at the shore)', () => {
+  it('ground heights follow terrain.heightAt (flat inland, the beach slopes to -0.4 at the shore, the hills of the Mountains district on top: S9)', () => {
     const f = coastField();
     const rnd = seeded(11);
     for (let i = 0; i < 300; i++) {
       const x = WORLD.minX + rnd() * WORLD.width;
       const z = WORLD.minZ + rnd() * WORLD.depth;
       if (waterBedDepth(x, z) > 0) continue; // the river and the lake are hollows (S6)
-      expect(Math.abs(heightFromCoast(f.at(x, z)) - heightAt(x, z))).toBeLessThan(0.45);
+      expect(Math.abs(heightFromCoast(f.at(x, z)) + hillHeight(x, z) - heightAt(x, z))).toBeLessThan(0.45);
     }
     expect(v.heightAt!(START.x, START.z)).toBe(0);
   });
