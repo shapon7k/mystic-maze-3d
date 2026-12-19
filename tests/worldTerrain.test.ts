@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   waterBedDepth,
-  BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, START, WORLD, ZONES, ZONE_RECTS, coastDistance, coastField, districtCentre, heightAt, isLand,
+  BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, START, WORLD, ZONES, ZONE_RECTS, coastDistance, coastField, districtCentre, heightAt, hillHeight, isLand,
   seeded, zoneAt, fromPicture, islandRequested, type Zone,
 } from '../src/world';
 
@@ -180,14 +180,15 @@ describe('Terrain: districts', () => {
 
 describe('Terrain: height', () => {
   it('is exactly flat on land away from the coast (everything drivable)', () => {
-    for (const [x, z] of randomPoints(2000)) if (coastDistance(x, z) >= BEACH_BAND && waterBedDepth(x, z) === 0) expect(heightAt(x, z)).toBe(0); // (the river and the lake are hollows: S6)
+    for (const [x, z] of randomPoints(2000)) if (coastDistance(x, z) >= BEACH_BAND && waterBedDepth(x, z) === 0 && hillHeight(x, z) === 0) expect(heightAt(x, z)).toBe(0); // (the river and the lake are hollows: S6)
   });
 
   it('slopes gently down through the beach band and on into the sea, continuously', () => {
     expect(heightAt(START.x, START.z)).toBe(0);
-    let prev = heightAt(0, 560);
+    // a line north to south at x = 250: it stays out of the Mountains district (x -130..155), where the ground rises (S9, islandHills.test.ts)
+    let prev = heightAt(250, 560);
     for (let z = 560; z > -560; z -= 0.5) {
-      const h = heightAt(0, z);
+      const h = heightAt(250, z);
       expect(Math.abs(h - prev)).toBeLessThan(0.1); // no step: at most 0.1 m per half metre = a slope of 0.2
       expect(h).toBeLessThanOrEqual(0);
       expect(h).toBeGreaterThanOrEqual(-8);
