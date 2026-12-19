@@ -4,6 +4,8 @@
  */
 
 import { drawRoadsOnMap } from '../story/islandMiniMap';
+import WorldMap from '../map/WorldMap';
+import { getWaypoint, subscribeWaypoint, type Waypoint } from '../map/mapController';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
@@ -35,6 +37,8 @@ const MAP_SIZE = 'min(26vw, 34vh, 150px)';
  * the mission markers and the landmarks (School, Car Garage). Tap it to open the whole city; tap again to close.
  */
 const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({ map, big, onToggle }) => {
+  const [wp, setWp] = useState<Waypoint | null>(getWaypoint());
+  useEffect(() => subscribeWaypoint(setWp), []);
   const ref = useRef<HTMLCanvasElement>(null);
   const size = big ? 420 : 150;
   useEffect(() => {
@@ -119,6 +123,18 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
       g.fill();
     }
 
+    // the waypoint the player set on the full map (S10): a red pin; on the edge of the minimap when it is off the map
+    if (wp) {
+      const [px, py, off] = clamp(...project(wp.x, wp.z), 7);
+      g.fillStyle = '#ef4444';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(px, py, (big ? 9 : 7) * (off ? 0.8 : 1), 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+
     // landmarks: a round badge with the icon; the name under it when it is on the map
     const r = big ? 15 : 11;
     map.landmarks.forEach((l, li) => {
@@ -166,7 +182,7 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
     g.fill();
     g.stroke();
     g.restore();
-  }, [map, big]);
+  }, [map, big, wp]);
   const cur = map.goals.find((m) => m.current && !m.done);
   const dist = cur ? Math.round(Math.hypot(cur.x - map.x, cur.z - map.z)) : 0;
   const info = [map.inCar ? `${Math.round(Math.abs(map.speed) * 3.6)} km/h` : '', cur ? `${dist} m` : ''].filter(Boolean).join(' · ');
@@ -506,7 +522,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       )}
 
       {/* Objective banner */}
-      {ui.map && <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />}
+      {ui.map && (ui.map.land && mapBig ? (
+        <WorldMap onClose={() => setMapBig(false)} landmarks={ui.map.landmarks} goals={ui.map.goals} player={{ x: ui.map.x, z: ui.map.z, heading: ui.map.heading, inCar: ui.map.inCar }} />
+      ) : (
+        <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />
+      ))}
       {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
         <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-44 sm:bottom-52' : 'bottom-28 sm:bottom-32'}`}>
           {ui.roam.inCar ? 'Get out' : 'Get in car'}

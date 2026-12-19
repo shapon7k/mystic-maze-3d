@@ -17,6 +17,7 @@ import { ISLAND_CAR } from './islandPlan';
 import { createIslandBuildings, ISLAND_CURB } from './IslandBuildings';
 import { islandBuildingRects } from './islandBuildingPlan';
 import { specialRects } from './islandSpecialParts';
+import { createWaypointBeam } from './IslandWaypoint';
 import { createIslandTraffic } from './IslandTraffic';
 import { createIslandLife } from './IslandLife';
 
@@ -89,6 +90,8 @@ export function buildIsland(): Village {
   group.add(life.group);
   const traffic = createIslandTraffic({ heightAt: groundAt, onJack: (x, z) => life.scareNear(x, z) });
   group.add(traffic.group);
+  const waypoint = createWaypointBeam(groundAt); // S10: the red beam over the waypoint set on the full map
+  group.add(waypoint.group);
 
   const cells = new Map<string, THREE.Mesh | null>();
   let fx: number = START.x;
@@ -107,6 +110,7 @@ export function buildIsland(): Village {
     buildings.specials.setHero(x, z);
     traffic.focus(x, z);
     life.focus(x, z);
+    waypoint.focus(x, z);
     const [hx, hz] = cellOf(x, z);
     const want: { key: string; cx: number; cz: number; d: number }[] = [];
     for (let cz = hz - ISLAND_VIEW; cz <= hz + ISLAND_VIEW; cz++) {
@@ -194,6 +198,7 @@ export function buildIsland(): Village {
       buildings.update(t);
       life.update(t);
       traffic.update(t);
+      waypoint.update(t);
     },
     dispose() {
       cells.forEach((m) => m?.geometry.dispose());
@@ -207,6 +212,7 @@ export function buildIsland(): Village {
       bridges.dispose();
       traffic.dispose();
       life.dispose();
+      waypoint.dispose();
       parts.geometries.forEach((g) => g.dispose());
       parts.materials.forEach((m) => m.dispose());
     },
