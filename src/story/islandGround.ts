@@ -4,12 +4,13 @@
  */
 
 import * as THREE from 'three';
-import { BEACH_BAND, DISTRICT_CENTRE, WORLD, ZONE_RECTS, ISLAND, LIGHTHOUSE_ISLET, coastField, waterBedDepth, RIVER_DEPTH, type Zone } from '../world';
+import { BEACH_BAND, DISTRICT_CENTRE, WORLD, ZONE_RECTS, ISLAND, LIGHTHOUSE_ISLET, coastField, hillHeight, HILL_PEAK, waterBedDepth, RIVER_DEPTH, type Zone } from '../world';
 
 /**
  * The ground of the island (session S2 of Docs/city-map-plan.md): one flat, vertex-coloured mesh per 40 m cell, built when the hero comes near
  * and freed when he leaves (IslandBuilder.ts decides which). Colours follow the district (`ZONE_COLOUR`), the beach is sand, and under the
  * sea the floor runs from sand to deep blue. Heights come from the baked coast grid (same numbers as `terrain.heightAt`, much faster).
+ * S9: the Mountains district rises (`hillHeight`: green foot, grey rock, pale peaks); everything else stays flat.
  */
 
 /** Water surface: the shore line is where the ground crosses this height (the beach slopes down to -0.4 at the coast). */
@@ -36,17 +37,26 @@ export const ZONE_COLOUR: Record<Zone, number> = {
 
 const SAND = new THREE.Color(0xe0cf9c);
 const DEEP = new THREE.Color(0x1c5f8c);
+// the colour of a hill by its height: green foot, olive, grey rock, pale peak
+const HILL_STOPS = [0x5f9a4c, 0x7d8a5c, 0x8f8b80, 0xcfcdc6].map((h) => new THREE.Color(h));
 
-/** Ground height from a signed coast distance (the formula of `terrain.heightAt`). */
+/** The colour of the ground raised by `h` metres of hill (lerp over HILL_STOPS, from 0 to HILL_PEAK). */
+export function hillColour(h: number, out: THREE.Color): THREE.Color {
+  const t = Math.max(0, Math.min(0.999, h / HILL_PEAK)) * (HILL_STOPS.length - 1);
+  const i = Math.floor(t);
+  return out.copy(HILL_STOPS[i]).lerp(HILL_STOPS[i + 1], t - i);
+}
+
+/** Ground height from a signed coast distance (the coast part of `terrain.heightAt`). */
 export function heightFromCoast(d: number): number {
   if (d >= BEACH_BAND) return 0;
   if (d >= 0) return -0.4 * (1 - d / BEACH_BAND);
   return Math.max(-8, -0.4 + d * 0.15);
 }
 
-/** The ground height at (x, z): the coast slope (`heightFromCoast(d)`) with the river and the lake hollowed out (src/world/water.ts). */
+/** The ground height at (x, z): the coast slope (`heightFromCoast(d)`) with the river and the lake hollowed out (src/world/water.ts) and the hills on top (S9). */
 export function groundHeight(x: number, z: number, d: number): number {
-  return Math.min(heightFromCoast(d), -waterBedDepth(x, z)) + 0;
+  return Math.min(heightFromCoast(d), -waterBedDepth(x, z)) + hillHeight(x, z) + 0;
 }
 
 const inRect = (r: readonly [number, number, number, number], x: number, z: number) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
@@ -115,10 +125,12 @@ export function buildGroundCell(cx: number, cz: number, material: THREE.Material
       const z = oz + j * GROUND_STEP;
       const d = ds[k];
       const bed = d > 0 ? waterBedDepth(x, z) : 0; // the river and the lake bed (sand, darker in the deep)
+      const hill = d > 0 && bed <= 0.05 ? hillHeight(x, z) : 0; // S9: the Mountains district rises
       pos[k * 3] = x;
-      pos[k * 3 + 1] = Math.min(heightFromCoast(d), -bed);
+      pos[k * 3 + 1] = Math.min(heightFromCoast(d), -bed) + hill;
       pos[k * 3 + 2] = z;
       if (bed > 0.05) c.copy(SAND).lerp(DEEP, Math.min(1, bed / (RIVER_DEPTH + 1)));
+      else if (hill > 0.4) hillColour(hill, c);
       else if (d > 0) c.setHex(ZONE_COLOUR[zoneFast(x, z, d)]);
       else c.copy(SAND).lerp(DEEP, Math.min(1, -d / 45));
       const shade = 0.94 + noise(x, z) * 0.1;

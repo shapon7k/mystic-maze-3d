@@ -4,6 +4,7 @@
  */
 
 import { waterBedDepth } from './water';
+import { nearestRoad } from './roadGraph';
 import { BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, WORLD, ZONE_RECTS, type Zone } from './worldPlan';
 
 /**
@@ -68,9 +69,48 @@ export function zoneAt(x: number, z: number): Zone {
   return 'forest';
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Hills and mountains (session S9). Only the Mountains district rises; every road, every lot and the plains stay exactly flat.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** The Mountains district rectangle [minX, maxX, minZ, maxZ] (the only place the ground rises). */
+export const MOUNTAIN_RECT: readonly [number, number, number, number] = ZONE_RECTS.find((z) => z.zone === 'mountain')!.rect;
+/** Height of the highest peak, metres. */
+export const HILL_PEAK = 48;
+/** The hills rise from 0 at the border of the district to full height this many metres inside it (a smooth blend from the plains). */
+export const HILL_EDGE = 120;
+/** The ground within this distance of a road centre line is exactly flat, and rises to full over the next HILL_ROAD_BLEND metres (the mountain pass stays level). */
+export const HILL_ROAD_FLAT = 12;
+export const HILL_ROAD_BLEND = 40;
+/** No hills within this distance of the sea: the coast keeps its beach slope. */
+export const HILL_COAST_FLAT = 24;
+
+const smooth01 = (t: number) => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
+
 /**
- * Ground height in metres. Version 1: everything is exactly flat (0) except the coast: the last BEACH_BAND metres of land slope gently down
- * to -0.4 at the shore line and the sea floor goes on down to -8 (so the water plane at 0 hides it). Hills and mountains come in session S9.
+ * How much the ground is raised at (x, z) by the hills, 0 everywhere except inside the Mountains district. Continuous (a smooth blend from the
+ * border, from the coast and from every road), at most HILL_PEAK. Version 1 of the shape: two slow sine waves.
+ */
+export function hillHeight(x: number, z: number): number {
+  const r = MOUNTAIN_RECT;
+  const inside = Math.min(x - r[0], r[1] - x, z - r[2], r[3] - z);
+  if (inside <= 0) return 0;
+  let w = smooth01(inside / HILL_EDGE);
+  w *= smooth01((coastField().at(x, z) - HILL_COAST_FLAT) / 50);
+  if (w <= 0) return 0;
+  w *= smooth01((nearestRoad(x, z).dist - HILL_ROAD_FLAT) / HILL_ROAD_BLEND);
+  if (w <= 0) return 0;
+  const n1 = 0.5 + 0.5 * Math.sin(x / 61 + 1.3) * Math.cos(z / 53 - 0.7);
+  const n2 = 0.5 + 0.5 * Math.sin(x / 27 + z / 33 + 2.1);
+  return HILL_PEAK * w * (0.3 + 0.7 * (0.7 * n1 + 0.3 * n2));
+}
+
+/**
+ * Ground height in metres: the coast (the last BEACH_BAND metres of land slope gently down to -0.4 at the shore line and the sea floor goes on down
+ * to -8), the river and the lake hollowed out (S6), and the hills of the Mountains district (S9, `hillHeight`).
  */
 export function heightAt(x: number, z: number): number {
   const d = coastDistance(x, z);
@@ -78,7 +118,7 @@ export function heightAt(x: number, z: number): number {
   if (d >= BEACH_BAND) h = 0;
   else if (d >= 0) h = -0.4 * (1 - d / BEACH_BAND);
   else h = Math.max(-8, -0.4 + d * 0.15);
-  return Math.min(h, -waterBedDepth(x, z)) + 0; // (+ 0 turns -0 into 0) S6: the river and the lake are hollows in the ground (water.ts)
+  return Math.min(h, -waterBedDepth(x, z)) + hillHeight(x, z) + 0; // (+ 0 turns -0 into 0) the river and the lake are hollows in the ground (water.ts)
 }
 
 /** The middle of a district (always on land, inside it; the sea gives a point in the open sea). */
