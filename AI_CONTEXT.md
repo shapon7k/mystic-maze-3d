@@ -34,6 +34,7 @@
 - **Kit building collision:** পুরো প্লট নয়, মডেলের আসল দেয়াল (`src/story/kitFootprints.ts`, generated: `node tools/kit-footprints.mjs`; `Docs/kit-city.md`)। মডেল বদলালে tool আবার চালাও।
 - **বড় map পরিকল্পনা:** branch `docs/city-map-plan`, ফাইল `Docs/city-map-plan.md` (১০টা work session এ ভাগ করা)। সেই plan এর session ক্রম মেনে কাজ করো, আগের session এর "Handoff" অংশ পড়ে শুরু করো।
 - **Island (S1 data + S2 মাটি শেষ):** `?world=island` দিয়ে Play চাপলে নতুন দ্বীপ (`src/story/IslandBuilder.ts`, `islandGround.ts`, `seaPlane.ts`): সমতল মাটি, সাগর, উপকূল আটকায় (হিরো ও গাড়ি), autosave বন্ধ; flag ছাড়া পুরোনো শহর। বাকি সব (রাস্তা, বাড়ি, মানুষ) পরের session এ।
+- **Island buildings (S8 শেষ):** `?world=island` এ kit বিল্ডিং + ৪টা place + হাতে-গড়া School, হাঁটা-যায় এমন House, Park, Plaza, Tower, Shop, Helipad (হেলিকপ্টার সহ) নিজেদের lot এ (`src/story/islandSpecialParts.ts` pure, `IslandSpecials.ts` streaming)। দ্বীপে Car Garage নেই (lot নেই)। বাকি: citizen বাড়ি, `?debug=lots`, lobby/airport/military lot (S9/S10)। Handoff: `Docs/city-map-plan.md`।
 - **Island data (S1):** `src/world/` (`worldPlan.ts`, `terrain.ts`, `mapCoords.ts`, `flag.ts`): pure data, 3D নয়;  north = -z। `npx tsx tools/plot-world.ts` দিয়ে `Docs/images/world-plot.svg` আঁকা যায়। বিস্তারিত ও পরের session: `Docs/city-map-plan.md` section 9 ও শেষের Handoff।
 - সাউন্ড: `hit_sound`, `sword-swing`, পায়ের শব্দ ইত্যাদি মুছে ফেলা, তাই নীরব; নতুন শব্দ `Sounds.ts` এ যোগ করলেই বাজবে।
 

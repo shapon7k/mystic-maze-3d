@@ -2,13 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { buildIsland } from '../src/story/IslandBuilder';
 import { PLACES } from '../src/story/cityPlaces';
 import { islandBuildingRects } from '../src/story/islandBuildingPlan';
+import { specialRects } from '../src/story/islandSpecialParts';
 
 const inside = (c: { minX: number; maxX: number; minZ: number; maxZ: number }, x: number, z: number) => x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ;
 
 describe('buildings on the island (S8 wired into S2 + S4 + S6)', () => {
-  it('the minimap lists every kit building and the four places', () => {
+  it('the minimap lists every kit building, the School, House, Tower and Shop, and the four places', () => {
     const v = buildIsland();
-    expect(v.map!.buildings.length).toBe(islandBuildingRects().length + PLACES.length);
+    expect(v.map!.buildings.length).toBe(islandBuildingRects().length + specialRects().length + PLACES.length);
     expect(v.map!.buildings.length).toBeGreaterThan(150);
     v.dispose();
   });

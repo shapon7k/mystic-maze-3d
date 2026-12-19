@@ -8,6 +8,7 @@ import { lotsInCell } from '../world';
 import { kitChunkGeometry, kitColliders, loadKitModels, type KitPlacement } from './KitCity';
 import { ISLAND_KIT_KEYS, planLot } from './islandBuildingPlan';
 import { buildPlaces, type PlacesBuild } from './PlacesBuilder';
+import { createIslandSpecials, type IslandSpecials } from './IslandSpecials';
 import type { AabbCollider } from './VillageBuilder';
 
 /**
@@ -27,6 +28,8 @@ export interface IslandBuildings {
   group: THREE.Group;
   /** The four service places (always built). */
   places: PlacesBuild;
+  /** School, House, Park, Plaza, Tower, Shop, Helipad (IslandSpecials.ts). Its `group` is NOT in `group`: the caller adds it to the village group itself (findHouseAt looks at the grandchildren of that group). */
+  specials: IslandSpecials;
   /** Builds the buildings of the island cell (cx, cz) (does nothing twice). */
   buildCell(cx: number, cz: number): void;
   freeCell(cx: number, cz: number): void;
@@ -49,6 +52,7 @@ export function createIslandBuildings(colliders: AabbCollider[]): IslandBuilding
   const places = buildPlaces(ISLAND_CURB);
   group.add(places.group);
   colliders.push(...places.colliders);
+  const specials = createIslandSpecials(colliders, ISLAND_CURB);
   const cells = new Map<string, Built>();
   let loaded = false;
   let disposed = false;
@@ -76,9 +80,11 @@ export function createIslandBuildings(colliders: AabbCollider[]): IslandBuilding
   return {
     group,
     places,
+    specials,
     buildCell(cx, cz) {
       const key = `${cx},${cz}`;
       if (cells.has(key)) return;
+      specials.buildCell(cx, cz);
       const plan: KitPlacement[] = [];
       for (const lot of lotsInCell(cx, cz)) plan.push(...planLot(lot));
       const b: Built = { plan, colliders: kitColliders(plan), mesh: null };
@@ -87,6 +93,7 @@ export function createIslandBuildings(colliders: AabbCollider[]): IslandBuilding
       if (loaded) addMesh(b);
     },
     freeCell(cx, cz) {
+      specials.freeCell(cx, cz);
       const key = `${cx},${cz}`;
       const b = cells.get(key);
       if (!b) return;
@@ -100,9 +107,11 @@ export function createIslandBuildings(colliders: AabbCollider[]): IslandBuilding
     builtCells: () => cells.size,
     update(t) {
       places.update(t);
+      specials.update(t);
     },
     dispose() {
       disposed = true;
+      specials.dispose();
       cells.forEach((b) => {
         for (const c of b.colliders) {
           const i = colliders.indexOf(c);

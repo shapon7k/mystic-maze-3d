@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { START, WORLD, RIVER_AXIS, RIVER_HALF_WIDTH, LAKE, coastField, blockedByWater, deckHeightAt } from '../world';
+import { START, WORLD, RIVER_AXIS, RIVER_HALF_WIDTH, LAKE, coastField, blockedByWater, deckHeightAt, lotOfSite, lotCentre } from '../world';
 import { buildBridges } from './IslandBridges';
 import type { Village } from './VillageBuilder';
 import { buildGroundCell, cellOf, groundHeight, landPolygons } from './islandGround';
@@ -14,8 +14,9 @@ import { buildRoadGraph, roadsInCell } from '../world/roadGraph';
 import { buildRoadCell, disposeRoadCell, roadLampSites, type RoadSource } from './IslandRoads';
 import { getCarChoice } from './profile';
 import { ISLAND_CAR } from './islandPlan';
-import { createIslandBuildings } from './IslandBuildings';
+import { createIslandBuildings, ISLAND_CURB } from './IslandBuildings';
 import { islandBuildingRects } from './islandBuildingPlan';
+import { specialRects } from './islandSpecialParts';
 import { createIslandTraffic } from './IslandTraffic';
 import { createIslandLife } from './IslandLife';
 
@@ -45,6 +46,17 @@ export const ROAD_SOURCE: RoadSource = {
   roadsInCell: (cx, cz) => roadsInCell(cx + WORLD.minX / WORLD.cell, cz + WORLD.minZ / WORLD.cell),
 };
 
+/** The island's map markers of the hand-built places (the others are the four service places and the Downtown Circuit). */
+const SPECIAL_LANDMARKS = [
+  { id: 'school', label: 'School', site: 'school', icon: '\u{1F3EB}' },
+  { id: 'helipad', label: 'Helipad', site: 'helipad', icon: '\u{1F681}' },
+].flatMap((l) => {
+  const lot = lotOfSite(l.site);
+  if (!lot) return [];
+  const [x, z] = lotCentre(lot);
+  return [{ id: l.id, label: l.label, x, z, icon: l.icon }];
+});
+
 export function buildIsland(): Village {
   const field = coastField();
   const group = new THREE.Group();
@@ -58,6 +70,7 @@ export function buildIsland(): Village {
   group.add(bridges.group);
   const buildings = createIslandBuildings(bridges.colliders); // S8: kit buildings on the lots + the four service places (colliders join the bridge ones)
   group.add(buildings.group);
+  group.add(buildings.specials.group); // S8: School, House, Park, Plaza, Tower, Shop, Helipad (a direct child: findHouseAt looks at the grandchildren)
   const roadMeshes = new Map<string, THREE.Mesh>();
   const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -66,6 +79,8 @@ export function buildIsland(): Village {
 
   /** Ground height at (x, z): the bridge deck on a bridge, else the ground (the beach slopes into the sea). */
   const groundAt = (x: number, z: number): number => {
+    const step = buildings.specials.floorAt(x, z); // a house step or floor (S8)
+    if (step !== null) return ISLAND_CURB + step;
     const deck = deckHeightAt(x, z);
     return deck !== null ? deck : groundHeight(x, z, field.at(x, z));
   };
@@ -89,6 +104,7 @@ export function buildIsland(): Village {
   const focus = (x: number, z: number) => {
     fx = x;
     fz = z;
+    buildings.specials.setHero(x, z);
     traffic.focus(x, z);
     life.focus(x, z);
     const [hx, hz] = cellOf(x, z);
@@ -150,7 +166,7 @@ export function buildIsland(): Village {
     group,
     colliders: bridges.colliders,
     bounds: WORLD.maxX,
-    props: { garageCar: own },
+    props: { garageCar: own, heli: buildings.specials.heli },
     cityLayout: false,
     heightAt: groundAt,
     blockedAt,
@@ -162,13 +178,16 @@ export function buildIsland(): Village {
     hitPed: (i: number) => life.hit(i),
     setRain: (r: number) => life.setRain(r),
     setQuietZone: (rect) => traffic.setQuiet(rect),
-    map: { roads: [], buildings: [...islandBuildingRects(), ...buildings.places.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
+    map: { roads: [], buildings: [...islandBuildingRects(), ...specialRects(), ...buildings.places.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
       return out;
     },
-    landmarks: [],
+    landmarks: SPECIAL_LANDMARKS,
+    set sfx(fn: ((name: string, volume?: number) => void) | undefined) {
+      buildings.specials.setSfx(fn);
+    },
     focus,
     update(t: number) {
       sea.follow(fx, fz, t);
