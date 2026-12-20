@@ -1,3 +1,4 @@
+import { islandAirportPlan } from '../src/story/islandAirportPlan';
 import { describe, it, expect } from 'vitest';
 import { buildIsland } from '../src/story/IslandBuilder';
 import { PLACES } from '../src/story/cityPlaces';
@@ -9,7 +10,7 @@ const inside = (c: { minX: number; maxX: number; minZ: number; maxZ: number }, x
 describe('buildings on the island (S8 wired into S2 + S4 + S6)', () => {
   it('the minimap lists every kit building, the School, House, Tower and Shop, and the four places', () => {
     const v = buildIsland();
-    expect(v.map!.buildings.length).toBe(islandBuildingRects().length + specialRects().length + PLACES.length);
+    expect(v.map!.buildings.length).toBe(islandBuildingRects().length + specialRects().length + PLACES.length + islandAirportPlan().rects.length); // + the Airport's terminal, tower and hangar (S9)
     expect(v.map!.buildings.length).toBeGreaterThan(150);
     v.dispose();
   });

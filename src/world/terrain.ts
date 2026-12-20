@@ -91,6 +91,12 @@ const smooth01 = (t: number) => {
 };
 
 /**
+ * The mountain wall: where the hills are higher than this many metres (`hillHeight`), the hero and the cars cannot go (IslandBuilder `blockedAt`).
+ * Roads, the mountain pass and the lots stay at 0, so they are open; a plane or the helicopter flies over.
+ */
+export const MOUNTAIN_BLOCK = 6;
+
+/**
  * How much the ground is raised at (x, z) by the hills, 0 everywhere except inside the Mountains district. Continuous (a smooth blend from the
  * border, from the coast and from every road), at most HILL_PEAK. Version 1 of the shape: two slow sine waves.
  */

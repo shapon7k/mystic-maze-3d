@@ -1,3 +1,4 @@
+import { MOUNTAIN_BLOCK } from '../src/world/terrain';
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { buildIsland, COAST_MARGIN, ISLAND_VIEW } from '../src/story/IslandBuilder';
@@ -97,7 +98,7 @@ describe('island surface', () => {
       const x = WORLD.minX - 30 + rnd() * (WORLD.width + 60);
       const z = WORLD.minZ - 30 + rnd() * (WORLD.depth + 60);
       const d = coastDistance(x, z);
-      if (Math.abs(d) < 3.5 || nearWater(x, z)) continue; // the baked grid and the margin differ here; the river and the lake block too (S6)
+      if (Math.abs(d) < 3.5 || nearWater(x, z) || hillHeight(x, z) > MOUNTAIN_BLOCK) continue; // the baked grid and the margin differ here; the river and the lake block too (S6); so does the steep mountain (S9)
       const blocked = v.blockedAt!(x, z, 0);
       expect(blocked).toBe(!isLand(x, z));
       if (blocked) sea++;

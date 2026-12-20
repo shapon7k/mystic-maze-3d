@@ -10,6 +10,7 @@ import { loadCityModel } from './CityModels';
  * AI PLANES of the Airport: they roll along the south edge of the runway, take off to the east, fly a wide circuit over the city,
  * come back from the west, land and roll again, for ever. They are scenery only (no colliders). Two planes, half a lap apart.
  */
+const OLD_AIRPORT: [number, number] = [0, 241]; // the old city's Airport: the path below is drawn around it
 const PATH: [number, number, number][] = [
   [-70, 0, 272], [0, 0, 272], [60, 6, 272], [140, 30, 258], [220, 55, 190], [230, 65, 60], [160, 70, -120],
   [0, 70, -170], [-180, 65, -90], [-240, 50, 100], [-218, 32, 225], [-165, 12, 270], [-110, 1, 272],
@@ -27,6 +28,11 @@ const times: number[] = [0];
   }
 }
 export const AIR_LAP = times[N];
+
+/** Where the Airport stands for a scene: the whole circuit moves with it (`airport` = its model origin; default the old city's). */
+export function airOffset(airport?: { x: number; z: number } | null): [number, number] {
+  return airport ? [airport.x - OLD_AIRPORT[0], airport.z - OLD_AIRPORT[1]] : [0, 0];
+}
 
 export interface AirPose {
   x: number;
@@ -50,9 +56,11 @@ function share(time: number): number {
 }
 
 /** Where an AI plane is `time` seconds after the start of its lap. */
-export function airTrafficPose(time: number): AirPose {
+export function airTrafficPose(time: number, offset: [number, number] = [0, 0]): AirPose {
   const u = Math.min(1, Math.max(0, share(time)));
   const p = curve.getPointAt(u);
+  p.x += offset[0];
+  p.z += offset[1];
   const d = curve.getTangentAt(u);
   const y = Math.max(0, p.y);
   return { x: p.x, y, z: p.z, heading: Math.atan2(-d.x, -d.z), pitch: y > 0.3 ? Math.asin(Math.max(-0.4, Math.min(0.4, d.y))) : 0 };
@@ -63,7 +71,7 @@ export class AirTraffic {
   private time = 0;
   private dead = false;
 
-  constructor(private readonly scene: THREE.Scene, count = 2) {
+  constructor(private readonly scene: THREE.Scene, count = 2, private readonly offset: [number, number] = [0, 0]) {
     for (let n = 0; n < count; n++) {
       const g = new THREE.Group();
       g.name = 'AirTraffic';
@@ -89,8 +97,8 @@ export class AirTraffic {
     this.time += dt;
     this.planes.forEach((g, n) => {
       const at = this.time + (n * AIR_LAP) / this.planes.length;
-      const a = airTrafficPose(at);
-      const b = airTrafficPose(at + 0.5);
+      const a = airTrafficPose(at, this.offset);
+      const b = airTrafficPose(at + 0.5, this.offset);
       const turn = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading)) * 2; // rad/s, left is positive
       g.position.set(a.x, a.y + 0.15, a.z);
       g.rotation.set(a.pitch, a.heading, a.y > 3 ? Math.max(-0.5, Math.min(0.5, turn * 1.5)) : 0);

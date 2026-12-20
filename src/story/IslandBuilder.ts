@@ -22,6 +22,8 @@ import { createIslandTraffic } from './IslandTraffic';
 import { createIslandLife } from './IslandLife';
 import { createIslandNature } from './IslandNature';
 import { createIslandPortBase } from './IslandPortBase';
+import { createIslandAirport } from './IslandAirport';
+import { hillHeight, MOUNTAIN_BLOCK } from '../world/terrain';
 
 /**
  * THE ISLAND (session S2 of Docs/city-map-plan.md): a `Village` for the new 1600 x 1120 m island (src/world/), used when an episode says
@@ -80,6 +82,8 @@ export function buildIsland(): Village {
   group.add(nature.group);
   const portBase = createIslandPortBase(bridges.colliders); // S9: the port yards (containers, cranes) and the military base (fence, gate, buildings)
   group.add(portBase.group);
+  const airport = createIslandAirport(bridges.colliders); // S9: the Airport on its lot (model, colliders, the parked propeller plane)
+  group.add(airport.group);
   const roadMeshes = new Map<string, THREE.Mesh>();
   const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -109,6 +113,7 @@ export function buildIsland(): Village {
   const blockedAt = (x: number, z: number): boolean => {
     if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ) return true;
     if (field.at(x, z) < COAST_MARGIN) return true;
+    if (hillHeight(x, z) > MOUNTAIN_BLOCK) return true; // S9: the steep mountain (roads, the pass and the lots stay at 0 and open)
     return blockedByWater(x, z); // the river and the lake (a bridge deck is fine)
   };
 
@@ -181,7 +186,8 @@ export function buildIsland(): Village {
     group,
     colliders: bridges.colliders,
     bounds: WORLD.maxX,
-    props: { garageCar: own, heli: buildings.specials.heli },
+    props: { garageCar: own, heli: buildings.specials.heli, plane: airport.plane },
+    airport: { x: airport.centre[0], z: airport.centre[1] },
     cityLayout: false,
     heightAt: groundAt,
     blockedAt,
@@ -193,13 +199,13 @@ export function buildIsland(): Village {
     hitPed: (i: number) => life.hit(i),
     setRain: (r: number) => life.setRain(r),
     setQuietZone: (rect) => traffic.setQuiet(rect),
-    map: { roads: [], buildings: [...islandBuildingRects(), ...specialRects(), ...buildings.places.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
+    map: { roads: [], buildings: [...islandBuildingRects(), ...specialRects(), ...buildings.places.rects, ...airport.rects], land: polygons, roadEdges: buildRoadGraph().edges, water: { rivers: [{ points: RIVER_AXIS, width: RIVER_HALF_WIDTH * 2 }], lakes: [{ x: LAKE.x, z: LAKE.z, r: LAKE.radius }] } },
     lamps: (x: number, z: number, r: number) => {
       const out: [number, number][] = [];
       lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
       return out;
     },
-    landmarks: [...SPECIAL_LANDMARKS, ...nature.landmarks, ...portBase.landmarks],
+    landmarks: [...SPECIAL_LANDMARKS, ...nature.landmarks, ...portBase.landmarks, ...airport.landmarks],
     set sfx(fn: ((name: string, volume?: number) => void) | undefined) {
       buildings.specials.setSfx(fn);
     },
@@ -223,6 +229,7 @@ export function buildIsland(): Village {
       buildings.dispose();
       nature.dispose();
       portBase.dispose();
+      airport.dispose();
       bridges.dispose();
       traffic.dispose();
       life.dispose();

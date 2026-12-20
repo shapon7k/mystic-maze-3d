@@ -79,6 +79,8 @@ export interface Village {
   lamps?(x: number, z: number, r: number): [number, number][];
   /** City: an empty zone [minX, minZ, maxX, maxZ] where the scripted traffic is hidden (a street race), or null for none. */
   setQuietZone?(rect: [number, number, number, number] | null): void;
+  /** City scenes: where the Airport's model origin stands (the AI planes fly their circuit around it). Default: the old city's (0, 241). */
+  airport?: { x: number; z: number };
   /** False on the island: the old city's fixed places (corner cash, Courier Depot, race track) are not there yet (OpenWorld skips them). Default true. */
   cityLayout?: boolean;
   /** Open-world scenes: called every frame with the hero's position so chunks near it can be built and far ones freed. */
