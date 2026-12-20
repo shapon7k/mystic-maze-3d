@@ -65,7 +65,7 @@ export default function App() {
   const [cityMode, setCityMode] = useState(false);
   /** Episode id of the mission the player picked (null in free roam). */
   /** A saved game exists: the menu offers Continue. */
-  const [hasSave, setHasSave] = useState<boolean>(() => loadSave() !== null);
+  const [hasSave, setHasSave] = useState<boolean>(() => !islandRequested() && loadSave() !== null); // the island never saves, so Continue is only offered for the old city (?world=city)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => {
     try {
@@ -121,7 +121,7 @@ export default function App() {
 
   /** Writes the running game to the save (nothing happens during a cut-scene or when the director has nothing to save). */
   const saveNow = useCallback(() => {
-    if (lastEpisodeRef.current === ISLAND_EPISODE_ID) return; // the island (flag ?world=island) has other coordinates: it never touches the real save
+    if (lastEpisodeRef.current === ISLAND_EPISODE_ID) return; // the island (the default since S10) has other coordinates: it never touches the old city's save, so an old save is simply ignored (never deleted)
     const dir = engineRef.current?.storyDirector as unknown as SaveApi | null | undefined;
     const s = dir?.captureSave?.();
     if (s) writeSave(s);
@@ -224,7 +224,7 @@ export default function App() {
   /** "Play" / "New Game": a new game from the start (the saved game, if any, is deleted). */
   const handleNewGame = useCallback(() => {
     if (islandRequested()) {
-      handleStartStory(ISLAND_EPISODE_ID); // ?world=island: the new island; the saved city game is left alone
+      handleStartStory(ISLAND_EPISODE_ID); // the island is the default (S10); `?world=city` is the old city. The old city's saved game is left alone
       return;
     }
     clearSave();
@@ -254,7 +254,7 @@ export default function App() {
     setStoryUi(EMPTY_UI);
     setPlace(null);
     setCityMode(false);
-    setHasSave(loadSave() !== null);
+    setHasSave(!islandRequested() && loadSave() !== null);
     setGameState('TITLE');
   }, [saveNow]);
 

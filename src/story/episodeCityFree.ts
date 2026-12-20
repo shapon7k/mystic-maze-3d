@@ -66,7 +66,7 @@ export function cityRoamEpisode(at: Vec2 = GARAGE_START): Episode {
   return cityEpisode(CITY_ROAM_ID, 22, 'CITY · GAME', 'City', 'The open-world city.', at, [...SETUP, { type: 'cam', shot: { kind: 'follow', on: 'hero' } }, ROAM, { type: 'end', text: 'See you!', sub: '' }]);
 }
 
-/** Episode id of the island game (the flag `?world=island`, src/world/flag.ts): free roam on the new island, nothing is saved. */
+/** Episode id of the island game (the default world since S10; `?world=city` is the old city, src/world/flag.ts): free roam on the new island, nothing is saved. */
 export const ISLAND_EPISODE_ID = 'city-island';
 
 /** The island game (session S2: only the surface; places, roads and people come in the next sessions). The hero starts at the Player Home spot. */
