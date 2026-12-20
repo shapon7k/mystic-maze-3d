@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { START, WORLD, RIVER_AXIS, RIVER_HALF_WIDTH, LAKE, coastField, blockedByWater, deckHeightAt, lotOfSite, lotCentre } from '../world';
+import { hillBlocked } from '../world/hillAccess';
 import { buildBridges } from './IslandBridges';
 import type { Village } from './VillageBuilder';
 import { buildGroundCell, cellOf, groundHeight, landPolygons } from './islandGround';
@@ -22,6 +23,7 @@ import { createIslandTraffic } from './IslandTraffic';
 import { createIslandLife } from './IslandLife';
 import { createIslandNature } from './IslandNature';
 import { createIslandPortBase } from './IslandPortBase';
+import { createDebugLots, debugLotsRequested } from './IslandDebugLots';
 
 /**
  * THE ISLAND (session S2 of Docs/city-map-plan.md): a `Village` for the new 1600 x 1120 m island (src/world/), used when an episode says
@@ -31,6 +33,7 @@ import { createIslandPortBase } from './IslandPortBase';
  * hills of the Mountains district (islandGround.ts), the forest (instanced trees per cell), the set pieces (radio tower, lighthouse, beach, buoys:
  * IslandNature.ts) and the port yards (containers, cranes) and the military base (fence, gate, three buildings: IslandPortBase.ts). The old city's
  * fixed places (corner cash, Courier Depot) are off (`cityLayout: false`); the Downtown Circuit street race lies on the new Downtown avenues and is on.
+ * Since S11: the high slopes of the Mountains are blocked (`hillBlocked`, world/hillAccess.ts) and `?debug=lots` draws the building lots.
  *
  * Streaming: the ground is built in 40 m cells in a 7 x 7 square around the hero (at most 2 new cells a frame after the first call) and freed
  * when he moves away, like CityBuilder does. A cell that is only open deep sea is not built at all.
@@ -100,15 +103,22 @@ export function buildIsland(): Village {
   group.add(traffic.group);
   const waypoint = createWaypointBeam(groundAt); // S10: the red beam over the waypoint set on the full map
   group.add(waypoint.group);
+  // S11: `?debug=lots` shows every building lot as a coloured rectangle (IslandDebugLots.ts); off in normal play and in tests (no `location` there)
+  const debugLots = typeof location !== 'undefined' && debugLotsRequested(location.search) ? createDebugLots() : null;
+  if (debugLots) group.add(debugLots.group);
 
   const cells = new Map<string, THREE.Mesh | null>();
   let fx: number = START.x;
   let fz: number = START.z;
 
-  /** The coast test everything uses: true when (x, z) is in the sea or closer than COAST_MARGIN to the shore, or off the world. */
+  /**
+   * The test everything uses (the hero and the cars): true when (x, z) is in the sea or closer than COAST_MARGIN to the shore, or off the world,
+   * in the river or the lake, or on the high slopes of the Mountains (S11).
+   */
   const blockedAt = (x: number, z: number): boolean => {
     if (x < WORLD.minX || x > WORLD.maxX || z < WORLD.minZ || z > WORLD.maxZ) return true;
     if (field.at(x, z) < COAST_MARGIN) return true;
+    if (hillBlocked(x, z)) return true; // the high mountain slopes are not walkable or drivable (the foothills are)
     return blockedByWater(x, z); // the river and the lake (a bridge deck is fine)
   };
 
@@ -227,6 +237,7 @@ export function buildIsland(): Village {
       traffic.dispose();
       life.dispose();
       waypoint.dispose();
+      debugLots?.dispose();
       parts.geometries.forEach((g) => g.dispose());
       parts.materials.forEach((m) => m.dispose());
     },
