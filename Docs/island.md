@@ -16,10 +16,10 @@ The island never writes a save (`App.tsx` `saveNow` returns early for the island
 The minimap (`islandMiniMap.ts`) and the full-screen map (`src/map/`: `WorldMap.tsx`, `mapController.ts`, `mapMarkers.ts`, `mapRender.ts`) draw from the same data, so they always match the 3D world. A waypoint set on the big map shows on the minimap and as a beam in the world.
 
 ## Districts
-Downtown (the old 40 m grid, ring highway), Industrial Area, Port, Airport (reserved, empty), Military Base, Villa District and Hilltop (winding streets), Mountains (hills up to 48 m, walk and fly), Forest, Beach, Lighthouse Island; river with 5 bridges, a lake.
+Downtown (the old 40 m grid, ring highway), Industrial Area, Port, Airport (model on its lot, parked propeller plane, AI planes circle it), Military Base, Villa District and Hilltop (winding streets), Mountains (hills up to 48 m; hero and ground cars are stopped where the hill is over 6 m, `MOUNTAIN_BLOCK`; the helicopter and the plane fly over), Forest, Beach, Lighthouse Island; river with 5 bridges, a lake.
 
 ## Known gaps (end of S10)
-- **No airport on the island**: the airport model and the AI planes still use the old city's coordinates; the Airport and Military lots are reserved (the base itself is built).
+- **Airport (S9 finish)**: the old Airport model sits on the island's `airport` lot (`islandAirportPlan.ts`, `IslandAirport.ts`); the AI planes' circuit is shifted by `Village.airport` (`airOffset`). The Military lot is built by S9.
 - **Gone with the old city**: corner cash, the Courier Depot, the Car Garage, the old airport with the propeller plane and its AI planes' tests, the old missions test. The Downtown Circuit street race is on the island (S5). `garageLayout.ts`, `AirportBuilder.ts` and `cityPlaces.ts` are still in the code (used by CityDirector / Dead Drop / the island places) but no longer built by a city.
 - **Old city removed (S10 B1 done):** `CityBuilder.ts`, `src/world/flag.ts`, the old square big-map in `StoryHUD.tsx`, and the tests `city`, `cityBounds`, `garage`, `airport` are deleted; `openworld`, `lobby`, `cityPlaces`, `school`, `missions` now run on `buildIsland()`. Shared numbers (`CITY`, `CITY_SITES`, `HELI`, `PLANE`) moved to `src/story/cityConstants.ts`. The map markers now include the four service places (Hospital, Police Station, Clothing Store, Safe House).
 - Mountains are not blocked: hero and cars can climb them.
