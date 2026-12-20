@@ -124,17 +124,19 @@ describe('the nature of the island Village (IslandNature.ts)', () => {
     const v = buildIsland();
     expect(v.landmarks!.map((l) => l.id)).toEqual(expect.arrayContaining(['radio', 'lighthouse']));
     for (const name of ['radio tower', 'lighthouse', 'beach props']) expect(v.group.getObjectByName(name), name).toBeTruthy();
-    const base = v.colliders.length;
+    // (the kit buildings of the start area also come and go with the hero, so the count of ALL colliders says nothing: look at the one trunk)
     let spot: { x: number; z: number } | null = null;
+    let tree = { x: 0, z: 0 };
     for (const [cx, cz] of sampledCells()) {
       const t = treesInCell(cx, cz);
-      if (t.length >= 4) { spot = { x: t[0].x + 1, z: t[0].z + 1 }; break; }
+      if (t.length >= 4) { spot = { x: t[0].x + 1, z: t[0].z + 1 }; tree = t[0]; break; }
     }
     expect(spot).not.toBeNull();
+    const trunk = (tx: number, tz: number) => v.colliders.some((c) => tx >= c.minX && tx <= c.maxX && tz >= c.minZ && tz <= c.maxZ && c.maxX - c.minX < 1.5 && c.maxZ - c.minZ < 1.5);
     for (let i = 0; i < 60; i++) v.focus!(spot!.x, spot!.z);
-    expect(v.colliders.length).toBeGreaterThan(base);
+    expect(trunk(tree.x, tree.z)).toBe(true);
     for (let i = 0; i < 60; i++) v.focus!(0, 0);
-    expect(v.colliders.length).toBe(base);
+    expect(trunk(tree.x, tree.z)).toBe(false);
     v.dispose();
   });
 });

@@ -134,6 +134,9 @@ export function craneFootprint(c: Crane): [number, number, number, number] {
   return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
 }
 
+/** A yard gets a crane when the sea is at most this far (m) beyond its nearest side. */
+export const CRANE_SEA_REACH = 150;
+
 function craneFor(lot: Lot, rects: number[][], field: ReturnType<typeof coastField>): Crane | null {
   const [cx, cz] = lotCentre(lot);
   const hw = (lot.x1 - lot.x0) / 2;
@@ -145,7 +148,7 @@ function craneFor(lot: Lot, rects: number[][], field: ReturnType<typeof coastFie
     const d = field.at(ex + s.nx * 20, ez + s.nz * 20); // how near the sea is beyond this side
     if (!best || d < best.d) best = { d, c: { x: ex - s.nx * 2.5, z: ez - s.nz * 2.5, nx: s.nx, nz: s.nz } };
   }
-  if (!best || best.d > 40) return null;
+  if (!best || best.d > CRANE_SEA_REACH) return null; // (the Port district lies about 90 m from the sea, so the reach is generous: the boom points toward the sea)
   const f = craneFootprint(best.c);
   // the legs and the cabin (the part behind and on the edge) must not touch a building
   if (overlaps(rects, f[0], f[2], f[1], f[3], 0) && overlaps(rects, best.c.x - 6, best.c.x + 6, best.c.z - 6, best.c.z + 6, 0)) return null;

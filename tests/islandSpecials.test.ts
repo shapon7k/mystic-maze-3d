@@ -169,7 +169,7 @@ describe('Island specials (S8): the whole island', () => {
   it('the island village has the helicopter, the school and helipad markers, and the specials on the minimap', () => {
     const v = buildIsland();
     expect(v.props?.heli).toBeDefined();
-    expect(v.landmarks!.map((m) => m.id).sort()).toEqual(['helipad', 'school']);
+    expect(v.landmarks!.map((m) => m.id)).toEqual(expect.arrayContaining(['helipad', 'school']));
     expect(v.map!.buildings.length).toBeGreaterThan(specialRects().length);
     v.dispose();
   });

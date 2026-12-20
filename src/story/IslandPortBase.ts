@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { lotCentre } from '../world';
 import { PropBuilder } from './islandProps';
-import { baseLayout, portYards, FENCE_THICK, type Box, type Crane } from './islandPortBase';
+import { baseLayout, portYards, FENCE_THICK, type Box, type Crane } from './islandPortBasePlan';
 
 /**
- * THE PORT YARDS AND THE MILITARY BASE, drawn (session S9): what islandPortBase.ts lists, as merged meshes (the containers, the cranes, the base)
+ * THE PORT YARDS AND THE MILITARY BASE, drawn (session S9): what islandPortBasePlan.ts lists, as merged meshes (the containers, the cranes, the base)
  * built once. Their colliders (the container runs, the crane legs, the fence pieces and the base buildings) join the shared collider array for good:
  * about 60 boxes in all, far from the start, so a hero elsewhere never meets them but the loop over the array stays short.
  */

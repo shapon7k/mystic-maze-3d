@@ -20,7 +20,7 @@ the tools of this session): please add this row and tick the tasks that are done
 - `src/story/islandProps.ts` (`PropBuilder`: boxes, cylinders, cones into one flat-shaded vertex-coloured geometry) and `src/story/IslandNature.ts`: one
   `InstancedMesh` per ground cell for the trees (built and freed with the cell), trunk colliders only within 28 m of the hero (pushed into and spliced out of
   `village.colliders`), the radio tower (blinking beacon), the lighthouse (pulsing lamp), the beach props and 6 bobbing buoys. Map markers: `radio`, `lighthouse`.
-- `src/story/islandPortBase.ts` (pure) and `src/story/IslandPortBase.ts`: container stacks in every Port yard (clear of the warehouses and the shore, merged into
+- `src/story/islandPortBasePlan.ts` (pure; renamed: it clashed with IslandPortBase.ts by case only) and `src/story/IslandPortBase.ts`: container stacks in every Port yard (clear of the warehouses and the shore, merged into
   collider runs), one static gantry crane per yard near the sea, and the military base (fence with a 10 m gate on the side nearest a road, hangar, barracks,
   watchtower). Map markers: `port`, `base`.
 - `IslandBuilder.ts` wires it all in (`nature`, `portBase`: `buildCell` / `freeCell` / `focus` / `update` / `dispose`, `landmarks`).
@@ -39,7 +39,7 @@ the tools of this session): please add this row and tick the tasks that are done
 
 - Each of these tests uses real data and was only written, never run: the thresholds (tree count > 150, umbrellas >= 3, hills top > 8 m, port containers > 20,
   `walls.length === 5`) are guesses from the rules, not from numbers seen. If one fails, look at the number first.
-- `islandPortBase.ts` finds the base gate by `nearestRoad` to the middle of each fence side: if the base road comes in elsewhere the gate may be on the wrong side.
+- `islandPortBasePlan.ts` finds the base gate by `nearestRoad` to the middle of each fence side: if the base road comes in elsewhere the gate may be on the wrong side.
 - `IslandNature` pushes its permanent colliders (tower, lighthouse, lifeguard hut) into `village.colliders` at build time, so exact collider counts in other
   tests may need `>=`.
 - A first version of `IslandPortBase.ts` was pushed truncated (syntax error) and fixed in the next commit; always read the pushed file back.

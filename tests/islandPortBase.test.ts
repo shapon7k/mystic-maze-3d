@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildIsland } from '../src/story/IslandBuilder';
 import { createIslandPortBase } from '../src/story/IslandPortBase';
 import { islandBuildingRects } from '../src/story/islandBuildingPlan';
-import { portYards, baseLayout, craneFootprint, CONTAINER_H, GATE_WIDTH, PORT_BUILDING_CLEAR, PORT_SHORE_CLEAR, type Box } from '../src/story/islandPortBase';
+import { portYards, baseLayout, craneFootprint, CONTAINER_H, GATE_WIDTH, PORT_BUILDING_CLEAR, PORT_SHORE_CLEAR, type Box } from '../src/story/islandPortBasePlan';
 import { coastField } from '../src/world';
 
 const overlap = (a: { x0: number; x1: number; z0: number; z1: number }, b: { x0: number; x1: number; z0: number; z1: number }, m = 0) =>
