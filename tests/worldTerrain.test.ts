@@ -200,10 +200,12 @@ describe('Terrain: height', () => {
   });
 });
 
-describe('Flag ?world=island', () => {
-  it('is off by default and on only for world=island', () => {
-    expect(islandRequested('')).toBe(false);
+describe('Flag ?world= (S10: the island is the default)', () => {
+  it('is on by default and off only for world=city or world=legacy', () => {
+    expect(islandRequested('')).toBe(true);
     expect(islandRequested('?world=city')).toBe(false);
+    expect(islandRequested('?world=legacy')).toBe(false);
+    expect(islandRequested('?x=1&world=city')).toBe(false);
     expect(islandRequested('?x=1&world=island')).toBe(true);
     expect(islandRequested('?world=island')).toBe(true);
   });

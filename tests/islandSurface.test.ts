@@ -19,7 +19,7 @@ function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: numbe
 }
 
 describe('island episode and flag', () => {
-  it('the old city is the default: no world on the City game, the island only on its own episode', () => {
+  it('the City game has no world field (old city, ?world=city); the island has its own episode', () => {
     expect(episodeCityFree.world).toBeUndefined();
     expect(getEpisode('city-free')?.world).toBeUndefined();
     const ep = getEpisode(ISLAND_EPISODE_ID)!;
@@ -30,9 +30,10 @@ describe('island episode and flag', () => {
     expect(ep.beats.some((b) => b.type === 'roam')).toBe(true);
   });
 
-  it('the island is off unless the flag is in the address', () => {
-    expect(islandRequested('')).toBe(false);
+  it('the island is the default; only ?world=city or ?world=legacy bring the old city back', () => {
+    expect(islandRequested('')).toBe(true);
     expect(islandRequested('?world=island')).toBe(true);
+    expect(islandRequested('?world=city')).toBe(false);
   });
 });
 
