@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DOWNTOWN_CIRCUIT, Race, RaceEvent, RacePath } from '../src/story/race';
-import { CITY } from '../src/story/CityBuilder';
+import { CITY } from '../src/story/cityConstants';
 import { AIRPORT } from '../src/story/AirportBuilder';
 
 const S = CITY.spacing;

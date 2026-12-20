@@ -33,7 +33,7 @@
 - **City places:** Hospital, Police Station, Clothing Store, Safe House, My Apartment (`Docs/city-places.md`); **Race:** Downtown Circuit (`Docs/race.md`); **NPC life:** বেঞ্চে বসা, জোড়ায় কথা, বৃষ্টিতে ঘরে (`Docs/npc-life.md`)।
 - **Kit building collision:** পুরো প্লট নয়, মডেলের আসল দেয়াল (`src/story/kitFootprints.ts`, generated: `node tools/kit-footprints.mjs`; `Docs/kit-city.md`)। মডেল বদলালে tool আবার চালাও।
 - **বড় map পরিকল্পনা:** branch `docs/city-map-plan`, ফাইল `Docs/city-map-plan.md` (১০টা work session এ ভাগ করা)। সেই plan এর session ক্রম মেনে কাজ করো, আগের session এর "Handoff" অংশ পড়ে শুরু করো।
-- **Island এখন DEFAULT (S10 B1):** flag ছাড়াই দ্বীপ চালু; পুরোনো শহর পেতে `?world=city` (বা `?world=legacy`)। দ্বীপ কখনো save লেখে না, পুরোনো save মোছা হয় না (`?world=city` তে ফেরে); Continue শুধু পুরোনো শহরে। পুরোনো `CityBuilder` মোছা হয়নি। পুরো বিবরণ ও বাকি কাজ: `Docs/island.md`।
+- **Island এখন DEFAULT (S10 B1):** দ্বীপই একমাত্র world; পুরোনো square শহর (`CityBuilder.ts`, `?world=city` flag, পুরোনো square big-map, Continue/old save) **মুছে ফেলা হয়েছে**। দ্বীপ এখনো save লেখে না, তাই Continue নেই। Shared constant এখন `src/story/cityConstants.ts` এ। পুরো বিবরণ ও বাকি কাজ: `Docs/island.md`।
 - **Island (S1 data + S2 মাটি শেষ):** `?world=island` দিয়ে Play চাপলে নতুন দ্বীপ (`src/story/IslandBuilder.ts`, `islandGround.ts`, `seaPlane.ts`): সমতল মাটি, সাগর, উপকূল আটকায় (হিরো ও গাড়ি), autosave বন্ধ (S10 থেকে flag ছাড়াই এটা default)। বাকি সব (রাস্তা, বাড়ি, মানুষ) পরের session এ।
 - **Island buildings (S8 শেষ):** `?world=island` এ kit বিল্ডিং + ৪টা place + হাতে-গড়া School, হাঁটা-যায় এমন House, Park, Plaza, Tower, Shop, Helipad (হেলিকপ্টার সহ) নিজেদের lot এ (`src/story/islandSpecialParts.ts` pure, `IslandSpecials.ts` streaming)। দ্বীপে Car Garage নেই (lot নেই)। বাকি: citizen বাড়ি, `?debug=lots`, lobby/airport/military lot (S9/S10)। Handoff: `Docs/city-map-plan.md`।
 - **Island data (S1):** `src/world/` (`worldPlan.ts`, `terrain.ts`, `mapCoords.ts`, `flag.ts`): pure data, 3D নয়;  north = -z। `npx tsx tools/plot-world.ts` দিয়ে `Docs/images/world-plot.svg` আঁকা যায়। বিস্তারিত ও পরের session: `Docs/city-map-plan.md` section 9 ও শেষের Handoff।
@@ -41,7 +41,7 @@
 
 ## প্রজেক্ট
 - নাম: **Mystic Maze 3D / Block City Rush**: React + Three.js + Vite + Tailwind, Capacitor দিয়ে Android। `main` = City open-world (আগের Minecraft-style story mode `minecraft-story` branch এ)।
-- Episode data-driven (`src/story/*.ts`), City scene: `CityBuilder.ts`, কিছু helper `VillageBuilder.ts` এ।
+- Episode data-driven (`src/story/*.ts`), City scene: `IslandBuilder.ts` (`src/world/` data), কিছু helper `VillageBuilder.ts` এ।
 - বিস্তারিত: `README.md`, `Docs/`, `Docs/audio.md`।
 
 ## নতুন session এ কী করবে

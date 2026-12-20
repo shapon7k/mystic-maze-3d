@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { OpenWorld, WorldUi } from '../src/story/OpenWorld';
-import { buildCity } from '../src/story/CityBuilder';
+import { buildIsland } from '../src/story/IslandBuilder';
 
 function setup() {
   const scene = new THREE.Scene();
-  const city = buildCity();
+  const city = buildIsland();
   scene.add(city.group);
   const toasts: string[] = [];
   let ui: WorldUi | null = null;
@@ -23,7 +23,7 @@ describe('Open world systems', () => {
   it('exposes traffic and pedestrians and lets a traffic car be jacked', () => {
     const { city, w } = setup();
     city.update(1);
-    expect(city.traffic!().length).toBe(12);
+    expect(city.traffic!().length).toBe(14); // TRAFFIC_COUNT of the island
     expect(new Set(city.traffic!().map((c) => c.style)).size).toBeGreaterThan(1);
     const c = city.traffic!()[0];
     const i = w.nearTraffic(c.x, c.z, 1);
@@ -66,22 +66,6 @@ describe('Open world systems', () => {
     (w as unknown as { spawnCd: number }).spawnCd = 1e9;
     run(11, { x: 0, z: 0 }, 5);
     expect(w.stars).toBe(0);
-  });
-
-  it('cash bills and the depot delivery job pay money', () => {
-    const { w, run, toasts } = setup();
-    const bills = (w as unknown as { bills: { x: number; z: number; value: number }[] }).bills;
-    expect(bills.length).toBeGreaterThan(10);
-    run(0.1, { x: bills[0].x, z: bills[0].z }, null);
-    expect(w.cash).toBe(bills[0].value);
-    run(0.1, { x: -160, z: 0 }, null); // the Courier Depot
-    expect(toasts.some((t) => t.startsWith('Delivery'))).toBe(true);
-    const goal = w.goals()[0];
-    expect(goal).toBeTruthy();
-    const before = w.cash;
-    run(0.1, { x: goal.x, z: goal.z }, null);
-    expect(w.cash).toBeGreaterThan(before + 100);
-    expect(w.goals().length).toBe(0);
   });
 
   it('rain comes and goes', () => {

@@ -84,39 +84,8 @@ describe('NPC life script', () => {
   });
 });
 
-import { buildCity } from '../src/story/CityBuilder';
 import { PLACES as P } from '../src/story/npcLife';
 
-describe('the pedestrians of the City follow the script', () => {
-  it('at 12:00 Mia stands at the Courier Depot, at 03:00 she is indoors; the same hour always gives the same place', () => {
-    const v = buildCity();
-    const mia = CITIZENS.findIndex((c) => c.id === 'mia');
-    const at = (hour: number) => {
-      v.setHour?.(hour);
-      v.focus?.(P.depot.x, P.depot.z);
-      v.update(100);
-      return v.peds!()[mia];
-    };
-    const noon = at(12);
-    expect(noon.live).toBe(true);
-    expect(Math.hypot(noon.x - P.depot.x, noon.z - P.depot.z)).toBeLessThan(0.01);
-    const again = at(12);
-    expect([again.x, again.z]).toEqual([noon.x, noon.z]);
-    // (the pedestrian list only marks "live" by alive and on the map: indoors is the life script's `visible`, so look at where she is placed)
-    const night = at(3);
-    expect(Math.hypot(night.x - HOMES_MIA.x, night.z - HOMES_MIA.z)).toBeLessThan(0.01);
-  });
-
-  it('a citizen who is indoors cannot be hit, hailed or counted: he is not live', () => {
-    const v = buildCity();
-    v.setHour?.(3);
-    v.focus?.(0, 0);
-    v.update(50);
-    const live = v.peds!().filter((p) => p.live).length;
-    // at 03:00 only the night guard and the two Dogs are out
-    expect(live).toBeLessThanOrEqual(3);
-  });
-});
 const HOMES_MIA = HOMES.mia;
 
 import { spotsAt, shelterRoute, alongRoute, RAIN_PACE, GROUP_GAP } from '../src/story/npcLife';
@@ -187,23 +156,4 @@ describe('sitting, talking and the rain', () => {
     }
   });
 
-  it('in the City, the rain sends the citizens indoors and the sun brings them out again', () => {
-    const v = buildCity();
-    v.setHour?.(12);
-    v.focus?.(0, 0);
-    v.setRain?.(0);
-    for (let t = 1; t < 5; t += 0.1) v.update(t);
-    const outBefore = v.peds!().filter((p) => p.live).length;
-    expect(outBefore).toBeGreaterThan(4);
-    v.setRain?.(0.8);
-    for (let t = 5; t < 125; t += 0.1) v.update(t);
-    expect(v.peds!().filter((p) => p.live).length).toBe(0);
-    v.setRain?.(0);
-    // dry for 10 s and the hero is not close to any of them: they come out again
-    v.focus?.(-250, 250);
-    for (let t = 125; t < 150; t += 0.1) v.update(t);
-    v.focus?.(0, 0);
-    for (let t = 150; t < 153; t += 0.1) v.update(t);
-    expect(v.peds!().filter((p) => p.live).length).toBeGreaterThan(4);
-  });
 });

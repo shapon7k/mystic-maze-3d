@@ -1,9 +1,9 @@
 # The island (the default world since S10)
 
-The game now starts on a 1600 x 1120 m island (40 x 28 cells of 40 m, north = -z). The old square city is still in the code as a **legacy world**: add `?world=city` (or `?world=legacy`) to the address to play it. `?world=island` still works and means the island. The flag is `islandRequested()` in `src/world/flag.ts`.
+The game now starts on a 1600 x 1120 m island (40 x 28 cells of 40 m, north = -z). The old square city and its flag (`?world=city`, `src/world/flag.ts`) were **removed** (S10 B1 finished): the island is the only world. `?world=...` in the address is ignored.
 
 ## Saves
-The island never writes a save (`App.tsx` `saveNow` returns early for the island episode), so an old city save is neither used nor deleted: it comes back with `?world=city`. The menu offers Continue only for the old city.
+The island never writes a save (`App.tsx` `saveNow` returns early for the island episode), so the menu has no Continue; an old city save in localStorage is simply ignored. `src/game/saveGame.ts` stays for the Dead Drop resume and its tests.
 
 ## How it is built: one data plan, everything is drawn from it
 `src/world/` is pure data (no three.js), tested without a renderer:
@@ -20,8 +20,8 @@ Downtown (the old 40 m grid, ring highway), Industrial Area, Port, Airport (rese
 
 ## Known gaps (end of S10)
 - **No airport on the island**: the airport model and the AI planes still use the old city's coordinates; the Airport and Military lots are reserved (the base itself is built).
-- **Part of the old city's gameplay is not on the island**: corner cash and the Courier Depot are off (`cityLayout: false`); they only exist with `?world=city`. The Downtown Circuit street race is on the island (S5).
-- **Old city code is NOT deleted** (`CityBuilder.ts` and its tests stay, behind the flag); removing it is a separate, bigger step.
+- **Gone with the old city**: corner cash, the Courier Depot, the Car Garage, the old airport with the propeller plane and its AI planes' tests, the old missions test. The Downtown Circuit street race is on the island (S5). `garageLayout.ts`, `AirportBuilder.ts` and `cityPlaces.ts` are still in the code (used by CityDirector / Dead Drop / the island places) but no longer built by a city.
+- **Old city removed (S10 B1 done):** `CityBuilder.ts`, `src/world/flag.ts`, the old square big-map in `StoryHUD.tsx`, and the tests `city`, `cityBounds`, `garage`, `airport` are deleted; `openworld`, `lobby`, `cityPlaces`, `school`, `missions` now run on `buildIsland()`. Shared numbers (`CITY`, `CITY_SITES`, `HELI`, `PLANE`) moved to `src/story/cityConstants.ts`. The map markers now include the four service places (Hospital, Police Station, Clothing Store, Safe House).
 - Mountains are not blocked: hero and cars can climb them.
 - The old Car Garage has no lot on the island (it overlapped the Villa main street).
 - Citizens have no homes and workplaces yet (they just walk the sidewalks).

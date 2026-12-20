@@ -6,7 +6,7 @@ import {
 } from '../src/world';
 import { PLACES, placeEntry } from '../src/story/cityPlaces';
 import { GARAGE } from '../src/story/garageLayout';
-import { CITY_SITES, HELI } from '../src/story/CityBuilder';
+import { CITY_SITES, HELI } from '../src/story/cityConstants';
 import { SCHOOL } from '../src/story/SchoolBuilder';
 
 const g = buildRoadGraph();

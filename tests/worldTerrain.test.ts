@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   waterBedDepth,
   BEACH_BAND, DISTRICT_CENTRE, ISLAND, LIGHTHOUSE_ISLET, START, WORLD, ZONES, ZONE_RECTS, coastDistance, coastField, districtCentre, heightAt, hillHeight, isLand,
-  seeded, zoneAt, fromPicture, islandRequested, type Zone,
+  seeded, zoneAt, fromPicture, type Zone,
 } from '../src/world';
 
 const FINGERPRINT = 6859;
@@ -197,16 +197,5 @@ describe('Terrain: height', () => {
     // the shore itself is 0.4 m below the flat land, the open sea is deeper
     const [x, z] = districtCentre('sea');
     expect(heightAt(x, z)).toBeLessThan(-1);
-  });
-});
-
-describe('Flag ?world= (S10: the island is the default)', () => {
-  it('is on by default and off only for world=city or world=legacy', () => {
-    expect(islandRequested('')).toBe(true);
-    expect(islandRequested('?world=city')).toBe(false);
-    expect(islandRequested('?world=legacy')).toBe(false);
-    expect(islandRequested('?x=1&world=city')).toBe(false);
-    expect(islandRequested('?x=1&world=island')).toBe(true);
-    expect(islandRequested('?world=island')).toBe(true);
   });
 });

@@ -15,7 +15,8 @@ import {
   usePlace,
   type PlaceCtx,
 } from '../src/story/cityPlaces';
-import { buildCity, CITY_SITES, HELI, CITY } from '../src/story/CityBuilder';
+import { buildIsland } from '../src/story/IslandBuilder';
+import { CITY_SITES, HELI, CITY } from '../src/story/cityConstants';
 import { SCHOOL } from '../src/story/SchoolBuilder';
 import { GARAGE } from '../src/story/garageLayout';
 import { CityDirector, type CityCallbacks, type PlaceUi } from '../src/story/CityDirector';
@@ -137,7 +138,7 @@ describe('City places: what they do', () => {
 
 describe('City places: in the City', () => {
   it('each place is built solid on its own block, without a random building on it', () => {
-    const city = buildCity();
+    const city = buildIsland();
     for (const p of PLACES) {
       const [ex, ez] = placeEntry(p);
       for (let n = 0; n < 60; n++) city.focus!(ex, ez);
@@ -155,8 +156,8 @@ describe('City places: in the City', () => {
   });
 
   it('the places are on the minimap', () => {
-    const city = buildCity();
-    for (const p of PLACES) {
+    const city = buildIsland();
+    for (const p of PLACES.filter((q) => q.id !== 'lobby')) { // My Apartment has no lot on the island yet
       const l = city.landmarks!.find((m) => m.id === p.id);
       expect(l, p.id).toBeTruthy();
       expect(l!.label).toBe(p.label);

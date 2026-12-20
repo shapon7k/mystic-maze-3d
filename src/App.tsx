@@ -8,9 +8,8 @@ import { GameEngine } from './game/GameEngine';
 import { getHeroModel, nextHeroModel, saveHeroModel } from './story/heroChoice';
 import { AudioManager } from './game/AudioManager';
 import { GameState, GameSettings } from './types/game';
-import { clearSave, loadSave, resumeEpisode, SavedGame, writeSave } from './game/saveGame';
+import { SavedGame, writeSave } from './game/saveGame';
 import { MenuFlow } from './components/MenuFlow';
-import { islandRequested } from './world';
 import { ISLAND_EPISODE_ID } from './story/episodeCityFree';
 import { StoryHUD, StoryUiState } from './components/StoryHUD';
 import { PlaceButton } from './components/PlaceButton';
@@ -21,7 +20,6 @@ import type { LobbyStage } from './story/LobbyStage';
 import type { StoryCallbacks } from './story/StoryDirector';
 import type { CityCallbacks, PlaceUi } from './story/CityDirector';
 import { getEpisode } from './story/episodes';
-import { CITY_ROAM_ID } from './story/episodeCityFree';
 import { DEAD_DROP_ID } from './story/episodeDeadDrop';
 import type { Episode } from './story/types';
 
@@ -65,7 +63,7 @@ export default function App() {
   const [cityMode, setCityMode] = useState(false);
   /** Episode id of the mission the player picked (null in free roam). */
   /** A saved game exists: the menu offers Continue. */
-  const [hasSave, setHasSave] = useState<boolean>(() => !islandRequested() && loadSave() !== null); // the island never saves, so Continue is only offered for the old city (?world=city)
+  const hasSave = false; // the island does not save yet, so the menu offers no Continue (the old square city and its save were removed in S10 B1)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => {
     try {
@@ -221,31 +219,9 @@ export default function App() {
     setGameState('GAME');
   }, [handleOpenLobby]);
 
-  /** "Play" / "New Game": a new game from the start (the saved game, if any, is deleted). */
-  const handleNewGame = useCallback(() => {
-    if (islandRequested()) {
-      handleStartStory(ISLAND_EPISODE_ID); // the island is the default (S10); `?world=city` is the old city. The old city's saved game is left alone
-      return;
-    }
-    clearSave();
-    setHasSave(false);
-    handleStartStory('city-free');
-  }, [handleStartStory]);
-
-  /** "Continue": free roam standing where the player stopped, with his time of day, cash, stars and car (CityDirector.queueSave puts them back). */
-  const handleContinue = useCallback(() => {
-    if (islandRequested()) {
-      handleStartStory(ISLAND_EPISODE_ID);
-      return;
-    }
-    const saved = loadSave();
-    if (!saved) {
-      handleStartStory('city-free');
-      return;
-    }
-    handleStartStory(CITY_ROAM_ID, resumeEpisode(saved));
-    (engineRef.current?.storyDirector as unknown as SaveApi | null | undefined)?.queueSave?.(saved);
-  }, [handleStartStory]);
+  /** "Play" / "New Game" / "Continue": the island, from the start. */
+  const handleNewGame = useCallback(() => handleStartStory(ISLAND_EPISODE_ID), [handleStartStory]);
+  const handleContinue = handleNewGame;
 
   const handleExitStory = useCallback(() => {
     audioManagerRef.current?.playUIClick();
@@ -254,7 +230,6 @@ export default function App() {
     setStoryUi(EMPTY_UI);
     setPlace(null);
     setCityMode(false);
-    setHasSave(!islandRequested() && loadSave() !== null);
     setGameState('TITLE');
   }, [saveNow]);
 

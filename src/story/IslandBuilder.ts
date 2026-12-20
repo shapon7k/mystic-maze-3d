@@ -51,10 +51,14 @@ export const ROAD_SOURCE: RoadSource = {
   roadsInCell: (cx, cz) => roadsInCell(cx + WORLD.minX / WORLD.cell, cz + WORLD.minZ / WORLD.cell),
 };
 
-/** The island's map markers of the hand-built places (the others are the four service places and the Downtown Circuit). */
+/** The island's map markers of the hand-built places (the four service places are marked too; the Downtown Circuit marker comes from OpenWorld). */
 const SPECIAL_LANDMARKS = [
   { id: 'school', label: 'School', site: 'school', icon: '\u{1F3EB}' },
   { id: 'helipad', label: 'Helipad', site: 'helipad', icon: '\u{1F681}' },
+  { id: 'hospital', label: 'Hospital', site: 'hospital', icon: '\u{1F3E5}' },
+  { id: 'police', label: 'Police Station', site: 'police', icon: '\u{1F693}' },
+  { id: 'clothes', label: 'Clothing Store', site: 'clothes', icon: '\u{1F455}' },
+  { id: 'safehouse', label: 'Safe House', site: 'safehouse', icon: '\u{1F3E0}' },
 ].flatMap((l) => {
   const lot = lotOfSite(l.site);
   if (!lot) return [];

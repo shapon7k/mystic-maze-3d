@@ -1,6 +1,6 @@
 # Mystic Maze 3D: City
 
-An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vite + Tailwind 4 + Capacitor). **Since session S10 the game starts on a 1600 x 1120 m island** ([Docs/island.md](Docs/island.md)); the old square city below is the legacy world (`?world=city`). The old city: a 576 m city streamed in 40 m road cells, with Low Poly City Kit buildings, traffic, pedestrians, police, walk-in houses, a school, a car garage, a helipad and a minimap.
+An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vite + Tailwind 4 + Capacitor). **Since session S10 the game starts on a 1600 x 1120 m island** ([Docs/island.md](Docs/island.md)); the old square city was **removed** in S10 B1 (its description below is history). The old city: a 576 m city streamed in 40 m road cells, with Low Poly City Kit buildings, traffic, pedestrians, police, walk-in houses, a school, a car garage, a helipad and a minimap.
 
 > The previous **Minecraft-style story mode** (The Lost Princess, forest / castle / tower / temple / realm maps ...) is kept on the `minecraft-story` branch. The original procedural labyrinth is on `feature/maze`. Docs that describe only that old mode are listed under *Legacy* below.
 
@@ -39,7 +39,7 @@ An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vi
 
 ## Code map
 
-- `src/story/CityBuilder.ts`: the city (chunk streaming, roads, buildings, traffic, pedestrians, houses, doors, helipad). `SchoolBuilder.ts`: school. `HouseInterior.ts`: walk-in house (doorway, furniture, stairs, first floor).
+- `src/story/IslandBuilder.ts` (+ `src/world/`): the island world (cell streaming, roads, buildings, traffic, citizens, nature, port, base). `cityConstants.ts`: the 40 m street-grid numbers. `SchoolBuilder.ts`: school. `HouseInterior.ts`: walk-in house (doorway, furniture, stairs, first floor).
 - `src/story/CityDirector.ts` (extends `StoryDirector.ts`): the game loop, camera, walking / running, driving, minimap data. `episodeCityFree.ts`: the episode (no story: straight to `roam`, free roam).
 - `src/story/OpenWorld.ts`: wanted stars, police, cash, delivery job, rain.
 - `src/story/CityModels.ts`: loads the glTF models (house, door, helicopter, BMW, Lambo, garage); `CarModels.ts`: procedural fallback cars; `HumanModel.ts`: the animated human.

@@ -383,7 +383,7 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
   - [x] A1. `mapRender.ts`: sea, land, zone colours, roads by class (from S3), later bridges and water (S6), buildings from lots (S7/S8), zone labels, drawn once into an offscreen canvas (at most 2048 x 1434) and reused while panning.
   - [x] A2. UI: dark overlay, pan (mouse, touch), zoom (wheel, pinch), compass N, legend, scale bar, close button and ESC, selected-place panel, waypoint set/remove, live player arrow; markers for places, landmarks, missions, helipad, waypoint (legend of the reference).
   - [x] A3. Waypoint on the minimap and a beam in the world; opens from the HUD button.
-  - [ ] B1. Integration: `?world=island` becomes the default; old save positions reset to the start (section 6, point 5); the old `CityBuilder` grid world and its tests removed or moved behind a legacy flag.
+  - [x] B1. Integration: the island is the only world (default, then the flag and the old `CityBuilder` grid city, old big map, Continue and the legacy-only tests removed, 2026-12-20); no old save is read.
   - [ ] B2. Performance pass against section 5 on the island (draw calls, triangles, memory); fix the worst offenders.
   - [ ] B3. Docs: README, `AI_CONTEXT.md`, `Docs/game-plan.md`, this file ticked, a new `Docs/island.md` describing the final world.
 - **Done when:** map tests (coordinate round trip, marker placement, waypoint toggle, pan and zoom limits); a screenshot of the map matching the reference layout; the full test suite, `tsc` and `vite build` green with the island as the default; the owner has tried it on the phone (say clearly if not).

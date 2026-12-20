@@ -6,7 +6,6 @@
 export * from './worldPlan';
 export * from './terrain';
 export * from './mapCoords';
-export * from './flag';
 export * from './water';
 export * from './roadLayout';
 export * from './roadGraph';
