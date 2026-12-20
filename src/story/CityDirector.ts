@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { StoryDirector, type StoryOptions } from './StoryDirector';
 import type { Episode } from './types';
-import { AirTraffic } from './AirTraffic';
+import { AirTraffic, airOffset } from './AirTraffic';
 import { GARAGE_CAMS, insideGarage, pickGarageCam } from './garageLayout';
 import { findHouseAt, houseCams, HOUSE_UPPER_RISE, pickRoomCam, RoomCam } from './HouseInterior';
 import type { SavedGame } from '../game/saveGame';
@@ -375,7 +375,8 @@ export class CityDirector extends StoryDirector {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = this as any;
     if (d.episode.scene !== 'city') return;
-    if (!this.airTraffic) this.airTraffic = new AirTraffic(this.scene);
+    // the AI planes fly their circuit around the Airport of the world in use (the island's stands elsewhere than the old city's)
+    if (!this.airTraffic) this.airTraffic = new AirTraffic(this.scene, 2, airOffset(d.village?.airport));
     this.airTraffic.update(dt);
   }
 

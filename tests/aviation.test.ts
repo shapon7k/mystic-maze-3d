@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { airTrafficPose, AIR_LAP } from '../src/story/AirTraffic';
 import { CityDirector } from '../src/story/CityDirector';
 import { getEpisode } from '../src/story/episodes';
-import { CITY } from '../src/story/CityBuilder';
+import { CITY } from '../src/story/cityConstants';
 
 describe('Airport: AI planes', () => {
   it('roll on the ground, climb high over the city and stay inside the map', () => {

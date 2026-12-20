@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { createCar, CarParts, CarStyle } from './CarModels';
 import { Village } from './VillageBuilder';
-import { CITY } from './CityBuilder';
+import { CITY } from './cityConstants';
 import { DOWNTOWN_CIRCUIT, Race } from './race';
 import { buildRaceDecor, RaceDecor } from './raceTrack';
+import { nearestRoad, pointOnEdge } from '../world/roadGraph';
 
 /** GTA-style systems for the free-roam City: wanted stars + police, cash, cash pickups, the Courier Depot delivery job, the Downtown Circuit street race and rain. */
 
@@ -58,10 +59,15 @@ export class OpenWorld {
   readonly race = new Race(DOWNTOWN_CIRCUIT);
   /** Best race time of this session (seconds), or null. */
   bestRace: number | null = null;
-  readonly landmarks = [
-    { id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' },
-    { id: 'race', label: DOWNTOWN_CIRCUIT.title, x: DOWNTOWN_CIRCUIT.corners[0][0], z: DOWNTOWN_CIRCUIT.corners[0][1], icon: '\u{1F3C1}' },
-  ];
+  /** Minimap landmarks of the world systems: the Courier Depot (old city only) and the Downtown Circuit (wherever its loop lies on open ground). */
+  readonly landmarks: { id: string; label: string; x: number; z: number; icon: string }[];
+  /** False on the island (`Village.cityLayout === false`): the old city's corner cash and depot (and its delivery job) do not exist there yet. */
+  private readonly cityLayout: boolean;
+  /**
+   * The Downtown Circuit exists where the whole loop lies on open ground: always in the old city, and on the island (S5), whose Downtown avenues
+   * are on the same lines (multiples of 40 m), so the circuit is on real roads there too.
+   */
+  private readonly raceOk: boolean;
 
   private t = 0;
   private seed = 12345;
@@ -95,6 +101,12 @@ export class OpenWorld {
 
   constructor(private readonly scene: THREE.Scene, private readonly village: Village, private readonly hooks: WorldHooks) {
     scene.add(this.root);
+    this.cityLayout = village.cityLayout !== false;
+    this.raceOk = this.cityLayout || DOWNTOWN_CIRCUIT.corners.every(([x, z]) => village.blockedAt?.(x, z, 0) === false);
+    this.landmarks = [
+      ...(this.cityLayout ? [{ id: 'depot', label: 'Courier Depot', x: DEPOT[0], z: DEPOT[1], icon: '\u{1F4E6}' }] : []),
+      ...(this.raceOk ? [{ id: 'race', label: DOWNTOWN_CIRCUIT.title, x: DOWNTOWN_CIRCUIT.corners[0][0], z: DOWNTOWN_CIRCUIT.corners[0][1], icon: '\u{1F3C1}' }] : []),
+    ];
     // police cars (5 in the pool, shown only while wanted)
     for (let i = 0; i < 5; i++) {
       const parts = createCar(0x1c3f95, 'sedan');
@@ -127,6 +139,7 @@ export class OpenWorld {
     this.extraMats.push(billMat);
     for (let i = -G + 1; i < G; i++) {
       for (let j = -G + 1; j < G; j++) {
+        if (!this.cityLayout) break; // (no corner cash on the island yet)
         if ((((i * 7 + j * 13) % 5) + 5) % 5 !== 0) continue;
         const mesh = new THREE.Mesh(billGeo, billMat);
         const x = S * i + H + 1.6;
@@ -163,6 +176,11 @@ export class OpenWorld {
     this.raceStart.position.set(this.race.start.x, 0, this.race.start.z);
     this.raceBeacon = marker(0x35e08a, DOWNTOWN_CIRCUIT.ring);
     this.raceBeacon.visible = false;
+    if (!this.cityLayout) this.depot.visible = false;
+    if (!this.raceOk) {
+      this.raceStart.visible = false;
+      this.raceDecor.group.visible = false;
+    }
     for (const r of DOWNTOWN_CIRCUIT.rivals) {
       const parts = createCar(r.color, r.style);
       parts.group.visible = false;
@@ -308,8 +326,8 @@ export class OpenWorld {
     this.updateBills(dt, hero);
     if (!airborne) this.updatePeds(hero, car);
     this.updatePolice(dt, hero, airborne ? 99 : car);
-    this.updateRace(dt, hero, car !== null && !airborne);
-    this.updateJob(dt, hero);
+    if (this.raceOk) this.updateRace(dt, hero, car !== null && !airborne);
+    if (this.cityLayout) this.updateJob(dt, hero);
     this.updateRain(dt, hero);
     this.uiT -= dt;
     if (this.uiT <= 0) {
@@ -362,10 +380,18 @@ export class OpenWorld {
     const b = this.village.bounds - 10;
     x = Math.max(-b, Math.min(b, x));
     z = Math.max(-b, Math.min(b, z));
-    const rx = Math.round(x / S) * S;
-    const rz = Math.round(z / S) * S;
-    if (Math.abs(x - rx) < Math.abs(z - rz)) x = rx;
-    else z = rz;
+    if (this.cityLayout) {
+      const rx = Math.round(x / S) * S;
+      const rz = Math.round(z / S) * S;
+      if (Math.abs(x - rx) < Math.abs(z - rz)) x = rx;
+      else z = rz;
+    } else {
+      // the island: the police start on the nearest road of the road graph (never in the sea)
+      const r = nearestRoad(x, z);
+      const p = pointOnEdge(r.edge, r.t);
+      x = p.x;
+      z = p.z;
+    }
     c.x = x;
     c.z = z;
     c.h = Math.atan2(-(hero.x - x), -(hero.z - z));
@@ -410,6 +436,12 @@ export class OpenWorld {
           c.x = nx + (ddx / dd) * 1.4;
           c.z = nz + (ddz / dd) * 1.4;
         }
+      }
+      // the island: a police car does not drive into the sea or the river (it stops, and is soon put back on a road)
+      if (this.village.blockedAt?.(c.x, c.z, 0)) {
+        c.x = px;
+        c.z = pz;
+        c.v *= 0.3;
       }
       c.stuck = Math.hypot(c.x - px, c.z - pz) < 0.3 * c.v * dt && c.v > 4 ? c.stuck + dt : Math.max(0, c.stuck - dt);
       if (c.stuck > 1.6 || d > 150) this.spawnCop(c, hero);

@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
-import { Village } from './VillageBuilder';
-import { buildCity } from './CityBuilder';
+import { Village, type MapWater } from './VillageBuilder';
+import { buildIsland } from './IslandBuilder';
+import type { RoadEdge } from '../world/worldPlan';
 import { Moon } from './Moon';
 import { Body, createMob, isQuadMob } from './Mobs';
 import { getHeroModel, HERO_MODELS } from './heroChoice';
@@ -58,6 +59,12 @@ export interface MapUi {
   bounds: number;
   roads: number[][];
   buildings: number[][];
+  /** The island: land outlines in world metres (the sea is painted around them). */
+  land?: [number, number][][];
+  /** The island: road edges for the minimap. */
+  roadEdges?: readonly RoadEdge[];
+  /** The island: river and lakes for the minimap. */
+  water?: MapWater;
   x: number;
   z: number;
   /** Heading as used by the scene (forward = (-sin h, -cos h)). */
@@ -289,8 +296,7 @@ export class StoryDirector {
     this.moon = new Moon(episode.moonPhase ?? 0.5);
     this.scene.add(this.moon.sprite);
 
-    this.village =
-      buildCity();
+    this.village = buildIsland();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));
@@ -1725,6 +1731,9 @@ export class StoryDirector {
         bounds: this.village.bounds,
         roads: layout.roads,
         buildings: layout.buildings,
+        land: this.village.map?.land,
+        roadEdges: this.village.map?.roadEdges,
+        water: this.village.map?.water,
         x: cx,
         z: cz,
         heading: h,
@@ -1832,6 +1841,8 @@ export class StoryDirector {
         alt = Math.max(0, Math.min(HELI_CEILING, alt + climb * dt));
         if (this.landCmd && alt <= 0) this.landCmd = false;
       }
+      const bx0 = cx;
+      const bz0 = cz;
       cx += -Math.sin(h) * speed * dt;
       cz += -Math.cos(h) * speed * dt;
       const b = this.village.bounds - 1.5;
@@ -1844,6 +1855,17 @@ export class StoryDirector {
       fake.z = cz;
       const low = !air || alt < (plane ? 14 : 8); // above the rooftops nothing blocks the helicopter / plane
       if (low) this.pushOut(fake, plane ? 2.2 : air ? 3 : 1.35);
+      // the island: a car on the ground cannot enter the sea (it stops at the shore; the helicopter and the plane fly over it)
+      const seaBlock = this.village.blockedAt;
+      if (!air && seaBlock && seaBlock.call(this.village, fake.x, fake.z, 0)) {
+        fake.x = bx0;
+        fake.z = bz0;
+        speed *= 0.4;
+        if (bumpCd <= 0) {
+          this.cb.onSfx?.('hit_sound', 0.4);
+          bumpCd = 0.6;
+        }
+      }
       cx = fake.x;
       cz = fake.z;
       for (const m of low && !air ? this.village.movers?.() ?? [] : []) {
@@ -1867,8 +1889,18 @@ export class StoryDirector {
           bumpCd = 0.6;
         }
       }
-      car.position.set(cx, alt, cz);
+      // a ground vehicle follows the ground of the island (bridge ramps and decks); the old city has no heightAt and stays at 0
+      const hAt = !air ? this.village.heightAt : undefined;
+      car.position.set(cx, alt + (hAt ? hAt.call(this.village, cx, cz) : 0), cz);
       car.rotation.y = h;
+      if (hAt) {
+        // the nose follows the slope (the car is 2.4 m long between the axles; its front is toward -z of the car)
+        const fx = -Math.sin(h) * 1.2;
+        const fz = -Math.cos(h) * 1.2;
+        const slope = (hAt.call(this.village, cx + fx, cz + fz) - hAt.call(this.village, cx - fx, cz - fz)) / 2.4;
+        car.rotation.order = 'YXZ';
+        car.rotation.x = Math.atan(slope);
+      }
       if (plane) {
         // the nose follows the climb, the wings bank into the turn (only in the air), the propeller spins faster with the throttle
         car.rotation.x = alt > 0.3 ? -climbRate * 0.03 : 0;
@@ -2690,6 +2722,9 @@ export class StoryDirector {
       bounds: this.village.bounds,
       roads: this.village.map.roads,
       buildings: this.village.map.buildings,
+      land: this.village.map.land,
+      roadEdges: this.village.map.roadEdges,
+      water: this.village.map.water,
       x: hero.x,
       z: hero.z,
       heading: this.yaw,

@@ -6,7 +6,8 @@ import { provideHumanTemplate, type HumanModelKind } from '../src/story/HumanMod
 import { LobbyStage } from '../src/story/LobbyStage';
 import { CityDirector } from '../src/story/CityDirector';
 import { cityRoamEpisode } from '../src/story/episodeCityFree';
-import { buildCity } from '../src/story/CityBuilder';
+import { buildIsland } from '../src/story/IslandBuilder';
+import { ISLAND_CAR } from '../src/story/islandPlan';
 import { GARAGE } from '../src/story/garageLayout';
 import { saveHeroModel } from '../src/story/heroChoice';
 import { setCarChoice, setHeroLook } from '../src/story/profile';
@@ -152,21 +153,21 @@ describe('Lobby', () => {
 
     it('the garage car is the chosen style and paint (the blue sedan by default)', () => {
       store.clear();
-      const def = buildCity().props.garageCar;
+      const def = buildIsland().props.garageCar;
       expect(def.userData.carStyle).toBe('sedan');
       expect(def.userData.carColor).toBe(0x2f6fe0);
       setCarChoice({ style: 'pickup', color: 0xe07a2e });
-      const city = buildCity();
+      const city = buildIsland();
       expect(city.props.garageCar.userData.carStyle).toBe('pickup');
       expect(city.props.garageCar.userData.carColor).toBe(0xe07a2e);
-      expect(city.props.garageCar.position.x).toBeCloseTo(GARAGE.car[0], 6);
+      expect(city.props.garageCar.position.x).toBeCloseTo(ISLAND_CAR.at[0], 6);
     });
 
     it('getting into the garage car drives the chosen style, with that style\'s own speed', () => {
       store.clear();
       setCarChoice({ style: 'sports', color: 0xd33a3a });
       let controlling = false;
-      const dir = new CityDirector(cityRoamEpisode([GARAGE.car[0] + 3, GARAGE.car[1] + 3]), { aspect: 1.7, callbacks: { onControl: (c) => (controlling = c) } });
+      const dir = new CityDirector(cityRoamEpisode([ISLAND_CAR.at[0] + 3, ISLAND_CAR.at[1] + 3]), { aspect: 1.7, callbacks: { onControl: (c) => (controlling = c) } });
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const d = dir as any;
@@ -176,8 +177,8 @@ describe('Lobby', () => {
         }
         expect(controlling).toBe(true);
         const hero = d.actors.get('hero');
-        hero.x = GARAGE.car[0] + 2;
-        hero.z = GARAGE.car[1];
+        hero.x = ISLAND_CAR.at[0] + 2;
+        hero.z = ISLAND_CAR.at[1];
         for (let t = 0; t < 0.4; t += 0.033) dir.update(0.033);
         dir.interact();
         for (let t = 0; t < 0.4; t += 0.033) dir.update(0.033);

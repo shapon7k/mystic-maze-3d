@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { buildCity } from '../src/story/CityBuilder';
 import { buildSchool, SCHOOL, SCHOOL_LABELS } from '../src/story/SchoolBuilder';
 import { rng } from '../src/story/VillageBuilder';
 
@@ -42,16 +41,7 @@ function canWalk(cols: Box[], a: [number, number], b: [number, number]): boolean
 }
 
 describe('City Courier: the School', () => {
-  const city = buildCity();
-  for (let n = 0; n < 40; n++) city.focus!(20, 6);
-
-  it('is a block of the city with a minimap footprint and colliders', () => {
-    expect(city.map!.buildings.some((b) => b[0] === SCHOOL.x0 && b[1] === SCHOOL.z0 && b[2] === SCHOOL.x1 && b[3] === SCHOOL.z1)).toBe(true);
-    expect(touches(city.colliders, 13.55, 22 + 5)).toBe(false); // classroom aisle is free (desks stand either side) ...
-    expect(touches(city.colliders, 10.2, 22)).toBe(true); // ... the west wall is solid
-    expect(touches(city.colliders, 20, 31.7)).toBe(true); // ... and so is the back wall
-  });
-
+  const built = buildSchool(0.14, rng(1)); // the same School the island builds (IslandSpecials)
   it('writes SCHOOL on the door, the signboard and the roof', () => {
     const school = buildSchool(0.14, rng(1));
     const keys = school.signs.map((s) => s.key);
@@ -62,7 +52,7 @@ describe('City Courier: the School', () => {
   });
 
   it('the front door is open and the hero can walk in from the sidewalk to every room', () => {
-    expect(touches(city.colliders, 20, 12.25)).toBe(false); // in the doorway
+    expect(touches(built.colliders, 20, 12.25)).toBe(false); // in the doorway
     const start: [number, number] = [20, 6]; // sidewalk in front of the gate
     for (const [name, p] of [
       ['corridor west', [11.8, 14.4]],
@@ -74,7 +64,7 @@ describe('City Courier: the School', () => {
       ['computer lab', [26.7, 23]],
       ['computer lab back', [26.7, 30]],
     ] as [string, [number, number]][]) {
-      expect(canWalk(city.colliders, start, p), name).toBe(true);
+      expect(canWalk(built.colliders, start, p), name).toBe(true);
     }
   });
 

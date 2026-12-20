@@ -69,21 +69,21 @@ const TREES: [number, number][] = [
   ...Array.from({ length: 9 }, (_, k): [number, number] => [-110 + 13 * k, -60]),
 ];
 
-const toWorld = (m: M): AabbCollider => {
-  const [cx, cz] = AIRPORT.center;
+const toWorld = (m: M, centre: [number, number]): AabbCollider => {
+  const [cx, cz] = centre;
   const s = AIRPORT.scale;
   return { minX: cx + s * m[0], maxX: cx + s * m[1], minZ: cz + s * m[2], maxZ: cz + s * m[3] };
 };
 
-/** Permanent colliders of the airport (world coordinates). */
-export function airportColliders(): AabbCollider[] {
-  const [cx, cz] = AIRPORT.center;
+/** Permanent colliders of the airport (world coordinates). `centre` = where the model's origin stands (the old city's by default, the island's in S9). */
+export function airportColliders(centre: [number, number] = AIRPORT.center): AabbCollider[] {
+  const [cx, cz] = centre;
   const s = AIRPORT.scale;
   const trees = TREES.map(([x, z]): AabbCollider => ({ minX: cx + s * x - 0.35, maxX: cx + s * x + 0.35, minZ: cz + s * z - 0.35, maxZ: cz + s * z + 0.35 }));
-  return [...BUILDINGS.map(toWorld), ...VEHICLES.map(toWorld), ...trees];
+  return [...BUILDINGS.map((m) => toWorld(m, centre)), ...VEHICLES.map((m) => toWorld(m, centre)), ...trees];
 }
 
 /** Footprints of the three buildings for the minimap: [minX, minZ, maxX, maxZ]. */
-export function airportRects(): number[][] {
-  return BUILDINGS.map(toWorld).map((c) => [c.minX, c.minZ, c.maxX, c.maxZ]);
+export function airportRects(centre: [number, number] = AIRPORT.center): number[][] {
+  return BUILDINGS.map((m) => toWorld(m, centre)).map((c) => [c.minX, c.minZ, c.maxX, c.maxZ]);
 }

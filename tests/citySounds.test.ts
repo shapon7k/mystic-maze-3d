@@ -68,7 +68,7 @@ describe('City sounds: the code', () => {
   const read = (rel: string) => readFileSync(srcDir + rel, 'utf8');
   // old sound names that have no file in the repo; the code still asks for them and they stay silent (the cheat blocks, the bow)
   const KNOWN_SILENT = new Set(['bell', 'fire-ball', 'hit_sound', 'sword-swing', 'eating_food', 'walking-on-grass']); // (the last four: files deleted, source unknown)
-  const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityBuilder.ts', 'story/CityDirector.ts'];
+  const files = ['story/StoryDirector.ts', 'story/OpenWorld.ts', 'story/CityDirector.ts'];
 
   it('every sound the code plays is registered (or is one of the known silent old names)', () => {
     for (const f of files) {

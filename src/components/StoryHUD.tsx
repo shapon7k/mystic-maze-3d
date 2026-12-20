@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { drawRoadsOnMap } from '../story/islandMiniMap';
+import WorldMap from '../map/WorldMap';
+import { getWaypoint, subscribeWaypoint, type Waypoint } from '../map/mapController';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SkipForward, X } from 'lucide-react';
 import { VirtualJoystick } from './VirtualJoystick';
@@ -31,9 +34,11 @@ const MAP_SIZE = 'min(26vw, 34vh, 150px)';
 
 /**
  * GTA-style minimap (square, top-left above the joystick): roads and buildings of the city, the player (arrow, always pointing up),
- * the mission markers and the landmarks (School, Car Garage). Tap it to open the whole city; tap again to close.
+ * the mission markers and the landmarks. Tap it to open the full-screen island map (src/map/WorldMap.tsx).
  */
 const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({ map, big, onToggle }) => {
+  const [wp, setWp] = useState<Waypoint | null>(getWaypoint());
+  useEffect(() => subscribeWaypoint(setWp), []);
   const ref = useRef<HTMLCanvasElement>(null);
   const size = big ? 420 : 150;
   useEffect(() => {
@@ -69,6 +74,39 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
     g.translate(S / 2, S / 2);
     g.rotate(heading);
     g.translate(-cx * k, -cz * k);
+    if (map.land) {
+      // the island: the sea around, the land in green (the same colours as the ground)
+      g.fillStyle = '#2a6f9c';
+      g.fillRect(-9999, -9999, 19998, 19998);
+      g.fillStyle = '#5c9a55';
+      for (const poly of map.land) {
+        g.beginPath();
+        poly.forEach(([wx, wz], i) => (i ? g.lineTo(wx * k, wz * k) : g.moveTo(wx * k, wz * k)));
+        g.closePath();
+        g.fill();
+      }
+      if (map.water) {
+        g.fillStyle = '#2a6f9c';
+        g.strokeStyle = '#2a6f9c';
+        g.lineJoin = 'round';
+        g.lineCap = 'butt';
+        for (const r of map.water.rivers) {
+          g.lineWidth = Math.max(2, r.width * k);
+          g.beginPath();
+          r.points.forEach(([wx, wz], i) => (i ? g.lineTo(wx * k, wz * k) : g.moveTo(wx * k, wz * k)));
+          g.stroke();
+        }
+        for (const l of map.water.lakes) {
+          g.beginPath();
+          g.arc(l.x * k, l.z * k, Math.max(2, l.r * k), 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      if (map.roadEdges) {
+        const r = view * 1.5; // metres around the centre that can be on screen (the map may be turned)
+        drawRoadsOnMap(g, map.roadEdges, { toPx: (wx, wz) => [wx * k, wz * k], scale: k, bounds: { minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r } });
+      }
+    }
     g.fillStyle = '#3a4352';
     for (const r of map.roads) g.fillRect(r[0] * k, r[1] * k, (r[2] - r[0]) * k, (r[3] - r[1]) * k);
     g.fillStyle = '#2b3442';
@@ -83,6 +121,18 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
       g.beginPath();
       g.arc(px, py, (m.current ? 7 : 4) * (big ? 1.2 : 1) * (off ? 0.8 : 1), 0, Math.PI * 2);
       g.fill();
+    }
+
+    // the waypoint the player set on the full map (S10): a red pin; on the edge of the minimap when it is off the map
+    if (wp) {
+      const [px, py, off] = clamp(...project(wp.x, wp.z), 7);
+      g.fillStyle = '#ef4444';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(px, py, (big ? 9 : 7) * (off ? 0.8 : 1), 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
     }
 
     // landmarks: a round badge with the icon; the name under it when it is on the map
@@ -132,20 +182,10 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
     g.fill();
     g.stroke();
     g.restore();
-  }, [map, big]);
+  }, [map, big, wp]);
   const cur = map.goals.find((m) => m.current && !m.done);
   const dist = cur ? Math.round(Math.hypot(cur.x - map.x, cur.z - map.z)) : 0;
   const info = [map.inCar ? `${Math.round(Math.abs(map.speed) * 3.6)} km/h` : '', cur ? `${dist} m` : ''].filter(Boolean).join(' · ');
-  if (big) {
-    return (
-      <div className="absolute inset-0 z-40 bg-black/60 flex flex-col items-center justify-center gap-2 pointer-events-auto" onPointerDown={onToggle}>
-        <canvas ref={ref} width={size} height={size} className="rounded-xl border-2 border-slate-300/70 shadow-2xl" style={{ width: 'min(86vh, 86vw, 420px)', height: 'min(86vh, 86vw, 420px)' }} />
-        <div className="text-xs font-bold text-white bg-black/50 rounded px-3 py-1">
-          {'\u{1F3EB}'} School · {'\u{1F697}'} Car Garage{info ? ` · ${info}` : ''} · tap to close
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="absolute left-2 top-2 sm:left-3 sm:top-3 z-30 flex flex-col items-start gap-1 pointer-events-auto cursor-pointer" onPointerDown={(e) => { e.stopPropagation(); onToggle(); }}>
       <canvas ref={ref} width={size} height={size} aria-label="Map (tap to open the whole city)" className="rounded-lg border-2 border-slate-300/70 shadow-lg" style={{ width: MAP_SIZE, height: MAP_SIZE }} />
@@ -472,7 +512,11 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       )}
 
       {/* Objective banner */}
-      {ui.map && <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />}
+      {ui.map && (mapBig ? (
+        <WorldMap onClose={() => setMapBig(false)} landmarks={ui.map.landmarks} goals={ui.map.goals} player={{ x: ui.map.x, z: ui.map.z, heading: ui.map.heading, inCar: ui.map.inCar }} />
+      ) : (
+        <MiniMap map={ui.map} big={false} onToggle={() => setMapBig(true)} />
+      ))}
       {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
         <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-44 sm:bottom-52' : 'bottom-28 sm:bottom-32'}`}>
           {ui.roam.inCar ? 'Get out' : 'Get in car'}
