@@ -26,7 +26,7 @@ const SPAWN_MIN = 25;
 const SPAWN_MAX = 85;
 export const DESPAWN = 130;
 /** A person farther than this is not shown (and is soon put somewhere nearer). */
-export const SHOW = 95;
+export const SHOW = 75;
 /** Seconds a person who was hit stays down (out of the world). */
 export const HIT_TIME = 25;
 

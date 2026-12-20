@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { loadCityModel } from './CityModels';
+import { mergeStaticByMaterial } from './mergeModel';
 import { AIRPORT } from './AirportBuilder';
 import { islandAirportPlan } from './islandAirportPlan';
 
@@ -38,6 +39,7 @@ export function createIslandAirport(colliders: Collider[]): IslandAirport {
   const group = new THREE.Group();
   group.name = 'IslandAirport';
   let dead = false;
+  const geos: THREE.BufferGeometry[] = [];
 
   const plane = new THREE.Group();
   plane.name = 'Plane';
@@ -50,6 +52,7 @@ export function createIslandAirport(colliders: Collider[]): IslandAirport {
     if (!m || dead) return;
     const o = m.clone();
     o.rotation.y = Math.PI; // the model's nose is +Z, the car convention is -Z
+    geos.push(...mergeStaticByMaterial(o, (n) => n.name === 'Propeller').geometries);
     plane.add(o);
     plane.userData.prop = o.getObjectByName('Propeller');
     plane.visible = true;
@@ -60,6 +63,7 @@ export function createIslandAirport(colliders: Collider[]): IslandAirport {
     o.name = 'Airport';
     o.scale.setScalar(AIRPORT.scale);
     o.position.set(plan.centre[0], AIRPORT.y, plan.centre[1]);
+    geos.push(...mergeStaticByMaterial(o).geometries); // S10 B2: about 50 meshes become one per material
     group.add(o);
   });
 
@@ -70,7 +74,8 @@ export function createIslandAirport(colliders: Collider[]): IslandAirport {
     rects: plan.rects,
     landmarks: [{ id: 'plane', label: 'Airport', x: plan.plane.x, z: plan.plane.z, icon: '\u2708' }],
     dispose() {
-      dead = true; // geometry belongs to the cached models
+      dead = true; // the models' own geometry belongs to the cache; the merged copies are ours
+      geos.forEach((g) => g.dispose());
       group.removeFromParent();
     },
   };

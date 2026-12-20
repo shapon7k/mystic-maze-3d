@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { mergeStaticByMaterial } from './mergeModel';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { lotOfSite, lotsInCell, lotCentre } from '../world';
 import { loadCityModel, modelClips } from './CityModels';
@@ -123,6 +124,7 @@ export function createIslandSpecials(colliders: AabbCollider[], base: number): I
   };
 
   // ---- the helicopter on the helipad ----
+  const heliGeos: THREE.BufferGeometry[] = [];
   const heli = new THREE.Group();
   heli.name = 'IslandHeli';
   const pad = lotOfSite('helipad');
@@ -137,6 +139,7 @@ export function createIslandSpecials(colliders: AabbCollider[], base: number): I
     const o = m.clone();
     o.rotation.y = Math.PI; // the model's nose is +Z, the car convention is -Z
     o.position.y = 1.145;
+    heliGeos.push(...mergeStaticByMaterial(o, (n) => n.name === 'MainRotor' || n.name === 'TailRotor').geometries); // S10 B2: fewer draw calls, the rotors still turn
     heli.add(o);
     heli.userData.rotors = [o.getObjectByName('MainRotor'), o.getObjectByName('TailRotor')];
     heli.visible = true;
@@ -298,6 +301,7 @@ export function createIslandSpecials(colliders: AabbCollider[], base: number): I
       cells.forEach(free);
       cells.clear();
       disposables.forEach((d) => d.dispose());
+      heliGeos.forEach((g) => g.dispose());
     },
   };
 }

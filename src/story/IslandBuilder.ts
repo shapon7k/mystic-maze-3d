@@ -73,6 +73,7 @@ export function buildIsland(): Village {
   const group = new THREE.Group();
   group.name = 'Island';
   const groundGroup = new THREE.Group();
+  groundGroup.name = 'Ground';
   group.add(groundGroup);
   const roadGroup = new THREE.Group(); // the road meshes (S4), one per cell
   roadGroup.name = 'Roads';

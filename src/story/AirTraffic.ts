@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { loadCityModel } from './CityModels';
+import { mergeStaticByMaterial } from './mergeModel';
 
 /**
  * AI PLANES of the Airport: they roll along the south edge of the runway, take off to the east, fly a wide circuit over the city,
@@ -68,6 +69,7 @@ export function airTrafficPose(time: number, offset: [number, number] = [0, 0]):
 
 export class AirTraffic {
   readonly planes: THREE.Group[] = [];
+  private readonly merged: THREE.BufferGeometry[] = [];
   private time = 0;
   private dead = false;
 
@@ -85,6 +87,7 @@ export class AirTraffic {
       for (const g of this.planes) {
         const o = m.clone();
         o.rotation.y = Math.PI; // the model's nose is +Z, the car convention is -Z
+        this.merged.push(...mergeStaticByMaterial(o, (n) => n.name === 'Propeller').geometries); // S10 B2: fewer draw calls
         g.add(o);
         g.userData.prop = o.getObjectByName('Propeller');
         g.visible = true;
@@ -109,6 +112,7 @@ export class AirTraffic {
 
   dispose() {
     this.dead = true;
+    this.merged.forEach((g) => g.dispose());
     this.planes.forEach((g) => this.scene.remove(g)); // geometry belongs to the cached model
   }
 }

@@ -34,6 +34,10 @@ export interface IslandLife {
   dispose(): void;
 }
 
+/** The small parts of a citizen (eyes, lashes, brows, belt) are drawn only within this many metres of the hero. */
+export const DETAIL_LOD = 30;
+const DETAIL_PARTS = /^(Eyes|Eyelash|Eyebrow|Belt)/;
+
 export function createIslandLife(opts: IslandLifeOptions): IslandLife {
   const sim = new LifeSim({ count: opts.count, seed: opts.seed });
   const group = new THREE.Group();
@@ -47,6 +51,9 @@ export function createIslandLife(opts: IslandLifeOptions): IslandLife {
     return body;
   });
   let lastT = Number.NaN;
+  let hx = 0; // the hero (focus): far citizens draw without their small details (S10 B2: 4 of the 9 meshes)
+  let hz = 0;
+  const details = new Map<number, THREE.Object3D[]>();
 
   return {
     group,
@@ -64,6 +71,8 @@ export function createIslandLife(opts: IslandLifeOptions): IslandLife {
       sim.setRain(r);
     },
     focus(x: number, z: number) {
+      hx = x;
+      hz = z;
       sim.focus(x, z);
     },
     update(t: number) {
@@ -75,6 +84,16 @@ export function createIslandLife(opts: IslandLifeOptions): IslandLife {
         const live = sim.isLive(w);
         body.root.visible = live;
         if (!live) return;
+        let small = details.get(i);
+        if (!small || small.length === 0) {
+          small = [];
+          body.root.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh && DETAIL_PARTS.test(o.name)) small!.push(o);
+          });
+          details.set(i, small);
+        }
+        const near = Math.hypot(w.x - hx, w.z - hz) < DETAIL_LOD;
+        for (const o of small) o.visible = near;
         body.setMood(w.mood);
         if (w.wave) body.play('NPC_Wave');
         body.update(dt, w.x, w.z, 0, w.speed, w.speed > 0.05, false, w.fx, w.fz, false);

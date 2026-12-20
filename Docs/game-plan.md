@@ -5,7 +5,7 @@ GTA-style missions. This file is the single source for the plan; the other docs 
 
 ## 1. What the game is
 
-One open city (about 576 m square, chunk streaming, day and night, rain, traffic, pedestrians with a daily routine). The player is free from
+One open island (1600 x 1120 m: Downtown, Industrial Area, Port, Airport, Military Base, Villa District, Hilltop, Mountains, Forest, Beach, Lighthouse Island; cell streaming, day and night, rain, traffic, pedestrians; see `Docs/island.md`). The player is free from
 the first second: walk, drive, fly, earn cash, get chased by the police. **Missions** are optional jobs that start from a marker on the map,
 are short, give cash, and always drop the player back into the open city. There is no story arc, no chapters and no plot that forces the
 player anywhere.
@@ -14,7 +14,7 @@ player anywhere.
 
 | Part | Where it is described |
 | --- | --- |
-| City, chunks, traffic, pedestrians, weather, day and night | `Docs/open-world.md`, `Docs/gta-systems.md` |
+| The island, cells, traffic, pedestrians, weather, day and night | `Docs/island.md`, `Docs/open-world.md`, `Docs/gta-systems.md` |
 | Wanted stars, police, busted, carjack, cash | `Docs/gta-systems.md` |
 | Daily life of the citizens | `Docs/npc-life.md`, `Docs/npc-animations.md` |
 | Places that do something (Hospital, Police Station, Clothing Store, Safe House, My Apartment; USE button) | `Docs/city-places.md` |

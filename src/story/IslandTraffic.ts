@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import type { CarParts } from './CarModels';
+import { mergeStaticByMaterial } from './mergeModel';
 import { createVehicle, hasCarModel, preloadCarModels } from './CityModels';
 import { TrafficSim, type SimCar } from './islandTrafficSim';
 import type { TrafficCar } from './VillageBuilder';
@@ -39,6 +40,12 @@ export interface IslandTraffic {
   dispose(): void;
 }
 
+/** Cars farther than this (metres) from the hero are drawn without their wheels. */
+export const WHEEL_LOD = 55;
+/** Cars farther than this also lose their lights, chrome and dark trim (the body and the glass stay): 2 draw calls instead of 6. */
+export const BODY_LOD = 90;
+const SMALL_PARTS = new Set(['head', 'tail', 'chrome', 'dark']);
+
 export function createIslandTraffic(opts: IslandTrafficOptions): IslandTraffic {
   const sim = new TrafficSim({ count: opts.count, seed: opts.seed });
   const group = new THREE.Group();
@@ -47,13 +54,18 @@ export function createIslandTraffic(opts: IslandTrafficOptions): IslandTraffic {
     parts: CarParts;
     /** True when this mesh is already the glTF model (no later swap). */
     model: boolean;
+    /** The lights, chrome and trim meshes (hidden on far cars); found on the first update. */
+    small?: THREE.Mesh[];
   }
   const slots: Slot[] = [];
   let disposed = false;
   let lastT = Number.NaN;
+  let fx = 0; // the hero (focus): far cars draw without wheels (S10 B2: 12 meshes less each, invisible at that distance)
+  let fz = 0;
 
   const make = (c: SimCar): Slot => {
     const parts = createVehicle(c.color, c.style);
+    parts.geometries.push(...mergeStaticByMaterial(parts.group, (o) => o.name.startsWith('Wheel_')).geometries); // S10 B2: one draw call per material, the wheels still turn
     parts.group.name = 'car ' + c.id;
     parts.group.rotation.order = 'YXZ';
     parts.group.visible = false;
@@ -95,6 +107,8 @@ export function createIslandTraffic(opts: IslandTrafficOptions): IslandTraffic {
       sim.setQuiet(rect);
     },
     focus(x: number, z: number) {
+      fx = x;
+      fz = z;
       sim.focus(x, z);
     },
     update(t: number) {
@@ -112,7 +126,23 @@ export function createIslandTraffic(opts: IslandTrafficOptions): IslandTraffic {
         g.position.set(c.x, opts.heightAt(c.x, c.z), c.z);
         g.rotation.set(pitch, c.h, 0);
         const wheels = g.userData.wheels as THREE.Object3D[] | undefined;
-        if (wheels) for (const w of wheels) w.rotation.x -= (c.cruise * c.ease * dt) / 0.34;
+        if (wheels) {
+          const d = Math.hypot(c.x - fx, c.z - fz);
+          for (const w of wheels) {
+            w.visible = d < WHEEL_LOD;
+            w.rotation.x -= (c.cruise * c.ease * dt) / 0.34;
+          }
+          let small = slots[i].small;
+          if (!small) {
+            small = [];
+            g.traverse((o) => {
+              const m = o as THREE.Mesh;
+              if (m.isMesh && SMALL_PARTS.has((m.material as THREE.Material).name) && !wheels.some((w) => w === o.parent || w === o)) small!.push(m);
+            });
+            slots[i].small = small;
+          }
+          for (const m of small) m.visible = d < BODY_LOD;
+        }
       });
     },
     dispose() {

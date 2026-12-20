@@ -384,8 +384,8 @@ Shared names used below are fixed by the contracts in 9.8, so parallel sessions 
   - [x] A2. UI: dark overlay, pan (mouse, touch), zoom (wheel, pinch), compass N, legend, scale bar, close button and ESC, selected-place panel, waypoint set/remove, live player arrow; markers for places, landmarks, missions, helipad, waypoint (legend of the reference).
   - [x] A3. Waypoint on the minimap and a beam in the world; opens from the HUD button.
   - [x] B1. Integration: the island is the only world (default, then the flag and the old `CityBuilder` grid city, old big map, Continue and the legacy-only tests removed, 2026-12-20); no old save is read.
-  - [ ] B2. Performance pass against section 5 on the island (draw calls, triangles, memory); fix the worst offenders.
-  - [ ] B3. Docs: README, `AI_CONTEXT.md`, `Docs/game-plan.md`, this file ticked, a new `Docs/island.md` describing the final world.
+  - [x] B2. Performance pass against section 5 on the island (draw calls, triangles, memory); fix the worst offenders. Measured in headless Chromium only: triangles under the budget everywhere (max 165k); draw calls 42..158 (budget 120: still over in 4 busy spots). Details and next steps in `Docs/island.md`.
+  - [x] B3. Docs: README, `AI_CONTEXT.md`, `Docs/game-plan.md`, this file ticked, a new `Docs/island.md` describing the final world.
 - **Done when:** map tests (coordinate round trip, marker placement, waypoint toggle, pan and zoom limits); a screenshot of the map matching the reference layout; the full test suite, `tsc` and `vite build` green with the island as the default; the owner has tried it on the phone (say clearly if not).
 - **Cut list:** pinch zoom (buttons instead), selected-place panel.
 - **Handoff:** the final state and the list of known gaps.
@@ -442,7 +442,7 @@ Start prompt for a session (the owner pastes this, with the number):
 | S7 | Building lots | **done** (pure data; the `?debug=lots` overlay and the SVG plot of lots are NOT done) | `docs/city-map-plan` | yes |
 | S8 | Buildings in lots | **done** (kit buildings, the 4 service places, school, walk-in house, helipad + helicopter, park, plaza, tower, shop; garage dropped on the island; citizen homes not done) | `docs/city-map-plan` | partly |
 | S9 | Nature and set pieces | **done** (hills and mountains, forest, radio tower, lighthouse, beach props, buoys, port yards with containers and cranes, military base, **Airport** on its lot with the parked plane and the AI planes circling it, **mountain wall** for the hero and ground cars). Details: `Docs/handoff-s9.md` | `docs/city-map-plan` | no |
-| S10 | 2D map + integration | **half A done** (full-screen map, waypoint); half B (island as default, old city removed, performance pass, `Docs/island.md`) can start now (S9 is done) | `docs/city-map-plan` | no |
+| S10 | 2D map + integration | **half A done** (full-screen map, waypoint); half B **done** (island default, old city removed, performance pass B2, docs B3); only the phone test and the PR into `main` are left | `docs/city-map-plan` | no |
 
 ### 9.8 Shared contracts (fixed now, so parallel sessions agree)
 
