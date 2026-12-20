@@ -1,6 +1,6 @@
 # Mystic Maze 3D: City
 
-An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vite + Tailwind 4 + Capacitor). This is the only map on `main`: a 576 m city streamed in 40 m road cells, with Low Poly City Kit buildings, traffic, pedestrians, police, walk-in houses, a school, a car garage, a helipad and a minimap.
+An **open-world blocky city** for Android (React 19 + Three.js + TypeScript + Vite + Tailwind 4 + Capacitor). **Since session S10 the game starts on a 1600 x 1120 m island** ([Docs/island.md](Docs/island.md)); the old square city below is the legacy world (`?world=city`). The old city: a 576 m city streamed in 40 m road cells, with Low Poly City Kit buildings, traffic, pedestrians, police, walk-in houses, a school, a car garage, a helipad and a minimap.
 
 > The previous **Minecraft-style story mode** (The Lost Princess, forest / castle / tower / temple / realm maps ...) is kept on the `minecraft-story` branch. The original procedural labyrinth is on `feature/maze`. Docs that describe only that old mode are listed under *Legacy* below.
 
