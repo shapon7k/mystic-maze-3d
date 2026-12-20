@@ -6,6 +6,7 @@ import { getEpisode } from '../src/story/episodes';
 import { episodeCityFree, islandEpisode, ISLAND_EPISODE_ID } from '../src/story/episodeCityFree';
 import { buildGroundCell, cellOf, heightFromCoast, SKIP_DEPTH } from '../src/story/islandGround';
 import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, hillHeight, isLand, seeded, islandRequested } from '../src/world';
+import { hillBlocked } from '../src/world/hillAccess';
 
 /** The same rule the director's `terrainMove` follows: a step is made only when the new spot is not blocked. */
 function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: number, dz: number, metres: number) {
@@ -90,7 +91,7 @@ describe('island surface', () => {
     expect(v.heightAt!(START.x, START.z)).toBe(0);
   });
 
-  it('blockedAt agrees with isLand on 1000 random points (except a thin band at the shore)', () => {
+  it('blockedAt agrees with isLand on 1000 random points (except a thin band at the shore); on land only the high Mountain slopes are blocked (S11)', () => {
     const rnd = seeded(5);
     let land = 0;
     let sea = 0;
@@ -100,7 +101,7 @@ describe('island surface', () => {
       const d = coastDistance(x, z);
       if (Math.abs(d) < 3.5 || nearWater(x, z)) continue; // the baked grid and the margin differ here; the river and the lake block too (S6)
       const blocked = v.blockedAt!(x, z, 0);
-      expect(blocked).toBe(!isLand(x, z));
+      expect(blocked).toBe(!isLand(x, z) || hillBlocked(x, z));
       if (blocked) sea++;
       else land++;
     }
@@ -108,7 +109,7 @@ describe('island surface', () => {
     expect(sea).toBeGreaterThan(100);
   });
 
-  it('a hero walking 2000 m from the start in 16 directions stops on land at the coast and never reaches the sea', () => {
+  it('a hero walking 2000 m from the start in 16 directions stops on land at the coast (or at the high mountain) and never reaches the sea', () => {
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
       const [x, z] = walk(v, START.x, START.z, Math.cos(a), Math.sin(a), 2000);
