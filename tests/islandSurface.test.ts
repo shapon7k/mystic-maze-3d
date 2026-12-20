@@ -6,7 +6,7 @@ import { OpenWorld } from '../src/story/OpenWorld';
 import { getEpisode } from '../src/story/episodes';
 import { episodeCityFree, islandEpisode, ISLAND_EPISODE_ID } from '../src/story/episodeCityFree';
 import { buildGroundCell, cellOf, heightFromCoast, SKIP_DEPTH } from '../src/story/islandGround';
-import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, hillHeight, isLand, seeded, islandRequested } from '../src/world';
+import { waterBedDepth, nearWater, WORLD, START, coastDistance, coastField, heightAt, hillHeight, isLand, seeded } from '../src/world';
 
 /** The same rule the director's `terrainMove` follows: a step is made only when the new spot is not blocked. */
 function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: number, dz: number, metres: number) {
@@ -19,21 +19,15 @@ function walk(v: ReturnType<typeof buildIsland>, x: number, z: number, dx: numbe
   return [x, z] as const;
 }
 
-describe('island episode and flag', () => {
-  it('the old city is the default: no world on the City game, the island only on its own episode', () => {
-    expect(episodeCityFree.world).toBeUndefined();
-    expect(getEpisode('city-free')?.world).toBeUndefined();
+describe('island episode', () => {
+  it('the City game is the island episode: world island, the hero at the start, free roam', () => {
+    expect(episodeCityFree.world).toBe('island');
+    expect(getEpisode('city-free')).toEqual(islandEpisode());
     const ep = getEpisode(ISLAND_EPISODE_ID)!;
     expect(ep.world).toBe('island');
-    expect(ep).toEqual(islandEpisode());
     const hero = ep.actors.find((a) => a.hero)!;
     expect(hero.pos).toEqual([START.x, START.z]);
     expect(ep.beats.some((b) => b.type === 'roam')).toBe(true);
-  });
-
-  it('the island is off unless the flag is in the address', () => {
-    expect(islandRequested('')).toBe(false);
-    expect(islandRequested('?world=island')).toBe(true);
   });
 });
 

@@ -34,7 +34,7 @@ const MAP_SIZE = 'min(26vw, 34vh, 150px)';
 
 /**
  * GTA-style minimap (square, top-left above the joystick): roads and buildings of the city, the player (arrow, always pointing up),
- * the mission markers and the landmarks (School, Car Garage). Tap it to open the whole city; tap again to close.
+ * the mission markers and the landmarks. Tap it to open the full-screen island map (src/map/WorldMap.tsx).
  */
 const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({ map, big, onToggle }) => {
   const [wp, setWp] = useState<Waypoint | null>(getWaypoint());
@@ -186,16 +186,6 @@ const MiniMap: React.FC<{ map: MapUi; big: boolean; onToggle: () => void }> = ({
   const cur = map.goals.find((m) => m.current && !m.done);
   const dist = cur ? Math.round(Math.hypot(cur.x - map.x, cur.z - map.z)) : 0;
   const info = [map.inCar ? `${Math.round(Math.abs(map.speed) * 3.6)} km/h` : '', cur ? `${dist} m` : ''].filter(Boolean).join(' · ');
-  if (big) {
-    return (
-      <div className="absolute inset-0 z-40 bg-black/60 flex flex-col items-center justify-center gap-2 pointer-events-auto" onPointerDown={onToggle}>
-        <canvas ref={ref} width={size} height={size} className="rounded-xl border-2 border-slate-300/70 shadow-2xl" style={{ width: 'min(86vh, 86vw, 420px)', height: 'min(86vh, 86vw, 420px)' }} />
-        <div className="text-xs font-bold text-white bg-black/50 rounded px-3 py-1">
-          {map.land ? 'Island' : <>{'\u{1F3EB}'} School · {'\u{1F697}'} Car Garage</>}{info ? ` · ${info}` : ''} · tap to close
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="absolute left-2 top-2 sm:left-3 sm:top-3 z-30 flex flex-col items-start gap-1 pointer-events-auto cursor-pointer" onPointerDown={(e) => { e.stopPropagation(); onToggle(); }}>
       <canvas ref={ref} width={size} height={size} aria-label="Map (tap to open the whole city)" className="rounded-lg border-2 border-slate-300/70 shadow-lg" style={{ width: MAP_SIZE, height: MAP_SIZE }} />
@@ -522,10 +512,10 @@ export const StoryHUD: React.FC<StoryHUDProps> = ({ ui, onMove, onLook, onAdvanc
       )}
 
       {/* Objective banner */}
-      {ui.map && (ui.map.land && mapBig ? (
+      {ui.map && (mapBig ? (
         <WorldMap onClose={() => setMapBig(false)} landmarks={ui.map.landmarks} goals={ui.map.goals} player={{ x: ui.map.x, z: ui.map.z, heading: ui.map.heading, inCar: ui.map.inCar }} />
       ) : (
-        <MiniMap map={ui.map} big={mapBig} onToggle={() => setMapBig((b) => !b)} />
+        <MiniMap map={ui.map} big={false} onToggle={() => setMapBig(true)} />
       ))}
       {ui.roam && (ui.roam.inCar || ui.roam.canEnter) && (
         <button onClick={onInteract} className={`absolute right-3 px-5 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm sm:text-base shadow-lg pointer-events-auto ${ui.roam.inCar ? 'bottom-44 sm:bottom-52' : 'bottom-28 sm:bottom-32'}`}>

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { readFileSync, readdirSync } from 'node:fs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { kitBlockPlan, kitColliders, KIT_KEYS, KIT_HALF, KIT_SCALE, bakeKitModel, setKitModelForTests, kitChunkGeometry } from '../src/story/KitCity';
-import { buildCity, CITY } from '../src/story/CityBuilder';
+import { CITY } from '../src/story/cityConstants';
 
 const load = async (f: string) => {
   const buf = readFileSync(`src/assets/city/kit/${f}.glb`);
@@ -66,13 +66,6 @@ describe('Low Poly City Kit in the City', () => {
     expect((g.boundingBox!.min.z + g.boundingBox!.max.z) / 2).toBeCloseTo(50, 0);
   });
 
-  it('free blocks of the city have kit colliders, the runway row and the special blocks do not', () => {
-    const city = buildCity();
-    for (let n = 0; n < 60; n++) city.focus!(0, 0);
-    // the buildings are solid where their walls are (several rectangles each), so there are many walls, and long ones
-    const walls = city.colliders.filter((c) => (c.maxX - c.minX > 6 && c.maxX - c.minX < 24) || (c.maxZ - c.minZ > 6 && c.maxZ - c.minZ < 24));
-    expect(walls.length).toBeGreaterThan(20);
-  });
 });
 
 describe('Kit city: the real solid footprint (no invisible walls)', () => {

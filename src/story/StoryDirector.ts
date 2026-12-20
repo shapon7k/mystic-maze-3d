@@ -9,7 +9,6 @@ import { PlayerCharacter, CharacterPalette } from '../game/PlayerCharacter';
 import { getSkinTexture, getWeaponTexture, getMobTexture, getArrowTexture, getPearlTexture, WEAPONS } from '../game/Skins';
 import { CameraDirector, ActorPose } from './CameraDirector';
 import { Village, type MapWater } from './VillageBuilder';
-import { buildCity } from './CityBuilder';
 import { buildIsland } from './IslandBuilder';
 import type { RoadEdge } from '../world/worldPlan';
 import { Moon } from './Moon';
@@ -297,7 +296,7 @@ export class StoryDirector {
     this.moon = new Moon(episode.moonPhase ?? 0.5);
     this.scene.add(this.moon.sprite);
 
-    this.village = episode.world === 'island' ? buildIsland() : buildCity();
+    this.village = buildIsland();
     this.scene.add(this.village.group);
 
     this.cheats = new CheatBlocks((id) => this.triggerCheat(id));

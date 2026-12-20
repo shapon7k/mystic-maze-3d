@@ -4,7 +4,7 @@ import {
   lotsInCell, islandCellOf, lakeDistance, riverDistance, zoneAt, NAMED_BLOCKS, LOT_SETBACK,
 } from '../src/world';
 import { PLACES } from '../src/story/cityPlaces';
-import { CITY_SITES, HELI } from '../src/story/CityBuilder';
+import { CITY_SITES, HELI } from '../src/story/cityConstants';
 import { SCHOOL } from '../src/story/SchoolBuilder';
 
 const lots = buildLots();

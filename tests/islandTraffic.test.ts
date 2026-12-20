@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { buildIsland } from '../src/story/IslandBuilder';
 import { OpenWorld } from '../src/story/OpenWorld';
-import { CITY } from '../src/story/CityBuilder';
+import { CITY } from '../src/story/cityConstants';
 import { DOWNTOWN_CIRCUIT } from '../src/story/race';
 import { TrafficSim, TRAFFIC_COUNT, LANE, SPAWN_MIN, SPAWN_MAX, DESPAWN, JACK_TIME } from '../src/story/islandTrafficSim';
 import { LifeSim, LIFE_COUNT, HIT_TIME, SHOW, SIDEWALK_GAP } from '../src/story/islandLifeSim';

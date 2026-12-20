@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { createCar, CarParts, CarStyle } from './CarModels';
 import { Village } from './VillageBuilder';
-import { CITY } from './CityBuilder';
+import { CITY } from './cityConstants';
 import { DOWNTOWN_CIRCUIT, Race } from './race';
 import { buildRaceDecor, RaceDecor } from './raceTrack';
 import { nearestRoad, pointOnEdge } from '../world/roadGraph';
