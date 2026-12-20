@@ -21,15 +21,16 @@ import { createWaypointBeam } from './IslandWaypoint';
 import { createIslandTraffic } from './IslandTraffic';
 import { createIslandLife } from './IslandLife';
 import { createIslandNature } from './IslandNature';
+import { createIslandPortBase } from './IslandPortBase';
 
 /**
  * THE ISLAND (session S2 of Docs/city-map-plan.md): a `Village` for the new 1600 x 1120 m island (src/world/), used when an episode says
  * `world: 'island'` (the flag `?world=island`, see src/world/flag.ts). Ground coloured by district, the sea all around, a coast the hero and
  * the cars cannot cross, the roads and bridges (S3/S4), the kit buildings on the lots and the four service places (S8), since S5 the TRAFFIC
  * (14 cars on the road graph, islandTrafficSim.ts) and a few CITIZENS (6 people on the sidewalks, islandLifeSim.ts), and since S9 the NATURE: the
- * hills of the Mountains district (islandGround.ts), the forest (instanced trees per cell) and the set pieces (radio tower, lighthouse, beach, buoys:
- * IslandNature.ts). The old city's fixed places (corner cash, Courier Depot) are off (`cityLayout: false`); the Downtown Circuit street race lies
- * on the new Downtown avenues and is on (OpenWorld).
+ * hills of the Mountains district (islandGround.ts), the forest (instanced trees per cell), the set pieces (radio tower, lighthouse, beach, buoys:
+ * IslandNature.ts) and the port yards (containers, cranes) and the military base (fence, gate, three buildings: IslandPortBase.ts). The old city's
+ * fixed places (corner cash, Courier Depot) are off (`cityLayout: false`); the Downtown Circuit street race lies on the new Downtown avenues and is on.
  *
  * Streaming: the ground is built in 40 m cells in a 7 x 7 square around the hero (at most 2 new cells a frame after the first call) and freed
  * when he moves away, like CityBuilder does. A cell that is only open deep sea is not built at all.
@@ -77,6 +78,8 @@ export function buildIsland(): Village {
   group.add(buildings.specials.group); // S8: School, House, Park, Plaza, Tower, Shop, Helipad (a direct child: findHouseAt looks at the grandchildren)
   const nature = createIslandNature(bridges.colliders); // S9: trees per cell, radio tower, lighthouse, beach props, buoys (their colliders join the others)
   group.add(nature.group);
+  const portBase = createIslandPortBase(bridges.colliders); // S9: the port yards (containers, cranes) and the military base (fence, gate, buildings)
+  group.add(portBase.group);
   const roadMeshes = new Map<string, THREE.Mesh>();
   const lampSites = new Map<string, [number, number][]>();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -196,7 +199,7 @@ export function buildIsland(): Village {
       lampSites.forEach((list) => list.forEach((l) => Math.hypot(l[0] - x, l[1] - z) <= r && out.push(l)));
       return out;
     },
-    landmarks: [...SPECIAL_LANDMARKS, ...nature.landmarks],
+    landmarks: [...SPECIAL_LANDMARKS, ...nature.landmarks, ...portBase.landmarks],
     set sfx(fn: ((name: string, volume?: number) => void) | undefined) {
       buildings.specials.setSfx(fn);
     },
@@ -219,6 +222,7 @@ export function buildIsland(): Village {
       sea.dispose();
       buildings.dispose();
       nature.dispose();
+      portBase.dispose();
       bridges.dispose();
       traffic.dispose();
       life.dispose();
