@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// ---- sounds that are still in src/assets/sounds/ (footsteps, hits, music, the house door ...) ----
+// ---- sounds that are still in src/assets/sounds/ (music, the house door ...) ----
 import BG1 from '../assets/sounds/BG1.mp3';
 import houseDoorOpen from '../assets/sounds/house-door-open.wav';
 import houseDoorClose from '../assets/sounds/house-door-close.wav';

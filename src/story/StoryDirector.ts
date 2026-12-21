@@ -36,8 +36,6 @@ export interface StoryCallbacks {
   onClock?: (label: string | null) => void;
   onSfx?: (name: string, volume?: number) => void;
   onMusic?: (name: string | null, volume?: number, loop?: boolean) => void;
-  /** True while the hero walks (looping footsteps). */
-  onFootsteps?: (active: boolean) => void;
   /** The car's engine while the hero drives: 0 (idle) .. 1 (full speed); `null` = engine off (the hero got out). */
   onEngine?: (speed: number | null) => void;
   onEnd?: (e: { text: string; sub?: string }) => void;
@@ -211,7 +209,6 @@ export class StoryDirector {
   private lastSpeaker: string | null = null;
   private advanceRequested = false;
   private waitingWalker: Actor | null = null;
-  private stepsOn = false;
   private readonly flyDisposables: { dispose(): void }[] = [];
 
   // cheat blocks
@@ -539,7 +536,6 @@ export class StoryDirector {
     this.moon.update(this.hour, this.camera);
     this.updateSky(dt);
     this.updateNightLights(dt);
-    this.updateFootsteps();
     this.poseAll(dt);
     this.updateCamera(dt);
   }
@@ -562,7 +558,6 @@ export class StoryDirector {
     this.cb.onObjective?.(null);
     this.cb.onTitle?.(null);
     this.cb.onClock?.(null);
-    this.cb.onFootsteps?.(false);
     this.cb.onEngine?.(null);
     this.cb.onMusic?.(null);
   }
@@ -600,15 +595,6 @@ export class StoryDirector {
       }
       if (a.walk && a !== this.waitingWalker) this.stepWalk(a, dt);
     });
-  }
-
-  private updateFootsteps() {
-    const hero = this.actors.get('hero');
-    const moving = !!hero && !this.skipping && (hero.walk !== null || (this.controlling && Math.hypot(this.moveX, this.moveY) > 0.05));
-    if (moving !== this.stepsOn) {
-      this.stepsOn = moving;
-      this.cb.onFootsteps?.(moving);
-    }
   }
 
   private applyHour(h: number) {

@@ -17,7 +17,7 @@
 - **Guard test: `tests/noMinecraft.test.ts`** — ওই folder ফিরে এলে বা কোনো ফাইল `assets/blocks|items|minecraft|skins|mobs` থেকে import করলে বা Minecraft-only নাম ফিরে এলে CI ভাঙবে।
 - আগের Minecraft-style story mode (Map 1–6, Minecraft Basics, Open world `realm`) আছে শুধু `minecraft-story` branch এ; সেখানকার asset সেখানেই থাকবে, `main` এ ফেরত আনবে না।
 - নতুন asset এর নিয়ম: PNG হলে alpha সহ, tile হলে ছোট বর্গকার (16/32/64 px, nearest filter); ফাইলের নাম `snake_case`, ব্যবহারকারীর দেওয়া ফাইলের নাম বদলাবে না। প্রতিটা নতুন asset এর source ও license মনে রাখো; credit দরকার হলে README এর "Credits and assets" এ লেখো।
-- এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/BG1` (আগের story mode থেকে এসেছে, উৎস অজানা)। `hit_sound`, `eating_food`, `sword-swing`, `walking-on-grass` আর `src/assets/weapons/*.png` মুছে ফেলা হয়েছে; তাই আঘাত, তলোয়ার ও পায়ের শব্দ নতুন শব্দ যোগ না করা পর্যন্ত নীরব।
+- এখনও যাচাই হয়নি এমন ফাইল: `src/assets/sounds/BG1` (আগের story mode থেকে এসেছে, উৎস অজানা)। `hit_sound`, `eating_food`, `sword-swing`, `walking-on-grass` আর `src/assets/weapons/*.png` মুছে ফেলা হয়েছে; তাই আঘাত ও তলোয়ারের শব্দ নতুন শব্দ যোগ না করা পর্যন্ত নীরব; পায়ের শব্দের code-ও সরানো হয়েছে (হাঁটা নীরব)।
 
 ## 📌 বড় task এর নিয়ম: ছোট ভাগ, প্রতি season এ commit, শেষে merge (ব্যবহারকারীর নির্দেশ, ডিসেম্বর ২০২৬)
 ব্যবহারকারী কোনো **বড় task** দিলে (এক session এ শেষ হবে না এমন, যেমন নতুন map, বড় system, অনেক ফাইলের কাজ):
