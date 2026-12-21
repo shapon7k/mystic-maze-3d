@@ -26,7 +26,7 @@ No Minecraft sounds are in the repo (the cave / nether / rain / thunder ambience
 
 ## Other bundled sounds (`src/assets/sounds/`)
 
-`BG1` (music, loops), `house-door-open` / `house-door-close` (the walk-in houses, `CityBuilder.ts`). The `tool-break`, `Unlocked_achievement`, `character-Taking-damage`, `hit_sound`, `sword-swing`, `eating_food` and `walking-on-grass` files were deleted (unknown source); a cash pickup plays `purchase`. The code still asks for `hit_sound` (hits, hurt, car bump), `sword-swing` and the footsteps loop `walking-on-grass`, but a name that is not registered is simply not played, so those are silent until new sounds are added in `Sounds.ts`. The weapon pictures (`src/assets/weapons/`) were deleted too: `WEAPONS[i].url` is `null` and the HUD shows ⚔.
+`BG1` (music, loops), `house-door-open` / `house-door-close` (the walk-in houses, `CityBuilder.ts`). The `tool-break`, `Unlocked_achievement`, `character-Taking-damage`, `hit_sound`, `sword-swing`, `eating_food` and `walking-on-grass` files were deleted (unknown source); a cash pickup plays `purchase`. The footsteps code (`setFootsteps`, `onFootsteps`) was removed too: the hero walks in silence. The code still asks for `hit_sound` (hits, hurt, car bump) and `sword-swing`, but a name that is not registered is simply not played, so those are silent until new sounds are added in `Sounds.ts`. The weapon pictures (`src/assets/weapons/`) were deleted too: `WEAPONS[i].url` is `null` and the HUD shows ⚔.
 
 ## Cars: who plays what
 

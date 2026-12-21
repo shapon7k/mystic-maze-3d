@@ -5,7 +5,7 @@
 
 import { SOUNDS, SoundName } from './Sounds';
 
-/** Plays the bundled story sounds: one-shot effects, a looping footstep track and crossfading music. */
+/** Plays the bundled story sounds: one-shot effects, the car engine and crossfading music. */
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -15,8 +15,6 @@ export class AudioManager {
 
   private music: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private musicName: string | null = null;
-  private steps: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private stepsWanted = false;
   private engine: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private engineWanted: number | null = null;
 
@@ -131,46 +129,6 @@ export class AudioManager {
     });
   }
 
-  /** Looping footsteps while the hero is on the move. */
-  public setFootsteps(active: boolean) {
-    this.stepsWanted = active;
-    if (!this.ctx || !this.sfxGain) {
-      if (active) this.ensureContext();
-      if (!this.ctx || !this.sfxGain) return;
-    }
-    const ctx = this.ctx;
-    if (!active) {
-      const s = this.steps;
-      this.steps = null;
-      if (s) {
-        s.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
-        window.setTimeout(() => {
-          try {
-            s.src.stop();
-          } catch {
-            // already stopped
-          }
-        }, 300);
-      }
-      return;
-    }
-    if (this.steps) return;
-    const out = this.sfxGain!;
-    // (the footsteps file was deleted: an unregistered name loads nothing, so walking is silent until a new file is added in Sounds.ts)
-    void this.load('walking-on-grass' as Parameters<AudioManager['load']>[0]).then((buf) => {
-      if (!buf || !this.stepsWanted || this.steps) return;
-      const src = ctx.createBufferSource();
-      const g = ctx.createGain();
-      g.gain.value = 0.55;
-      src.buffer = buf;
-      src.loop = true;
-      src.connect(g);
-      g.connect(out);
-      src.start();
-      this.steps = { src, gain: g };
-    });
-  }
-
   /**
    * The car's engine while the hero drives: a loop of `car-engine-speeding` whose pitch and loudness follow `speed` (0 = idle .. 1 = full
    * speed). `null` switches the engine off (fades out). Safe to call every frame.
@@ -239,7 +197,6 @@ export class AudioManager {
   }
 
   public dispose() {
-    this.setFootsteps(false);
     this.setEngine(null);
     this.playMusic(null);
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close();

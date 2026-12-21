@@ -213,7 +213,6 @@ export class CityDirector extends StoryDirector {
     const d = this as any;
     this.setMove(0, 0);
     this.setSprint(false);
-    d.cb.onFootsteps?.(false);
     d.cb.onEngine?.(0);
   }
 
